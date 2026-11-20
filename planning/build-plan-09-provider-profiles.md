@@ -3,8 +3,8 @@
 **Design:** `planning/spec-patch-09-provider-profiles-and-credentials.md`. Read it first; this file
 sequences the work and records what each phase actually cost.
 
-**Status: phases 1-5 complete. Phase 6 is done under the scaffold profile except the from-empty
-rebuild; its `external_oidc` position is deferred (19 November 2026). Phase 7 not started.**
+**Status: phases 1-5 complete. Phase 6 is done under the scaffold profile, including the from-empty
+rebuild (20 November 2026); its `external_oidc` position is deferred (19 November 2026). Phase 7 not started.**
 
 ---
 
@@ -369,7 +369,7 @@ atlas D-01 already says, because of F-01's 1,000-token monthly cap.
 | §12 rows under the scaffold: no token 401, login 200, valid token 200, malformed token 401, bad signature 401, expired 401, wrong issuer 401, wrong audience 401, missing scope 401, authenticated without permission 403 (with `FORBIDDEN` and the missing permission named), and the same principal admitted where entitled | **Pass.** `bin/run-endpoint-tests.sh --env dev`, run `20261119_190224`: 122 passed, 0 failed. `test/endpoint/auth-conformance.endpoint.sh` carries one assertion per row and names the row. |
 | Phase-1 files in the parity array | Done: `check-road-kit-parity.sh` lists `jwt_scaffold_crypto`, its test, `jwt_scaffold_credentials` and its trigger. |
 | `AUTH_PROFILE` has no default | Done (phase 5), `bin/render-auth-config.sh`. |
-| Full drop-and-rebuild of `ROAD_KIT_DEV` from empty, scaffold position | **Not done.** `deploy/create/00_full.sql` was run twice on 14 November (runs `20261114_204129` and `20261114_204155`, clean, F-10), which proves it re-runs; it does not prove the drop chain followed by the create chain. A rebuild also removes the dev test passwords, so the `ADMIN` password must be set again (`bin/set-principal-password.sh --env dev --subject ADMIN`). |
+| Full drop-and-rebuild of `ROAD_KIT_DEV` from empty, scaffold position | **Done, 20 November 2026.** `deploy/drop/97_demo.sql` then `deploy/drop/00_full.sql` (run `20261120_111901`), then `deploy/create/00_full.sql` (`20261120_111939`), `bin/ensure-auth-key.sh`, `80_standalone.generated.sql` and `97_demo.sql` with the contract SQL (`20261120_112027`), then `bin/deploy-react.sh`. No invalid objects; every `USER_ERRORS_CHECK` empty. The proof found two drop-chain bugs, fixed: `api/modules/admin/module.drop.sql` named the old `road_cal_api.admin` so the `hello_api.admin` module survived teardown, and `deploy/drop/90_rest.sql` never called the admin drops. After the rebuild: framework PL/SQL suites 0 failed (9 suites); `bin/run-agent-tests.sh` 19 + 26 + 15 passed and 9 browser tests; `bin/run-endpoint-tests.sh` 127 passed, 0 failed; `bin/run-browser-smoke.sh` 2 passed. The first two agent-test runs failed with 401 on every call a few minutes after the new signing key (ORDS caching the old JWKS is the likely cause, not confirmed); the third passed with no change. |
 | The suite takes the profile as an input | **Not done, by the ruling.** `bin/run-endpoint-tests.sh` is scaffold-only (spec patch §6.1). |
 | `external_oidc` position and its rebuild | **Deferred.** |
 

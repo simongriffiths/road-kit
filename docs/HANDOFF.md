@@ -50,9 +50,9 @@ Next, in order:
    tested on dev (build, theme check, nine browser tests); section 12 lists where the build differs.
    The login smoke test and the endpoint suite also pass on dev (19 November). Atlas D-02 is amended, and ADR 02 is copied into the six repos that hold ADR 01 (committed there, not pushed).
 5. **Spec-patch 9 (provider profiles).** Ruled 19 November: finish under the self-issued JWT only. The
-   §12 conformance rows already pass under the scaffold (build plan 09, phase 6). Left: a from-empty
-   drop-and-rebuild of `ROAD_KIT_DEV`, which also removes the dev test passwords (set `ADMIN`'s again
-   with `bin/set-principal-password.sh`). The `external_oidc` position and phase 7 adoption are deferred.
+   §12 conformance rows pass under the scaffold (build plan 09, phase 6), and the from-empty
+   drop-and-rebuild of `ROAD_KIT_DEV` was done on 20 November 2026 (all suites pass; it also fixed two
+   drop-chain bugs). The `external_oidc` position and phase 7 adoption are deferred.
 6. **Spec-patches 10 and 11 are withdrawn** (19 November): the todo demo stays a simple list, with its
    contract describing only what that app needs, and Simon ruled that it satisfies the proof plan's
    W3. Events are left to one of the more complex apps. W4 was reworded on 20 November to end at the audit (an event is an optional

@@ -5,13 +5,15 @@ whenever sqlerror exit sql.sqlcode rollback
 -- Purpose: Remove the ORDS modules for the framework scaffold.
 -- Approach: Invoke each module drop script under api/modules/.
 -- Reason: Part of the full teardown; also used to rebuild the API surface cleanly.
--- Expected objects: REMOVED - ORDS modules health, auth, session, ui
+-- Expected objects: REMOVED - ORDS modules health, auth, session, ui, admin, agents, contract, api_auth
 -- Risk: Medium. No data loss, but every endpoint 404s until 90_rest.sql reruns.
 -- Prior history checked: Not usually needed - safe to rerun.
 -- END INTENT
 
 prompt === drop ords modules ===
 @api/modules/api_auth/module.drop.sql
+@api/modules/admin/privileges.drop.sql
+@api/modules/admin/module.drop.sql
 @api/modules/agents/privileges.drop.sql
 @api/modules/agents/module.drop.sql
 @api/modules/deploy/privileges.drop.sql
