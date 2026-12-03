@@ -26,7 +26,9 @@ MODULES_DIR="${PROJECT_ROOT}/api/modules"
 #   contract -- GET /contract/ (spec-patch-16): a consumer reads the contract before it has a token
 #   api_auth -- agent sign-in (spec-patch-15): trades an API key for a token, so like auth it
 #               cannot require the session it creates; the key is the credential
-PUBLIC_MODULES=("health" "auth" "ui" "api_auth" "contract")
+#   deploy -- the deploy upload route (file-upload spec 7.4): used by deploy scripts, not people;
+#             a one-time token minted through SQLcl is the credential, and it writes only UI_ASSETS
+PUBLIC_MODULES=("health" "auth" "ui" "api_auth" "contract" "deploy")
 
 usage() {
   cat >&2 <<'EOF'

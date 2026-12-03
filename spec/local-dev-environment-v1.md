@@ -207,7 +207,7 @@ Output is written to `dist/`.
 
 ### 8.3 Deployment to ORDS
 
-Built React files are uploaded into the ROAD UI delivery layer using SQLcl-backed deployment tooling. A deploy script handles this:
+Built React files are uploaded into the ROAD UI delivery layer by a deploy script. SQLcl mints a one-time upload token and the files go over HTTPS (`--via sqlcl` sends them through SQLcl instead, for a machine that cannot reach ORDS):
 
 ```bash
 bin/deploy-react.sh --env dev --app <app_name>
@@ -216,8 +216,11 @@ bin/deploy-react.sh --env dev --app <app_name>
 This script:
 
 1. Runs the Vite build in the app directory using the mode that matches the target environment (`development`, `test`, or `production`)
-2. Uploads all files from `dist/` into the database-backed UI asset store for the target environment
-3. Logs the result
+2. Reads the SHA-256 of every stored file and uploads only the files in `dist/` that changed
+3. Removes stored files the new build no longer has (`--mode upsert` keeps them)
+4. Logs the result
+
+`--via rest`, the default, needs `ROAD_ORDS_HOST` in `config/local.env`.
 
 The `--app` argument must match `APP_NAME` from `road.config`.
 

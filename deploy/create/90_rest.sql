@@ -34,6 +34,8 @@ prompt === deploy ords modules ===
 @api/modules/session/privileges.create.sql
 @api/modules/ui/module.create.sql
 @api/modules/ui/privileges.create.sql
+@api/modules/deploy/module.create.sql
+@api/modules/deploy/privileges.create.sql
 @api/modules/admin/module.create.sql
 @api/modules/admin/privileges.create.sql
 @api/modules/agents/module.create.sql

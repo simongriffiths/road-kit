@@ -264,7 +264,14 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** The built React app is uploaded into a database table, and an ORDS module serves it: real files by path, with `index.html` for any other route. A missing asset returns a real 404, not the app shell.
 - **Location:** `bin/deploy-react.sh`, `db/tables/ui_assets.create.sql`, `db/package_specs/ui_assets_api.pks`, `db/package_bodies/ui_assets_api.pkb`, `api/modules/ui/module.create.sql`, `spec/file-upload-and-ui-delivery-spec-v1.md`
 - **Status:** in-use
-- **Notes:** ORDS retries a wildcard GET with a trailing slash when the first attempt returns no rows. The module strips it so the retry resolves to the same file (ledger F-11).
+- **Notes:** ORDS retries a wildcard GET with a trailing slash when the first attempt returns no rows. The module strips it so the retry resolves to the same file (ledger F-11). Uploads use the one-time-token upload route (`one-time-token-upload`).
+
+### One-time-token upload route
+- **Slug:** one-time-token-upload
+- **Summary:** A deploy script mints a short-lived, single-app token through SQLcl (only its hash is stored), sends files over HTTPS to an ORDS route with the token in a header, then cancels it. Between deploys the route refuses everything. The database hashes each file and refuses one that differs from the build's hash.
+- **Location:** `db/tables/road_deploy_tokens.create.sql`, `db/package_specs/road_deploy_api.pks`, `db/package_bodies/road_deploy_api.pkb`, `api/modules/deploy/module.create.sql`, `bin/deploy-react.sh`, `test/endpoint/deploy-upload.endpoint.sh`
+- **Status:** in-use
+- **Notes:** Over 100 times faster than SQLcl hex blocks (ai-live-hub `spike/blob-upload/`). Send the body as `application/octet-stream`: with curl's default form type ORDS answers 500 before the handler runs. Dropping a REST-enabled user can fail with ORA-01940 while an ORDS pool session is still connected; end those sessions first.
 
 ### Parity check between copied repos
 - **Slug:** repo-parity-check

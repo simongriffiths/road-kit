@@ -8,9 +8,9 @@ whenever sqlerror exit sql.sqlcode rollback
 -- Reason: Single entry point for a complete schema build; individual numbered scripts
 --   exist for targeted redeploys during development.
 -- Expected objects:
---   UI_ASSETS, JWT_SCAFFOLD_CONFIG
---   UI_ASSETS_API, HEALTH_API, JWT_SCAFFOLD_AUTH_API, SESSION_API
---   ORDS modules: health, auth, session, ui
+--   UI_ASSETS, ROAD_DEPLOY_TOKENS, JWT_SCAFFOLD_CONFIG
+--   UI_ASSETS_API, ROAD_DEPLOY_API, HEALTH_API, JWT_SCAFFOLD_AUTH_API, SESSION_API
+--   ORDS modules: health, auth, session, ui, deploy
 -- Risk: Low on an empty schema; Medium on a populated one (object replacement).
 -- Prior history checked: Search db-history for prior 00_full runs in this environment.
 -- END INTENT

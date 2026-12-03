@@ -15,6 +15,8 @@ whenever sqlerror exit sql.sqlcode rollback
 
 prompt === deploy tables ===
 @db/tables/ui_assets.create.sql
+-- One-time upload tokens for the deploy upload route (file-upload spec section 7.4).
+@db/tables/road_deploy_tokens.create.sql
 @db/tables/jwt_scaffold_config.create.sql
 
 prompt === deploy identity tables (spec patch 06) ===

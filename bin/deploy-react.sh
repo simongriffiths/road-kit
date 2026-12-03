@@ -1,17 +1,34 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Stage 1 foundation script:
-# validates ROAD config, performs the frontend build,
-# and uploads built assets into the Oracle-backed UI asset store.
+# Builds the React app and loads its dist/ into the Oracle UI asset store (UI_ASSETS), which ORDS
+# serves at /ords/<UI_BASE_PATH>/ui/<app>/ (spec/file-upload-and-ui-delivery-spec-v1.md).
+#
+# Only changed files are sent: the stored SHA-256 of every file is read first, and a file whose hash
+# is unchanged is skipped. In sync mode (the default) the app's stored files that the new build no
+# longer has are then removed.
+#
+# Two ways to send the files:
+#   --via rest   (default) one SQLcl run mints a one-time upload token (road_deploy_api.new_token),
+#                curl sends each changed file to POST /ords/<UI_BASE_PATH>/deploy/ui/<app>, several at
+#                a time, and the token is cancelled at the end. Needs ROAD_ORDS_HOST (config/local.env).
+#   --via sqlcl  each file goes through SQLcl as hex blocks. Slow (about 40 s per MB) but needs no
+#                HTTPS access to ORDS from this machine.
+# Either way the database hashes each file and refuses one whose SHA-256 differs from the build's.
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROAD_CONFIG="${PROJECT_ROOT}/road.config"
 RUN_SQL_SCRIPT="${PROJECT_ROOT}/bin/run-sql.sh"
+UPLOAD_PARALLEL="${UPLOAD_PARALLEL:-6}"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: bin/deploy-react.sh --env <dev|test|prod> --app <app_name>
+Usage: bin/deploy-react.sh --env <dev|test|prod> --app <app_name> [--via rest|sqlcl] [--mode sync|upsert]
+
+  --via rest    send files over HTTPS with a one-time token (default; needs ROAD_ORDS_HOST)
+  --via sqlcl   send files through SQLcl (slow; for a machine that cannot reach ORDS)
+  --mode sync   remove stored files the new build no longer has (default)
+  --mode upsert leave other stored files in place
 EOF
 }
 
@@ -22,131 +39,122 @@ sql_escape() {
 detect_content_type() {
   local file_path="$1"
   case "${file_path##*.}" in
-    html)
-      printf "%s" "text/html"
-      ;;
-    css)
-      printf "%s" "text/css"
-      ;;
-    js)
-      printf "%s" "application/javascript"
-      ;;
-    json)
-      printf "%s" "application/json"
-      ;;
-    svg)
-      printf "%s" "image/svg+xml"
-      ;;
-    png)
-      printf "%s" "image/png"
-      ;;
-    jpg|jpeg)
-      printf "%s" "image/jpeg"
-      ;;
-    webp)
-      printf "%s" "image/webp"
-      ;;
-    ico)
-      printf "%s" "image/x-icon"
-      ;;
-    txt)
-      printf "%s" "text/plain"
-      ;;
-    *)
-      file --mime-type -b "${file_path}"
-      ;;
+    html) printf "%s" "text/html" ;;
+    css) printf "%s" "text/css" ;;
+    js|mjs) printf "%s" "application/javascript" ;;
+    json|map) printf "%s" "application/json" ;;
+    svg) printf "%s" "image/svg+xml" ;;
+    png) printf "%s" "image/png" ;;
+    jpg|jpeg) printf "%s" "image/jpeg" ;;
+    webp) printf "%s" "image/webp" ;;
+    ico) printf "%s" "image/x-icon" ;;
+    txt) printf "%s" "text/plain" ;;
+    woff2) printf "%s" "font/woff2" ;;
+    woff) printf "%s" "font/woff" ;;
+    wasm) printf "%s" "application/wasm" ;;
+    *) file --mime-type -b "${file_path}" ;;
   esac
 }
 
 should_skip_asset() {
-  local relative_path="$1"
   local file_name
-
-  file_name="$(basename "${relative_path}")"
-
+  file_name="$(basename "$1")"
   case "${file_name}" in
-    .*)
-      return 0
-      ;;
+    .*) return 0 ;;
   esac
-
   return 1
 }
 
-upload_asset() {
-  local env_name="$1"
-  local app_name="$2"
-  local file_path="$3"
-  local relative_path="$4"
-  local temp_sql="$5"
-  local append_sql="$6"
-  local file_name content_type content_length checksum chunk escaped_app escaped_rel escaped_name escaped_type escaped_checksum
+# Runs a generated SQL file through bin/run-sql.sh, which logs it. Output the caller needs is
+# spooled to a file by the SQL itself, with termout off, so it never reaches the run log.
+run_sql_file() {
+  "${RUN_SQL_SCRIPT}" --env "${ENV_NAME}" --script "$1" >/dev/null || {
+    echo "[ERROR] SQL step failed: $2 (see logs/${ENV_NAME}/runs/)" >&2
+    return 1
+  }
+}
 
-  file_name="$(basename "${file_path}")"
-  content_type="$(detect_content_type "${file_path}")"
-  content_length="$(wc -c < "${file_path}" | tr -d '[:space:]')"
-  checksum="$(shasum -a 256 "${file_path}" | awk '{print $1}')"
-  escaped_app="$(sql_escape "${app_name}")"
-  escaped_rel="$(sql_escape "${relative_path}")"
-  escaped_name="$(sql_escape "${file_name}")"
-  escaped_type="$(sql_escape "${content_type}")"
-  escaped_checksum="$(sql_escape "${checksum}")"
+upload_via_sqlcl() {
+  local file_path="$1" relative_path="$2" checksum="$3"
+  local temp_sql="${TEMP_DIR}/sqlcl_upload.sql"
+  {
+    echo "-- INTENT:"
+    echo "-- Purpose: Upload one built UI file to UI_ASSETS (bin/deploy-react.sh --via sqlcl)."
+    echo "-- Approach: Rebuild the file as a BLOB from hex blocks and call ui_assets_api.upsert_asset."
+    echo "-- Reason: ORDS serves the app from the database."
+    echo "-- Expected objects: One UI_ASSETS row."
+    echo "-- Risk: Low."
+    echo "-- Prior history checked: Not needed; generated by deploy-react.sh."
+    echo "-- END INTENT"
+    echo "declare"
+    echo "  l_blob blob;"
+    echo "begin"
+    echo "  dbms_lob.createtemporary(l_blob, true);"
+    xxd -p -c 2000 "${file_path}" | sed "s/.*/  dbms_lob.writeappend(l_blob, utl_raw.length(hextoraw('&')), hextoraw('&'));/"
+    echo "  ui_assets_api.upsert_asset("
+    echo "    p_app_name       => '$(sql_escape "${APP_NAME}")',"
+    echo "    p_relative_path  => '$(sql_escape "${relative_path}")',"
+    echo "    p_file_name      => '$(sql_escape "$(basename "${relative_path}")")',"
+    echo "    p_content_type   => '$(sql_escape "$(detect_content_type "${file_path}")")',"
+    echo "    p_content_length => $(wc -c < "${file_path}" | tr -d '[:space:]'),"
+    echo "    p_checksum       => '${checksum}',"
+    echo "    p_content        => l_blob"
+    echo "  );"
+    echo "  commit;"
+    echo "  dbms_lob.freetemporary(l_blob);"
+    echo "end;"
+    echo "/"
+  } > "${temp_sql}"
+  run_sql_file "${temp_sql}" "upload ${relative_path}"
+}
 
-  : > "${append_sql}"
-  while IFS= read -r chunk; do
-    printf "  dbms_lob.writeappend(l_blob, utl_raw.length(hextoraw('%s')), hextoraw('%s'));\n" "${chunk}" "${chunk}" >> "${append_sql}"
-  done < <(xxd -p -c 2000 "${file_path}")
-
-  cat > "${temp_sql}" <<EOF
-whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
-set define off
-set serveroutput on size unlimited
-
-declare
-  l_blob blob;
-begin
-  dbms_lob.createtemporary(l_blob, true);
-  dbms_lob.open(l_blob, dbms_lob.lob_readwrite);
-$(cat "${append_sql}")
-  ui_assets_api.upsert_asset(
-    p_app_name       => '${escaped_app}',
-    p_relative_path  => '${escaped_rel}',
-    p_file_name      => '${escaped_name}',
-    p_content_type   => '${escaped_type}',
-    p_content_length => ${content_length},
-    p_checksum       => '${escaped_checksum}',
-    p_content        => l_blob
-  );
-  commit;
-  dbms_lob.close(l_blob);
-  dbms_lob.freetemporary(l_blob);
-end;
-/
-EOF
-
-  "${RUN_SQL_SCRIPT}" --env "${env_name}" --script "${temp_sql}"
+# One file over HTTPS. Runs under xargs, so it reads its settings from the environment. The token
+# travels in an environment variable and a header, never on a command line.
+upload_via_rest() {
+  local relative_path="$1"
+  local file_path="${DEPLOY_DIST_DIR}/${relative_path}"
+  local checksum answer code got
+  checksum="$(shasum -a 256 "${file_path}" | cut -c1-64)"
+  answer="$(mktemp "${DEPLOY_TEMP_DIR}/answer.XXXXXX")"
+  code="$(curl -sS -o "${answer}" -w '%{http_code}' --retry 2 --retry-all-errors -X POST \
+    -H 'Content-Type: application/octet-stream' \
+    -H "X-Upload-Token: ${DEPLOY_UPLOAD_TOKEN}" \
+    -H "X-Asset-Path: ${relative_path}" \
+    -H "X-Asset-Sha256: ${checksum}" \
+    -H "X-Asset-Type: $(detect_content_type "${file_path}")" \
+    --data-binary @"${file_path}" \
+    "${DEPLOY_UPLOAD_URL}" 2>&1)" || code="curl failed: ${code}"
+  got="$(sed -n 's/.*"sha256":"\([0-9a-f]*\)".*/\1/p' "${answer}")"
+  if [[ "${code}" == 201 && "${got}" == "${checksum}" ]]; then
+    echo "[INFO] UPLOAD=${relative_path}"
+  else
+    echo "[ERROR] UPLOAD FAILED=${relative_path} http=${code} answer=$(head -c 300 "${answer}")" >&2
+    echo "${relative_path}" >> "${DEPLOY_TEMP_DIR}/failed.txt"
+  fi
+  rm -f "${answer}"
 }
 
 ENV_NAME=""
 CLI_APP_NAME=""
+VIA="rest"
+MODE="sync"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env)
       [[ $# -ge 2 ]] || { usage; exit 2; }
-      ENV_NAME="$2"
-      shift 2
-      ;;
+      ENV_NAME="$2"; shift 2 ;;
     --app)
       [[ $# -ge 2 ]] || { usage; exit 2; }
-      CLI_APP_NAME="$2"
-      shift 2
-      ;;
+      CLI_APP_NAME="$2"; shift 2 ;;
+    --via)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      VIA="$2"; shift 2 ;;
+    --mode)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      MODE="$2"; shift 2 ;;
     *)
-      usage
-      exit 2
-      ;;
+      usage; exit 2 ;;
   esac
 done
 
@@ -154,17 +162,13 @@ if [[ -z "${ENV_NAME}" || -z "${CLI_APP_NAME}" ]]; then
   usage
   exit 2
 fi
+[[ "${VIA}" == rest || "${VIA}" == sqlcl ]] || { echo "[ERROR] --via must be rest or sqlcl" >&2; exit 2; }
+[[ "${MODE}" == sync || "${MODE}" == upsert ]] || { echo "[ERROR] --mode must be sync or upsert" >&2; exit 2; }
 
 case "${ENV_NAME}" in
-  dev)
-    BUILD_MODE="development"
-    ;;
-  test)
-    BUILD_MODE="test"
-    ;;
-  prod)
-    BUILD_MODE="production"
-    ;;
+  dev) BUILD_MODE="development" ;;
+  test) BUILD_MODE="test" ;;
+  prod) BUILD_MODE="production" ;;
   *)
     echo "[ERROR] Unknown environment: ${ENV_NAME}" >&2
     usage
@@ -179,6 +183,11 @@ fi
 
 # shellcheck disable=SC1090
 source "${ROAD_CONFIG}"
+# config/local.env supplies ROAD_ORDS_HOST; a value already in the environment wins.
+ORDS_HOST_FROM_ENV="${ROAD_ORDS_HOST:-}"
+# shellcheck disable=SC1091
+[[ -f "${PROJECT_ROOT}/config/local.env" ]] && source "${PROJECT_ROOT}/config/local.env"
+[[ -n "${ORDS_HOST_FROM_ENV}" ]] && ROAD_ORDS_HOST="${ORDS_HOST_FROM_ENV}"
 
 if [[ -z "${APP_NAME:-}" || -z "${UI_BASE_PATH:-}" || -z "${API_BASE_PATH:-}" ]]; then
   echo "[ERROR] road.config must define APP_NAME, UI_BASE_PATH, and API_BASE_PATH" >&2
@@ -187,6 +196,11 @@ fi
 
 if [[ "${CLI_APP_NAME}" != "${APP_NAME}" ]]; then
   echo "[ERROR] --app value must match APP_NAME from road.config (${APP_NAME})" >&2
+  exit 2
+fi
+
+if [[ "${VIA}" == rest && -z "${ROAD_ORDS_HOST:-}" ]]; then
+  echo "[ERROR] --via rest needs ROAD_ORDS_HOST (set it in config/local.env), or use --via sqlcl" >&2
   exit 2
 fi
 
@@ -206,30 +220,21 @@ if [[ ! -x "${RUN_SQL_SCRIPT}" ]]; then
   exit 2
 fi
 
-if ! command -v npm >/dev/null 2>&1; then
-  echo "[ERROR] npm not found on PATH" >&2
-  exit 127
-fi
-
-if ! command -v xxd >/dev/null 2>&1; then
-  echo "[ERROR] xxd not found on PATH" >&2
-  exit 127
-fi
-
-if ! command -v shasum >/dev/null 2>&1; then
-  echo "[ERROR] shasum not found on PATH" >&2
-  exit 127
-fi
-
-if ! command -v file >/dev/null 2>&1; then
-  echo "[ERROR] file command not found on PATH" >&2
-  exit 127
+for tool in npm shasum file; do
+  command -v "${tool}" >/dev/null 2>&1 || { echo "[ERROR] ${tool} not found on PATH" >&2; exit 127; }
+done
+if [[ "${VIA}" == rest ]]; then
+  command -v curl >/dev/null 2>&1 || { echo "[ERROR] curl not found on PATH" >&2; exit 127; }
+else
+  command -v xxd >/dev/null 2>&1 || { echo "[ERROR] xxd not found on PATH" >&2; exit 127; }
 fi
 
 echo "[INFO] APP=${APP_NAME}"
 echo "[INFO] ENV=${ENV_NAME}"
 echo "[INFO] BUILD_MODE=${BUILD_MODE}"
 echo "[INFO] APP_DIR=${APP_DIR}"
+echo "[INFO] VIA=${VIA}"
+echo "[INFO] MODE=${MODE}"
 
 (
   cd "${APP_DIR}"
@@ -243,25 +248,147 @@ if [[ ! -d "${DIST_DIR}" ]]; then
 fi
 
 TEMP_DIR="$(mktemp -d)"
-trap 'rm -rf "${TEMP_DIR}"' EXIT
+UPLOAD_TOKEN=""
+
+cancel_token() {
+  [[ -n "${UPLOAD_TOKEN}" ]] || return 0
+  cat > "${TEMP_DIR}/cancel.sql" <<EOF
+-- INTENT:
+-- Purpose: Cancel the one-time upload token of this deploy.
+-- Approach: road_deploy_api.cancel_token.
+-- Reason: No upload token stays live between deploys.
+-- Expected objects: None.
+-- Risk: Low.
+-- Prior history checked: Not needed; generated by deploy-react.sh.
+-- END INTENT
+set termout off
+begin road_deploy_api.cancel_token('${UPLOAD_TOKEN}'); end;
+/
+EOF
+  run_sql_file "${TEMP_DIR}/cancel.sql" "cancel upload token" || true
+  UPLOAD_TOKEN=""
+}
+
+cleanup() {
+  cancel_token
+  rm -rf "${TEMP_DIR}"
+}
+trap cleanup EXIT
 
 echo "[INFO] BUILD_COMPLETE"
 echo "[INFO] DIST_DIR=${DIST_DIR}"
-echo "[INFO] Uploading built assets to Oracle"
 
+# The build's files, and the hash of each.
+: > "${TEMP_DIR}/build.txt"
 while IFS= read -r asset_path; do
-  relative_path="${asset_path#${DIST_DIR}/}"
-
+  relative_path="${asset_path#"${DIST_DIR}"/}"
   if should_skip_asset "${relative_path}"; then
     echo "[INFO] SKIP=${relative_path}"
     continue
   fi
-
-  safe_name="$(printf "%s" "${relative_path}" | tr '/.' '__')"
-  temp_sql="${TEMP_DIR}/${safe_name}.sql"
-  append_sql="${TEMP_DIR}/${safe_name}.append.sql"
-  echo "[INFO] UPLOAD=${relative_path}"
-  upload_asset "${ENV_NAME}" "${APP_NAME}" "${asset_path}" "${relative_path}" "${temp_sql}" "${append_sql}"
+  printf '%s %s\n' "${relative_path}" "$(shasum -a 256 "${asset_path}" | cut -c1-64)" >> "${TEMP_DIR}/build.txt"
 done < <(find "${DIST_DIR}" -type f | sort)
 
+if grep -q '[[:space:]].*[[:space:]]' "${TEMP_DIR}/build.txt"; then
+  echo "[ERROR] A file path in dist/ contains a space; ROAD asset paths may not" >&2
+  exit 1
+fi
+
+# What the store holds now, by path and hash.
+cat > "${TEMP_DIR}/stored.sql" <<EOF
+-- INTENT:
+-- Purpose: List the stored UI files of app ${APP_NAME} with their SHA-256, so unchanged files are not sent.
+-- Approach: Read UI_ASSETS; spool to a temporary file.
+-- Reason: Repeat deploys send only what changed.
+-- Expected objects: None. Read-only.
+-- Risk: None.
+-- Prior history checked: Not needed; generated by deploy-react.sh.
+-- END INTENT
+set termout off heading off feedback off pagesize 0 linesize 2000 trimspool on timing off
+spool ${TEMP_DIR}/stored.txt
+select relative_path || ' ' || checksum from ui_assets where app_name = '$(sql_escape "${APP_NAME}")';
+spool off
+EOF
+run_sql_file "${TEMP_DIR}/stored.sql" "read stored files"
+touch "${TEMP_DIR}/stored.txt"
+sed -i.bak -e 's/[[:space:]]*$//' -e '/^$/d' "${TEMP_DIR}/stored.txt"
+
+grep -vxF -f "${TEMP_DIR}/stored.txt" "${TEMP_DIR}/build.txt" > "${TEMP_DIR}/changed.txt" || true
+total="$(wc -l < "${TEMP_DIR}/build.txt" | tr -d ' ')"
+changed="$(wc -l < "${TEMP_DIR}/changed.txt" | tr -d ' ')"
+echo "[INFO] FILES=${total} CHANGED=${changed} UNCHANGED=$((total - changed))"
+
+if [[ "${changed}" -gt 0 && "${VIA}" == rest ]]; then
+  cat > "${TEMP_DIR}/token.sql" <<EOF
+-- INTENT:
+-- Purpose: Mint a one-time upload token for this deploy (${changed} files of app ${APP_NAME}).
+-- Approach: road_deploy_api.new_token; only its hash is stored. Spooled to a temporary file with
+--   termout off, so the token is not written to the run log.
+-- Reason: The files go up over HTTPS instead of through SQLcl.
+-- Expected objects: One ROAD_DEPLOY_TOKENS row, cancelled at the end of the deploy.
+-- Risk: Low.
+-- Prior history checked: Not needed; generated by deploy-react.sh.
+-- END INTENT
+set termout off heading off feedback off pagesize 0 linesize 200 trimspool on timing off
+variable t varchar2(64)
+exec :t := road_deploy_api.new_token('$(sql_escape "${APP_NAME}")', 30, $((changed * 2 + 5)))
+spool ${TEMP_DIR}/token.txt
+select :t from dual;
+spool off
+EOF
+  run_sql_file "${TEMP_DIR}/token.sql" "mint upload token"
+  UPLOAD_TOKEN="$(tr -d '[:space:]' < "${TEMP_DIR}/token.txt")"
+  rm -f "${TEMP_DIR}/token.txt"
+  [[ "${UPLOAD_TOKEN}" =~ ^[0-9a-f]{64}$ ]] || { UPLOAD_TOKEN=""; echo "[ERROR] No upload token was made" >&2; exit 1; }
+
+  echo "[INFO] Uploading ${changed} files over HTTPS, ${UPLOAD_PARALLEL} at a time"
+  export DEPLOY_UPLOAD_TOKEN="${UPLOAD_TOKEN}"
+  export DEPLOY_UPLOAD_URL="${ROAD_ORDS_HOST%/}/ords/${UI_BASE_PATH}/deploy/ui/${APP_NAME}"
+  export DEPLOY_DIST_DIR="${DIST_DIR}"
+  export DEPLOY_TEMP_DIR="${TEMP_DIR}"
+  export -f upload_via_rest detect_content_type
+  cut -d' ' -f1 "${TEMP_DIR}/changed.txt" | tr '\n' '\0' \
+    | xargs -0 -n 1 -P "${UPLOAD_PARALLEL}" bash -c 'upload_via_rest "$1"' _
+  unset DEPLOY_UPLOAD_TOKEN
+  if [[ -s "${TEMP_DIR}/failed.txt" ]]; then
+    echo "[ERROR] $(wc -l < "${TEMP_DIR}/failed.txt" | tr -d ' ') files failed to upload; nothing was removed." >&2
+    echo "[ERROR] Rerun to send only what is still missing, or use --via sqlcl if this machine cannot reach ORDS." >&2
+    exit 1
+  fi
+elif [[ "${changed}" -gt 0 ]]; then
+  echo "[INFO] Uploading ${changed} files through SQLcl"
+  while IFS=' ' read -r relative_path checksum; do
+    echo "[INFO] UPLOAD=${relative_path}"
+    upload_via_sqlcl "${DIST_DIR}/${relative_path}" "${relative_path}" "${checksum}"
+  done < "${TEMP_DIR}/changed.txt"
+fi
+
+# Sync: remove stored files the new build no longer has, and cancel the token in the same run.
+if [[ "${MODE}" == sync ]]; then
+  {
+    echo "-- INTENT:"
+    echo "-- Purpose: Remove stored UI files of app ${APP_NAME} that the new build no longer has (sync mode)."
+    echo "-- Approach: ui_assets_api.delete_except with the build's file list as JSON, built in pieces."
+    echo "-- Reason: Old hashed bundles would otherwise pile up."
+    echo "-- Expected objects: None."
+    echo "-- Risk: Low. Only rows of this app not in the new build."
+    echo "-- Prior history checked: Not needed; generated by deploy-react.sh."
+    echo "-- END INTENT"
+    echo "declare"
+    echo "  k clob := '[';"
+    echo "begin"
+    cut -d' ' -f1 "${TEMP_DIR}/build.txt" \
+      | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/'/''/g" \
+      | awk 'NR > 1 { print "  dbms_lob.append(k, \x27,\x27);" } { printf "  dbms_lob.append(k, \x27\"%s\"\x27);\n", $0 }'
+    echo "  dbms_lob.append(k, ']');"
+    echo "  ui_assets_api.delete_except('$(sql_escape "${APP_NAME}")', k);"
+    echo "  commit;"
+    echo "end;"
+    echo "/"
+  } > "${TEMP_DIR}/prune.sql"
+  run_sql_file "${TEMP_DIR}/prune.sql" "remove old files"
+  echo "[INFO] SYNC_COMPLETE"
+fi
+
+cancel_token
 echo "[INFO] UPLOAD_COMPLETE"

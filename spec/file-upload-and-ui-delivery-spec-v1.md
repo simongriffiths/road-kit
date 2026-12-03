@@ -1,5 +1,5 @@
 # File Upload and UI Delivery
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Draft
 
 ---
@@ -27,7 +27,7 @@ This spec is the missing delivery boundary between the React build output and th
 3. **Oracle stores the deployed assets.** UI files are stored in Oracle as BLOB-backed assets with metadata.
 4. **ORDS serves the public UI.** UI assets are delivered through public ORDS routes, separate from protected API routes.
 5. **SPA routing is a delivery concern.** Client-side routes must resolve through ORDS fallback to `index.html`.
-6. **Upload is a deployment operation, not a public API.** Asset upload is performed by trusted tooling and must not be exposed as a browser-facing endpoint in v1.
+6. **Upload is a deployment operation, not a public API.** Asset upload is performed by trusted tooling. Its one REST route accepts a file only with a one-time token that the tooling mints through SQLcl (section 7.4), and is never called from the browser.
 
 ---
 
@@ -184,9 +184,35 @@ The underlying upload logic must support:
 - performs `upsert`
 - deletes stored assets for the same `app_name` that are not present in the current build artifact
 
+`bin/deploy-react.sh` runs `sync` by default and `upsert` with `--mode upsert`. In both modes it first reads the stored SHA-256 of every file and sends only files whose hash changed.
+
 ### 7.4 Trusted Execution Only
 
-Upload is restricted to deployment tooling, CI, or trusted operators. It is not exposed as a public browser-facing REST endpoint in v1.
+Upload is restricted to deployment tooling, CI, or trusted operators. The browser never uploads.
+
+Since version 1.1 the file bytes travel over HTTPS through one deploy-only ORDS route instead of through SQLcl. Sending a file as hex blocks through SQLcl takes about 40 seconds per MB; the route took 9 seconds for a 32 MB file in the spike that proved it (ai-live-hub `spike/blob-upload/`).
+
+```
+POST /ords/<UI_BASE_PATH>/deploy/ui/{app}
+Content-Type:    application/octet-stream     (the file's bytes)
+X-Upload-Token:  one-time token
+X-Asset-Path:    relative path in the build, e.g. assets/index-abc.js
+X-Asset-Sha256:  SHA-256 made on the build machine
+X-Asset-Type:    the content type the file is served with
+```
+
+The route is protected by a one-time token, not by an ORDS privilege:
+
+- Only someone who can already run SQLcl as the application schema can mint a token (`road_deploy_api.new_token`). The route adds no way in for anyone without database credentials.
+- A token is 256 random bits. Only its SHA-256 is stored (`ROAD_DEPLOY_TOKENS`). It is bound to one app, expires after at most 60 minutes, allows a fixed number of files, and is cancelled when the deploy ends.
+- Between deploys no token is live, so every request gets `401` and stores nothing. A wrong, used-up, expired, cancelled or missing token also gets `401`.
+- The path is checked by the rules in section 12.2 (`400` if it fails). The database hashes the file and refuses it with `422` if the hash differs from `X-Asset-Sha256`, so a damaged file is never stored.
+- The route writes only `UI_ASSETS` rows of the token's app, through `ui_assets_api.upsert_asset`.
+- The route is always defined. Creating it only for the length of a deploy was considered and not chosen: it adds a step that a failed deploy could leave behind, for little gain while no token is live.
+
+The body must be sent as `application/octet-stream`. With a form content type ORDS answers `500` before the handler runs.
+
+`bin/deploy-react.sh --via sqlcl` keeps the SQLcl method for a machine that cannot reach ORDS over HTTPS.
 
 ---
 
@@ -262,6 +288,8 @@ Future versions may add:
 | Invalid path or traversal attempt | 400 |
 | Missing asset with no SPA fallback | 404 |
 | Unexpected database or ORDS failure | 500 |
+| Upload without a live token (section 7.4) | 401 |
+| Upload whose SHA-256 differs from `X-Asset-Sha256` | 422 |
 
 UI asset delivery errors are separate from protected API auth failures and must not reuse bearer-token error semantics.
 
@@ -343,3 +371,4 @@ This allows `road-kit` to remain a single repository while still using the same 
 | Version | Date | Notes |
 |---|---|---|
 | 1.0 | 2026-04-21 | Initial draft integrated from the separate ROAD asset-delivery design into the main framework suite |
+| 1.1 | 2026-12-03 | Principle 6 and section 7.4: a deploy-only upload route protected by a one-time token replaces SQLcl for the file bytes; `sync` and skip-unchanged built; the database checks each file's SHA-256 |

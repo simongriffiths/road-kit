@@ -148,6 +148,7 @@ Typical public endpoints:
 - login endpoints
 - JWKS endpoints
 - selected health or bootstrap endpoints where intentionally public
+- the deploy upload route `POST /deploy/ui/{app}`, which has no ORDS privilege but accepts nothing without a one-time token minted through SQLcl (`file-upload-and-ui-delivery-spec-v1.md` section 7.4)
 
 ### 7.3 Handler Responsibility
 
@@ -352,3 +353,4 @@ Where key rotation is supported, tests should also verify post-rotation behaviou
 | Version | Date | Notes |
 |---|---|---|
 | 1.0 | 2026-04-21 | Initial draft based on external OIDC, ORDS OAuth, and ORDS local JWT scaffold source implementations |
+| 1.1 | 2026-12-03 | Section 7.2 lists the token-protected deploy upload route |
