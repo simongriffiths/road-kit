@@ -1,15 +1,38 @@
-# Handoff: state on 19 November 2026
+# Handoff: state on 5 December 2026
 
 Read this after `AGENTS.md`. It records where road-kit stands and where the next session starts.
 
-## Spec-patch 14 (20 November): identity path built, batches deferred
+## Start here
+
+- `main` is the only branch. Work is committed to it directly (road-atlas AGENTS.md, section 8).
+- Run logs (`logs/`) and their index (`.codex/`) are no longer committed (`d7d254a`).
+- `v0.4.0` (spec-patches 15 to 17, on `4d59af6`) is tagged and pushed.
+- Since `v0.4.0`, `main` has these changes, not yet in a release:
+  - spec-patch 18, the default look and app shell (`b4b406e`);
+  - spec-patch 14, the database-user identity path (`9943c74`);
+  - the rulings that withdraw spec-patches 10 and 11, reword W4 and defer checklist items 27, 28 and 30;
+  - UI files uploaded over HTTPS with a one-time token (`044c65c`, 3 December);
+  - `run-sql.sh` failing on any ORA-, PLS- or SP2- line (`8489181`, 4 December);
+  - the from-empty drop-and-rebuild of `ROAD_KIT_DEV`, which closes build plan 09 phase 6 (`42a7e0b`).
+- The instant-search latency spike (23 November) is closed. It measured the browser to ORDS to ADB
+  round trip of search-as-you-type. Its one lasting finding is that ORDS reserves `?q=` (atlas F-16);
+  the latency figures were not recorded. On 5 December its objects (ORDS module `spike`, package
+  `SPIKE_SEARCH`, table `SPIKE_ITEM`) were dropped from `ROAD_KIT_DEV`, and the branch
+  `spike/instant-search` was deleted here and on GitHub.
+- Bug checks of `origin/main` at `044c65c` were written on 4 December, in
+  `../ai-live-hub/spec/library/assessments/bugcheck-road-kit-general-20261204.md` and
+  `bugcheck-road-kit-security-20261204.md`. Neither has a high finding. General finding 1
+  (`run-sql.sh` reporting some errors as SUCCESS) is fixed by `8489181`; the rest are open (see Next).
+
+## Spec-patch 14: identity path built, batches deferred
 
 Simon reviewed the batch design and ruled it too much for the framework: a batch is application PL/SQL
-with local variables and a savepoint. Spec-patch 14 now covers only `road_ctx_pkg.begin_database_request`
-(built, `road_ctx_pkg_test` 15 tests and all framework suites pass on dev). The accepted path was tested with `ADMIN`
-as a stand-in agent (spec-patch-14 section 5). The test run is not committed. Atlas B-02 is updated (road-kit `partial`).
+with local variables and a savepoint. Spec-patch 14 covers only `road_ctx_pkg.begin_database_request`
+(built, `road_ctx_pkg_test` 15 tests and all framework suites pass on dev; committed `9943c74`). The
+accepted path was tested with `ADMIN` as a stand-in agent (spec-patch-14 section 5); the record of
+that test is committed (`9849601`). Atlas B-02 is updated (road-kit `partial`).
 
-## Start here: spec-patches 15 to 17 are committed; spec-patch 18 is next
+## Spec-patches 16 and 17: the gsc reference implementation and the Todos page
 
 Spec-patch 16 (`planning/spec-patch-16-gsc-reference-implementation.md`) makes road-kit the reference
 implementation of the gsc definition. It is built, tested on `ROAD_KIT_DEV` and committed
@@ -33,33 +56,56 @@ What exists now:
   generated `todos` and `agents` modules, `road-cli` commands (`todos`, `todo-add`, `todo-done`,
   `todo-reopen`), the generated skill `skills/hello_world/`, and `contract/checklist.md` (29 of 35
   pass; 3 not used; 3 not yet, all row-level access).
-- Atlas B-05 and RK-14 are updated in `../road-atlas`; neither is closed until a release.
+- Atlas B-05 and RK-14 are updated in `../road-atlas`. B-05 is still `open` (road-kit `applied`).
 
-Next, in order:
+## Next, in order
 
-1. **Release.** Tag `v0.4.0` covers spec-patches 15 to 17. Then close B-05 in the atlas.
-2. **Spec-patch 18** (below): review and merge; it is built.
+1. **Atlas after `v0.4.0`.** The handoff of 19 November said to close B-05 once `v0.4.0` was
+   released. It is released, and B-05 is still `open`; its road-tracker adoption is step 3.
+2. **The next release.** Spec-patches 14 and 18, the upload route and the `run-sql.sh` fix are on
+   `main` but not in a tag.
 3. **Adoption.** road-tracker replaces the generic half of its `rt_action_pkg` and `rt_rest_pkg`,
    `rt_contract` and its scripts with road-kit's at its next upgrade (spec-patch-16 section 6.7).
    Uncomment the spec-patch-15 and 16 lines in `bin/check-road-kit-parity.sh` in that commit.
-4. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
-   road-kit now ships the app shell, components and palette, and each app overrides the look in
+4. **Bug-check findings of 4 December** (open; reports named in Start here):
+   - The scaffold login has no lockout or rate limit (`jwt_scaffold_auth_api`). This is atlas B-03;
+     ai-live-hub's lockout is the one to port.
+   - A package body that fails to compile does not fail the deploy: `deploy/create/99_verify.sql` checks
+     no object's status. `8489181` does not cover this (see How to test).
+   - `error_api.handle_unknown` writes `SQLCODE` 0 for every unexpected error, because it is called
+     outside an exception handler.
+   - `logs/` and `.codex/db-history.sqlite` are committed to this public repository. They hold an
+     expired JWT and the QuorateDB host name. Stop committing them and have debug scripts print a
+     token's claims, never the token.
+   - Low: `bin/ensure-auth-key.sh` can print the new private key if its update fails;
+     `bin/deploy-react.sh` puts the upload token on curl's command line; the login returns `sqlerrm`
+     to an unauthenticated caller; `ui_assets_api.delete_except` misbehaves on a null kept path or
+     list; the reports list a few more.
+5. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
+   road-kit ships the app shell, components and palette, and each app overrides the look in
    `src/brand.css`. Spec-patch 18 (`planning/spec-patch-18-default-look-and-shell.md`) builds it
    in `hello_world`, from the design canvas https://claude.ai/artifact/4wztTJzttNDT1pLH6Mp2ks.
-   Ruled 19 November (all eight recommendations in section 11 accepted) and **built** the same day,
-   tested on dev (build, theme check, nine browser tests); section 12 lists where the build differs.
-   The login smoke test and the endpoint suite also pass on dev (19 November). Atlas D-02 is amended, and ADR 02 is copied into the six repos that hold ADR 01 (committed there, not pushed).
-5. **Spec-patch 9 (provider profiles).** Ruled 19 November: finish under the self-issued JWT only. The
-   §12 conformance rows pass under the scaffold (build plan 09, phase 6), and the from-empty
-   drop-and-rebuild of `ROAD_KIT_DEV` was done on 20 November 2026 (all suites pass; it also fixed two
-   drop-chain bugs). The `external_oidc` position and phase 7 adoption are deferred.
-6. **Spec-patches 10 and 11 are withdrawn** (19 November): the todo demo stays a simple list, with its
+   Ruled 19 November (all eight recommendations in section 11 accepted), built and committed the same
+   day (`b4b406e`), tested on dev (build, theme check, nine browser tests); section 12 lists where the
+   build differs. Atlas D-02 is amended. ADR 02 is committed and pushed in the six other repos that
+   hold ADR 01 (aida, quorate, road-blogger, road-cal, road-ks, road-planner).
+6. **Spec-patch 9 (provider profiles).** Ruled 19 November: finish under the self-issued JWT only. The
+   §12 conformance rows pass under the scaffold, and the from-empty drop-and-rebuild of
+   `ROAD_KIT_DEV` ran on 20 November (all suites pass; it also fixed two drop-chain bugs, committed
+   `42a7e0b` on 5 December). Build plan 09 phase 6 is done. The `external_oidc` position and phase 7
+   adoption are deferred.
+7. **Spec-patches 10 and 11 are withdrawn** (19 November): the todo demo stays a simple list, with its
    contract describing only what that app needs, and Simon ruled that it satisfies the proof plan's
-   W3. Events are left to one of the more complex apps. W4 was reworded on 20 November to end at the audit (an event is an optional
-   addition by individual apps). The three row-level access items (checklist 27, 28, 30) are
-   deferred (20 November) until Oracle Deep Data Security is available for customer OAuth2.
-7. **Later patches:** the admin API converted to decisions (6.5); row-level access (checklist 27, 28,
-   30; deferred until Deep Data Security supports customer OAuth2); the MCP projector for 0.3.0 contracts (RK-11); batches (deferred 20 November; spec-patch-14 section 6 lists what is open).
+   W3. Events are left to one of the more complex apps. W4 was reworded on 20 November to end at the
+   audit (an event is an optional addition by individual apps). The three row-level access items
+   (checklist 27, 28, 30) are deferred (20 November) until Oracle Deep Data Security is available for
+   customer OAuth2.
+8. **Later patches:** the admin API converted to decisions (6.5); row-level access (checklist 27, 28,
+   30; deferred until Deep Data Security supports customer OAuth2); the MCP projector for 0.3.0
+   contracts (RK-11); batches (deferred 20 November; spec-patch-14 section 6 lists what is open).
+   Atlas entries where road-kit is a `candidate`: B-03 (sign-in lockout), B-07 (dashboards for
+   governed actions and sign-ins), F-12 (audit records calls, not field changes), F-14 (the admin test
+   can leave no system administrator), F-16 (ORDS reserves `?q=`).
 
 ## How to test
 
@@ -75,7 +121,10 @@ Next, in order:
   `node test/skill/generate-skill.test.mjs`; `bin/check-handler-coverage.sh`.
 - After changing the contract: `node scripts/contract-to-sql.mjs`, then
   `bin/run-sql.sh --env dev --script deploy/create/generated/96_contract.sql`.
-- `bin/run-sql.sh` reports SUCCESS when a package fails to compile: read the log's `USER_ERRORS_CHECK`.
+- `bin/run-sql.sh` fails a run on any line that starts with `ORA-`, `PLS-` or `SP2-` (since `8489181`),
+  but it can probably still report SUCCESS when a package fails to compile: the `USER_ERRORS_CHECK`
+  rows start with the object name, so the check does not match them (read from the script, not tested).
+  Read the log's `USER_ERRORS_CHECK`.
 - A private package function cannot be called inside SQL (PLS-00231).
 
 `ROAD_KIT_DEV` is on QuorateDB, which holds live data (atlas F-07): work only in that schema.
@@ -83,13 +132,18 @@ Next, in order:
 ## Open
 
 - **The endpoint and login tests need `config/local.env` loaded.** `bin/run-endpoint-tests.sh` and
-  `bin/run-browser-smoke.sh` do not source it themselves: run `source config/local.env` first. Both
-  passed on dev on 19 November, after the ADMIN test password was reset
-  (`bin/set-principal-password.sh --env dev --subject ADMIN`) and `ROAD_TEST_PASSWORD` was added.
+  `bin/run-browser-smoke.sh` do not source it themselves: run `source config/local.env` first. The
+  rebuild removes the dev test passwords; set `ADMIN`'s again with
+  `bin/set-principal-password.sh --env dev --subject ADMIN` (last done 27 November).
 - **Agents work under the scaffold profile only** (`spec/authentication-spec-v1.md` 11.6).
 - **Parity:** the new framework files are listed, commented, in `bin/check-road-kit-parity.sh`.
+- **Run logs:** run logs from 20 November onwards are untracked in `logs/dev/runs/`, and
+  `.codex/db-history.sqlite` has uncommitted changes. Whether to commit them depends on the decision
+  in Next, step 4.
 
 ## Waiting on Simon
 
-- Commit of spec-patch 14 (identity path only; built and tested on dev 20 November, uncommitted).
-- Pushing `main` and the `v0.4.0` tag (local, on the commit before spec-patch 18).
+- What to do with `spike/instant-search`: merge it, keep it as a branch, or delete it and drop its
+  objects from `ROAD_KIT_DEV`.
+- When to tag the next release.
+- Whether to stop committing `logs/` and `.codex/db-history.sqlite`.
