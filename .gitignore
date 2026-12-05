@@ -8,10 +8,10 @@ playwright-report/
 config/connections.conf
 config/local.env
 
-# logs/ and .codex/ (run history + db-history.sqlite index) are deliberately tracked, not
-# ignored -- cross-machine visibility into prior SQL runs/failures outweighs repo bloat while
-# this project is in active development. Matches road-cal; road-kit ignored .codex/ until
-# 2026-08-26, which silently kept its run history local-only.
+# sql-runner's run logs (logs/) and their SQLite index (.codex/) stay on this machine,
+# as sql-runner's README asks. They are not committed.
+logs/
+.codex/
 
 # Rendered by bin/render-auth-config.sh - carries environment-specific values (a JWKS URL, or an
 # Auth0 tenant's issuer/audience under AUTH_PROFILE=external_oidc), so per-machine/per-env, not
