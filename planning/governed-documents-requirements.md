@@ -1,0 +1,133 @@
+# road-kit Governed Documents — High-Level Requirements
+
+Nov 18, 2026 · @Simon · Updated Nov 20, 2026
+
+## Purpose and positioning
+
+Governed Documents brings the existing markdown viewer and editor into road-kit. Markdown documents are held in Oracle Autonomous Database (ADB) with full version history, audit, access control, keyword search and semantic search. The database owns all of these. The editor is the first client of the module.
+
+Governed Documents is a module, not a shared service. Any road app can add it, and no app depends on another app to hold its documents. Used on its own, the module is road-docs.
+
+The module has three purposes:
+
+- Give any road app a document capability it can add without depending on another app.
+- Show customers a pattern they can copy: documents held in ADB beside business data, under one security model.
+- Provide an editor its author will use day to day.
+
+It is a reference pattern. It does not try to match Confluence or Apple Notes on editing features. Its value lies in four things those tools do not offer:
+
+- **Content in your own database.** Documents sit in the same database as the business data.
+- **One security model.** The same row-level rules govern documents, tracker items and business records. Search and retrieval obey them because the database enforces them.
+- **Documents joined to live data.** A query can combine a document with the records it describes.
+- **Agents as first-class callers.** Agents read documents and propose changes through the same governed interface as people. Every action is audited.
+
+This document records the idea and its functional scope. It is not a build specification. A later build spec will define the data model, API and screens.
+
+## Packaging
+
+The module consists of tables, a PL/SQL package, ORDS handlers over that package, and the clients. A road app adds the module by installing it.
+
+The package reaches its tables through synonyms or a configured schema, never through hard-coded schema names. Two apps can then share one install later by pointing at the same schema, and their trees sit side by side under different app names. Sharing is a configuration change, not a redesign.
+
+## Users and callers
+
+Three kinds of caller use the module. All of them go through the same governed API, and the database applies the same permissions to each.
+
+| Caller | What it does | Examples |
+| --- | --- | --- |
+| People | Write, edit, read and search documents through a client | The author's own notes; a small team's wiki or knowledge base |
+| Host apps | Store and retrieve their own documents through the module they installed | Tracker item descriptions, helpdesk articles |
+| Agents | Search, retrieve passages for RAG (retrieval-augmented generation), and create or revise documents | Claude Code reading a design note; an agent drafting a helpdesk answer |
+
+Agents act on behalf of a principal (a user or service identity known to road-kit). They see only what that principal may see. Their changes are recorded in the audit trail like anyone else's.
+
+Agents reach the module by two routes:
+
+- **REST API.** Interactive agents such as Codex or Claude Code call the same ORDS endpoints as the clients.
+- **PL/SQL through database grants.** Offline batch work calls the PL/SQL package directly, using the pattern already established for road-planner.
+
+Two rules keep the routes equivalent. The REST handlers are thin wrappers over the same PL/SQL package, so the rules cannot drift apart. The batch route sets the principal just as the JWT route does, so VPD always has an identity to filter on. The audit trail records which route each call used.
+
+## Functional elements
+
+The first version needs thirteen elements. Each is kept to the simplest form that meets the need.
+
+| Element | Requirement |
+| --- | --- |
+| Trees and folders | Folders nest, and an install can hold several folder trees. The root folder of each tree carries an app name. Stand-alone use has the app name "road-docs", and a host app chooses its own. Every folder and document takes its app name from its root, so the name is held in one place. Moving a folder into a tree with a different app name is an audited admin action. |
+| Documents | Each document has a permanent ID, a title and a folder. The body is markdown. |
+| Revisions | Every save creates a new revision holding the full text, author and time. Revisions never change. The document points to its current revision. Differences between revisions are worked out when someone views them. Restoring an old version creates a new revision. |
+| Concurrent saves | A save names the revision it was based on. The database rejects it if someone has saved since. The client then keeps the rejected text as a conflicted copy. There is no real-time co-editing. |
+| Audit | The audit trail records actions and decisions: reads, saves, permission changes, deletions, and rejected or failed attempts. It is separate from revision history. It reuses ROAD\_AUDIT\_API. |
+| Permissions | Read and write access are set per folder. A folder takes its parent's permissions unless it sets its own, and the nearest setting wins. Because nothing outside a tree inherits from its root, folder permissions also keep trees apart. The app name is a label for filtering and ownership, not a security boundary. The database enforces permissions through VPD (Virtual Private Database), moving to Deep Data Security later. The same rules cover documents, revisions, attachments and the search index. |
+| Document search | Keyword search. A full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead. It can also be limited to one or more tags. A revision matches if it carries any of them. Archived documents are left out unless the search asks to include them. Results are documents with the matching text highlighted. |
+| Passage retrieval | Combined keyword and semantic search, with the same scope as document search and the same handling of archived documents. Results are passages with their document, revision and heading, ready to pass to an AI model. |
+| Search index | One hybrid vector index serves both kinds of search. It covers the current revision of every document, archived ones included, and every tagged revision. It uses an embedding model held inside the database, so content never leaves ADB. |
+| Links | References to other documents and to tracker items (for example RK-42) display as links. |
+| Attachments | Images and files are stored in the database and referenced from the markdown. A host app such as the tracker uses the module's attachment store instead of keeping its own. |
+| Deletion | Deleting a document archives and hides it by default. Archived documents stay in the search index and can still be found. Permanent removal is an admin action. It deletes the revisions and the index entries, but the audit record of the removal stays. Tags that pointed at the removed revisions remain, holding their entries for other documents. |
+| Tags | A tag names a set of (document, revision) pairs. Each tag belongs to one app, so a "published" tag in road-docs never collides with one in the tracker. Moving a tag updates several documents together in one step. A revision may carry several tags. A tag holds at most one revision of each document. Users can delete tags; deleting a tag leaves its revisions unchanged. There are no branches. |
+
+The search index needs the same VPD policy as the documents, including its internal tables. Without that, search could return text the user is not allowed to read. This is the main security requirement in the design.
+
+## Clients
+
+The module has two clients. The existing native macOS editor becomes the Mac client. A React app serves the browser and installs as a PWA (Progressive Web App) on other devices.
+
+- **Native macOS client.** The existing editor is a feature-rich Swift app. It changes to load and save documents through the API. How much of it carries over needs checking.
+- **Browser and PWA.** One React codebase. The PWA installs from the browser and runs in its own window.
+- **Consistent rendering.** Both clients must display the same markdown the same way. If the Swift app renders through a JavaScript library, the React client uses the same library.
+- **Offline use.** Clients cache documents for reading offline and queue offline edits. On reconnection, each queued edit is saved normally. If the database rejects it as out of date, the edit becomes a conflicted copy and the rejection is audited. Search needs a connection.
+
+Agents and host apps call the API directly and need no client.
+
+## Out of scope
+
+The first version leaves out the following. Each item adds work without strengthening the pattern the module exists to show.
+
+- Real-time co-editing, branches, and automatic merging of conflicting edits.
+- Templates, macros and other wiki-style page features.
+- A draft, review and publish workflow with approvals.
+- Access lists on individual documents. Folder-level permissions come first.
+- A custom chunking and embedding pipeline. The hybrid index handles chunking. Build a custom pipeline only if search results disappoint.
+- Search over old revisions that carry no tag.
+- Search while offline.
+- Specs, design notes and skills that Claude Code works from. These stay in git beside the code.
+- Comments on documents.
+- Two apps sharing one install. The packaging allows it later.
+
+## Decisions
+
+These questions were settled on 18 and 20 November 2026.
+
+| Question | Decision |
+| --- | --- |
+| Shared service or module | A module that any road app can add. No app depends on another to hold its documents. |
+| App boundary | An install holds several folder trees. The root of each tree carries an app name, "road-docs" by default. Folders and documents take the name from their root. Folder permissions, not the app name, keep trees apart. |
+| Sharing between apps | The package finds its tables through synonyms or a configured schema, so two apps can later share one install with a small change. |
+| How agents connect | Both routes: the REST API for interactive agents, and PL/SQL through database grants for batch work. |
+| Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Tags survive it, and users can delete tags. |
+| Comments on documents | Not in the first version. |
+| Folders | Nested, with permissions inherited from the parent folder. |
+| Quorate | Out of scope. It is an independent app, not part of the suite. |
+| Drafts and releases | Named tags, with no branches. Each tag belongs to one app. |
+| Search index under Deep Data Security | Accept whatever Oracle provides. It is outside the scope of this project. |
+| Search scope | Full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead, and can be limited to one or more tags, matching revisions that carry any of them. Archived documents are included only when the search asks for them. A revision may carry several tags. A tag holds at most one revision of each document. |
+
+## Open questions
+
+- [ ] **What carries over from the Swift editor?** The app is in the markdown-viewer folder. Claude Code will check its features, how it stores documents, and whether it renders markdown through JavaScript components. This happens before the build spec.
+- [ ] **Who may move a tag across folders?** A tag can span documents in folders where the user has different rights. Decide whether a move the user can only partly make fails as a whole or applies in part.
+
+## Fit with the suite
+
+Four suite apps can add the module. Each then gets a governed document store without building its own or depending on another app.
+
+| App | Use of Governed Documents |
+| --- | --- |
+| Tracker | Long item descriptions, attachments, RK-style links between items and documents. |
+| Helpdesk | Knowledge base articles. Passage retrieval helps draft answers to tickets. |
+| road-planner | Plan notes linked to projects and tasks. |
+| road-atlas | Feature descriptions for the feature index, linking to code held in git. |
+
+The suite also gives the module its best demonstration: one question answered from a document and the live data around it, with the user's permissions enforced throughout.
