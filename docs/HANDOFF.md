@@ -71,12 +71,16 @@ What exists now:
    Commits `8e99038` to `2f5bf89`, from thread 1 of
    `../ai-live-hub/spec/library/assessments/bugfix-plan-20261207.md`. To finish, on `ROAD_KIT_DEV`:
    - with `config/local.env` loaded: `bin/render-auth-config.sh --env dev`, then
-     `bin/run-sql.sh --env dev --script deploy/create/00_full.sql`, then
+     `bin/run-sql.sh --env dev --script deploy/create/00_full.sql` and `.../97_demo.sql` (todos module), then
      `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql` (lockout and dummy-hash tests);
    - check that `ords.set_module_origins_allowed` deploys, and that a preflight from another origin is refused;
    - sign in wrongly over HTTPS with a forged `X-Forwarded-For` and read
      `jwt_scaffold_login_failures.source`, to confirm ORDS gives the real client address last;
    - upload the UI once with `bin/deploy-react.sh` (the token header file).
+   - On 7 December only a read-only check ran: `ROAD_KIT_DEV` had no invalid objects,
+     `ords.set_module_origins_allowed` exists, and no module had origins set or was named
+     `hello_api.deploy`. Simon approved the deploy for that schema only; Claude Code's auto mode
+     then blocked it.
    Then close atlas B-03.
 5. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
    road-kit ships the app shell, components and palette, and each app overrides the look in
