@@ -72,7 +72,7 @@ What exists now:
    `../ai-live-hub/spec/library/assessments/bugfix-plan-20261207.md`. All framework suites, the
    endpoint, agent and browser tests pass; over HTTPS ORDS gave the real client address with a forged
    `X-Forwarded-For`, and refused other origins with 403. Left to do:
-   - update atlas B-03 (the lockout is now in road-kit; road-tracker keeps its own per-account form);
+   - atlas B-03 is updated; its `INDEX.md` still needs `bin/gen-index.sh`;
    - a local dev server that calls ORDS now needs `ORIGINS_ALLOWED` (`config/local.env.example`);
    - not done, outside the plan: other SQL files still use `whenever sqlerror exit sql.sqlcode`;
      `run-sql.sh` fails their runs on any `ORA-` line.
