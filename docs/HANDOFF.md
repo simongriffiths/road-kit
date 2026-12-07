@@ -73,7 +73,8 @@ What exists now:
    endpoint, agent and browser tests pass; over HTTPS ORDS gave the real client address with a forged
    `X-Forwarded-For`, and refused other origins with 403. Left to do:
    - atlas B-03 is updated; its `INDEX.md` still needs `bin/gen-index.sh`;
-   - a local dev server that calls ORDS now needs `ORIGINS_ALLOWED` (`config/local.env.example`);
+   - the Vite dev server needs no `ORIGINS_ALLOWED` entry: its proxy sends the ORDS host as `Origin`.
+     Start it from `hello_world` with `source ../config/local.env && npm run dev` (sign-in tested);
    - not done, outside the plan: other SQL files still use `whenever sqlerror exit sql.sqlcode`;
      `run-sql.sh` fails their runs on any `ORA-` line.
 5. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
