@@ -130,7 +130,7 @@ run_sql() {
 
 CURRENT_STATE="$(run_sql <<'EOF' | sed -n '/STATE_BEGIN/,/STATE_END/p' | sed '1d;$d' | tr -d '\r'
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 set heading off feedback off pagesize 0 verify off echo off termout on linesize 32767
 set serveroutput on size unlimited
 declare
@@ -235,7 +235,7 @@ sql_escape() {
 
 UPDATE_OUTPUT="$(run_sql <<EOF
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 set heading off feedback off pagesize 0 verify off echo off termout on linesize 32767
 set serveroutput on size unlimited
 declare
@@ -263,7 +263,8 @@ EOF
 
 if ! printf '%s' "${UPDATE_OUTPUT}" | grep -q "KEY_STORED"; then
   echo "[ERROR] Failed to store the generated key" >&2
-  printf '%s\n' "${UPDATE_OUTPUT}" >&2
+  # Error lines only: SQLcl's report repeats the failing statement, which holds the private key.
+  printf '%s\n' "${UPDATE_OUTPUT}" | grep -E '^(ORA|PLS|SP2)-' >&2 || true
   exit 1
 fi
 
