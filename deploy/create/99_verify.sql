@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- INTENT:
 -- Purpose: Confirm a completed deployment is healthy.
@@ -7,10 +7,29 @@ whenever sqlerror exit sql.sqlcode rollback
 --   plus a hard check that the auth config row exists.
 -- Reason: A deploy that compiled without error can still be wrong (empty config, no
 --   UI assets); this makes that visible in the run log.
--- Expected objects: None created. Read-only.
--- Risk: None. No DML, no DDL.
+-- Expected objects: None created. Invalid objects are recompiled.
+-- Risk: Low. No DML; the only DDL is the recompile of invalid objects.
 -- Prior history checked: Not applicable - read-only verification.
 -- END INTENT
+
+prompt === verify every object compiles ===
+
+-- A package body that fails to compile raises nothing during the deploy itself. Recompile whatever
+-- is invalid, then fail on anything that stays so.
+declare
+  l_invalid varchar2(4000);
+begin
+  dbms_utility.compile_schema(user, false);
+  select listagg(object_type || ' ' || object_name, ', ' on overflow truncate)
+           within group (order by object_type, object_name)
+    into l_invalid
+    from user_objects
+   where status != 'VALID';
+  if l_invalid is not null then
+    raise_application_error(-20000, 'Invalid objects: ' || l_invalid);
+  end if;
+end;
+/
 
 prompt === verify deployment ===
 select health_api.get_status as status from dual;
