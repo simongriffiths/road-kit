@@ -90,6 +90,20 @@ when not matched then
 
 commit;
 
+prompt === record the CORS origins every ORDS module allows ===
+
+merge into road_config target
+using (select 'origins_allowed' as config_key, '@@ROAD_ORIGINS_ALLOWED@@' as config_value from dual) source
+on (target.config_key = source.config_key)
+when matched then
+  update set config_value = source.config_value
+when not matched then
+  insert (config_key, config_value, description)
+  values (source.config_key, source.config_value,
+          'CORS origins for every ORDS module, from ORIGINS_ALLOWED. Read by road_surface_api.origins_allowed.');
+
+commit;
+
 prompt === register ORDS JWT profile from the seeded config ===
 
 begin

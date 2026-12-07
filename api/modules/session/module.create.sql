@@ -31,6 +31,9 @@ begin
     p_status         => 'PUBLISHED',
     p_comments       => 'ROAD protected session module'
   );
+  ords.set_module_origins_allowed(
+    p_module_name     => 'hello_api.session',
+    p_origins_allowed => road_surface_api.origins_allowed);
 
   ords.define_template(
     p_module_name => 'hello_api.session',

@@ -23,6 +23,9 @@ begin
     p_items_per_page => 0,
     p_status         => 'PUBLISHED',
     p_comments       => 'Agents and API keys (spec-patch-15)');
+  ords.set_module_origins_allowed(
+    p_module_name     => 'hello_api.agents',
+    p_origins_allowed => road_surface_api.origins_allowed);
 
   ords.define_template(p_module_name => 'hello_api.agents', p_pattern => '/');
 

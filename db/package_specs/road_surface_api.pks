@@ -115,5 +115,9 @@ create or replace package road_surface_api as
   -- request body that is not JSON is a 400.
   procedure fail(p_sqlcode in number, p_sqlerrm in varchar2, p_backtrace in varchar2, p_context in varchar2);
 
+  -- The origins every ORDS module allows (CORS): road_config 'origins_allowed', written at deploy
+  -- time from ORIGINS_ALLOWED (bin/render-auth-config.sh). NULL leaves ORDS's default, any origin.
+  function origins_allowed return varchar2;
+
 end road_surface_api;
 /

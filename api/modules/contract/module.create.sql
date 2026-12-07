@@ -37,6 +37,9 @@ begin
     p_status         => 'PUBLISHED',
     p_comments       => 'Governed Surface Contract discovery (spec-patch-16)'
   );
+  ords.set_module_origins_allowed(
+    p_module_name     => 'hello_api.contract',
+    p_origins_allowed => road_surface_api.origins_allowed);
 
   ords.define_template(
     p_module_name => 'hello_api.contract',

@@ -47,6 +47,9 @@ begin
     p_status         => 'PUBLISHED',
     p_comments       => 'ROAD role administration'
   );
+  ords.set_module_origins_allowed(
+    p_module_name     => 'hello_api.admin',
+    p_origins_allowed => road_surface_api.origins_allowed);
 
   ---------------------------------------------------------------------------
   -- GET /admin/roles/

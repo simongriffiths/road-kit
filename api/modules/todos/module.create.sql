@@ -23,6 +23,9 @@ begin
     p_items_per_page => 0,
     p_status         => 'PUBLISHED',
     p_comments       => 'Todo demo: a governed surface (spec-patch-16)');
+  ords.set_module_origins_allowed(
+    p_module_name     => 'hello_api.todos',
+    p_origins_allowed => road_surface_api.origins_allowed);
 
   ords.define_template(p_module_name => 'hello_api.todos', p_pattern => '/');
 

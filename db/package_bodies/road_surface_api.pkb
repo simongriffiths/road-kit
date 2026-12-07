@@ -205,5 +205,12 @@ create or replace package body road_surface_api as
     respond(l_status, with_version(l_body));
   end fail;
 
+  function origins_allowed return varchar2 is
+    l_value road_config.config_value%type;
+  begin
+    select max(config_value) into l_value from road_config where config_key = 'origins_allowed';
+    return l_value;
+  end origins_allowed;
+
 end road_surface_api;
 /

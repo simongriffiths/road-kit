@@ -31,6 +31,9 @@ begin
     p_status         => 'PUBLISHED',
     p_comments       => 'ROAD public UI asset delivery module'
   );
+  ords.set_module_origins_allowed(
+    p_module_name     => 'hello_api.ui',
+    p_origins_allowed => road_surface_api.origins_allowed);
 
   ords.define_template(
     p_module_name => 'hello_api.ui',

@@ -67,6 +67,9 @@ begin
     p_items_per_page => 0,
     p_status         => 'PUBLISHED',
     p_comments       => '${(m.comment ?? mod).replace(/'/g, "''")}');
+  ords.set_module_origins_allowed(
+    p_module_name     => '${mod}',
+    p_origins_allowed => road_surface_api.origins_allowed);
 `;
   const templates = new Set();
   for (const r of m.routes) {

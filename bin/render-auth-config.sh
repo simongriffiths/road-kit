@@ -111,6 +111,14 @@ sql_escape() {
 
 API_BASE_PATH_SQL="$(sql_escape "${API_BASE_PATH}")"
 
+# CORS origins for every ORDS module: ORIGINS_ALLOWED (comma-separated) from the environment,
+# road.config or config/local.env, else the app's own ORDS host. With neither, which only
+# external_oidc permits, the value is empty and ORDS accepts any origin.
+ORIGINS="${ORIGINS_ALLOWED:-${ROAD_ORDS_HOST:-}}"
+ORIGINS="${ORIGINS%/}"
+[[ -n "${ORIGINS}" ]] || echo "[WARN] Neither ORIGINS_ALLOWED nor ROAD_ORDS_HOST is set - ORDS will accept any origin" >&2
+ORIGINS_SQL="$(sql_escape "${ORIGINS}")"
+
 if [[ "${AUTH_PROFILE}" == "ords_local_jwt_scaffold" ]]; then
 
   # Deliberately no default. A plausible-but-wrong host is exactly how the original defect survived
@@ -132,6 +140,7 @@ if [[ "${AUTH_PROFILE}" == "ords_local_jwt_scaffold" ]]; then
   CONTENT="${CONTENT//@@ROAD_ISSUER@@/${ISSUER_SQL}}"
   CONTENT="${CONTENT//@@ROAD_JWK_URL@@/${JWK_URL_SQL}}"
   CONTENT="${CONTENT//@@ROAD_API_BASE_PATH@@/${API_BASE_PATH_SQL}}"
+  CONTENT="${CONTENT//@@ROAD_ORIGINS_ALLOWED@@/${ORIGINS_SQL}}"
 
   if [[ "${CONTENT}" == *"@@ROAD_"* ]]; then
     echo "[ERROR] Unsubstituted placeholder remains in rendered output:" >&2
@@ -187,6 +196,7 @@ else
   CONTENT="${CONTENT//@@ROAD_AUTH0_AUDIENCE@@/${AUDIENCE_SQL}}"
   CONTENT="${CONTENT//@@ROAD_AUTH0_JWK_URL@@/${JWK_URL_SQL}}"
   CONTENT="${CONTENT//@@ROAD_API_BASE_PATH@@/${API_BASE_PATH_SQL}}"
+  CONTENT="${CONTENT//@@ROAD_ORIGINS_ALLOWED@@/${ORIGINS_SQL}}"
 
   if [[ "${CONTENT}" == *"@@ROAD_"* ]]; then
     echo "[ERROR] Unsubstituted placeholder remains in rendered output:" >&2
@@ -230,5 +240,6 @@ FRAGMENT
   echo "[INFO] JWK_URL=${JWK_URL}"
 fi
 
+echo "[INFO] ORIGINS_ALLOWED=${ORIGINS:-(any)}"
 echo "[INFO] RENDERED=${OUTPUT#"${PROJECT_ROOT}/"}"
 echo "[INFO] RENDERED=${REST_AUTH_OUTPUT#"${PROJECT_ROOT}/"}"
