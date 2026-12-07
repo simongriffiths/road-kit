@@ -12,12 +12,14 @@ create or replace package error_api as
   );
 
   -- Logs full detail to error_log (autonomous transaction) and returns a generic 500 body.
+  -- Pass p_sqlcode when calling from outside an exception handler, where SQLCODE is 0.
   procedure handle_unknown(
     p_sqlerrm     in varchar2,
     p_backtrace   in varchar2,
     p_context     in varchar2 default null,
     p_status_code out number,
-    p_response    out clob
+    p_response    out clob,
+    p_sqlcode     in number default null
   );
 
 end error_api;

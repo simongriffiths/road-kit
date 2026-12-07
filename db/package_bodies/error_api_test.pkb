@@ -141,15 +141,18 @@ create or replace package body error_api_test as
       p_backtrace   => 'fake backtrace for test',
       p_context     => 'error_api_test.test_handle_unknown',
       p_status_code => l_status,
-      p_response    => l_response
+      p_response    => l_response,
+      p_sqlcode     => -1
     );
     assert_eq('status', '500', to_char(l_status));
     assert_eq('error', 'INTERNAL_ERROR', json_value(l_response, '$.error'));
     assert_eq('message', 'An unexpected error occurred', json_value(l_response, '$.message'));
 
+    -- The row carries the code passed in, not the 0 that SQLCODE reads outside a handler.
     select count(*) into l_log_count
       from error_log
-     where context = 'error_api_test.test_handle_unknown';
+     where context = 'error_api_test.test_handle_unknown'
+       and sqlcode = -1;
     if l_log_count = 0 then
       raise_application_error(-20000, 'expected an error_log row from handle_unknown');
     end if;

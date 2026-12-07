@@ -76,7 +76,8 @@ create or replace package body error_api as
           p_backtrace   => dbms_utility.format_error_backtrace,
           p_context     => 'error_api.handle_known: unmapped known-range sqlcode ' || p_sqlcode,
           p_status_code => p_status_code,
-          p_response    => p_response
+          p_response    => p_response,
+          p_sqlcode     => p_sqlcode
         );
         return;
     end case;
@@ -100,11 +101,14 @@ create or replace package body error_api as
     p_backtrace   in varchar2,
     p_context     in varchar2 default null,
     p_status_code out number,
-    p_response    out clob
+    p_response    out clob,
+    p_sqlcode     in number default null
   ) is
+    -- Read here: SQLCODE cannot be used inside write_error_log's insert.
+    l_sqlcode number := nvl(p_sqlcode, sqlcode);
   begin
     write_error_log(
-      p_sqlcode   => sqlcode,
+      p_sqlcode   => l_sqlcode,
       p_sqlerrm   => p_sqlerrm,
       p_backtrace => p_backtrace,
       p_context   => p_context

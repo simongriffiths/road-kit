@@ -200,7 +200,7 @@ create or replace package body road_surface_api as
     elsif p_sqlcode between -20999 and -20000 then
       error_api.handle_known(p_sqlcode, p_sqlerrm, l_status, l_body);
     else
-      error_api.handle_unknown(p_sqlerrm, p_backtrace, p_context, l_status, l_body);
+      error_api.handle_unknown(p_sqlerrm, p_backtrace, p_context, l_status, l_body, p_sqlcode);
     end if;
     respond(l_status, with_version(l_body));
   end fail;
