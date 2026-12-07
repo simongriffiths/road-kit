@@ -20,6 +20,19 @@ create or replace package body ui_assets_api as
     p_content        in blob
   ) as
     l_checksum varchar2(64) := sha256_of(p_content);
+
+    procedure update_asset is
+    begin
+      update ui_assets
+         set file_name      = p_file_name,
+             content_type   = p_content_type,
+             content_length = p_content_length,
+             checksum       = l_checksum,
+             updated_at     = systimestamp,
+             content        = p_content
+       where app_name = p_app_name
+         and relative_path = p_relative_path;
+    end update_asset;
   begin
     if p_checksum is null or l_checksum != lower(p_checksum) then
       raise_application_error(
@@ -29,15 +42,7 @@ create or replace package body ui_assets_api as
       );
     end if;
 
-    update ui_assets
-       set file_name      = p_file_name,
-           content_type   = p_content_type,
-           content_length = p_content_length,
-           checksum       = l_checksum,
-           updated_at     = systimestamp,
-           content        = p_content
-     where app_name = p_app_name
-       and relative_path = p_relative_path;
+    update_asset;
 
     if sql%rowcount = 0 then
       insert into ui_assets (
@@ -60,18 +65,33 @@ create or replace package body ui_assets_api as
         p_content
       );
     end if;
+  exception
+    -- Another request inserted the same new path between our update and our insert.
+    when dup_val_on_index then
+      update_asset;
   end upsert_asset;
 
   procedure delete_except(
     p_app_name in varchar2,
     p_keep     in clob
   ) as
+    l_kept number;
   begin
-    delete from ui_assets
-     where app_name = p_app_name
-       and relative_path not in (
-             select value
-               from json_table(p_keep, '$[*]' columns (value varchar2(1024 char) path '$'))
+    select count(value)
+      into l_kept
+      from json_table(p_keep, '$[*]' columns (value varchar2(1024 char) path '$'));
+
+    -- A null, empty or unreadable list would delete every file of the app.
+    if l_kept = 0 then
+      raise_application_error(-20001, 'The list of files to keep is empty. Nothing was deleted.');
+    end if;
+
+    delete from ui_assets a
+     where a.app_name = p_app_name
+       and not exists (
+             select 1
+               from json_table(p_keep, '$[*]' columns (value varchar2(1024 char) path '$')) k
+              where k.value = a.relative_path
            );
   end delete_except;
 end ui_assets_api;
