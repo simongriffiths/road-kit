@@ -67,21 +67,15 @@ What exists now:
 3. **Adoption.** road-tracker replaces the generic half of its `rt_action_pkg` and `rt_rest_pkg`,
    `rt_contract` and its scripts with road-kit's at its next upgrade (spec-patch-16 section 6.7).
    Uncomment the spec-patch-15 and 16 lines in `bin/check-road-kit-parity.sh` in that commit.
-4. **Bug-check findings of 4 December: fixed in code on 7 December, not yet run on any database.**
+4. **Bug-check findings of 4 December: fixed, deployed and tested on `ROAD_KIT_DEV` on 7 December.**
    Commits `8e99038` to `2f5bf89`, from thread 1 of
-   `../ai-live-hub/spec/library/assessments/bugfix-plan-20261207.md`. To finish, on `ROAD_KIT_DEV`:
-   - with `config/local.env` loaded: `bin/render-auth-config.sh --env dev`, then
-     `bin/run-sql.sh --env dev --script deploy/create/00_full.sql` and `.../97_demo.sql` (todos module), then
-     `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql` (lockout and dummy-hash tests);
-   - check that `ords.set_module_origins_allowed` deploys, and that a preflight from another origin is refused;
-   - sign in wrongly over HTTPS with a forged `X-Forwarded-For` and read
-     `jwt_scaffold_login_failures.source`, to confirm ORDS gives the real client address last;
-   - upload the UI once with `bin/deploy-react.sh` (the token header file).
-   - On 7 December only a read-only check ran: `ROAD_KIT_DEV` had no invalid objects,
-     `ords.set_module_origins_allowed` exists, and no module had origins set or was named
-     `hello_api.deploy`. Simon approved the deploy for that schema only; Claude Code's auto mode
-     then blocked it.
-   Then close atlas B-03.
+   `../ai-live-hub/spec/library/assessments/bugfix-plan-20261207.md`. All framework suites, the
+   endpoint, agent and browser tests pass; over HTTPS ORDS gave the real client address with a forged
+   `X-Forwarded-For`, and refused other origins with 403. Left to do:
+   - update atlas B-03 (the lockout is now in road-kit; road-tracker keeps its own per-account form);
+   - a local dev server that calls ORDS now needs `ORIGINS_ALLOWED` (`config/local.env.example`);
+   - not done, outside the plan: other SQL files still use `whenever sqlerror exit sql.sqlcode`;
+     `run-sql.sh` fails their runs on any `ORA-` line.
 5. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
    road-kit ships the app shell, components and palette, and each app overrides the look in
    `src/brand.css`. Spec-patch 18 (`planning/spec-patch-18-default-look-and-shell.md`) builds it
