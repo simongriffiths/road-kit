@@ -89,9 +89,9 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Local JWT issuer for development
 - **Slug:** jwt-scaffold-issuer
 - **Summary:** PL/SQL that signs RS256 JWTs, publishes a JWKS document and registers ORDS's trust in them, so an app has working login with no external identity provider. Token overrides let tests build expired, wrong-issuer and wrong-audience tokens.
-- **Location:** `db/package_specs/jwt_scaffold_auth_api.pks`, `db/package_bodies/jwt_scaffold_auth_api.pkb`, `db/tables/jwt_scaffold_config.create.sql`, `db/tables/jwt_scaffold_credentials.create.sql`, `api/modules/auth/module.create.sql`, `deploy/create/80_standalone.sql.tmpl`, `spec/authentication-spec-v1.md`
+- **Location:** `db/package_specs/jwt_scaffold_auth_api.pks`, `db/package_bodies/jwt_scaffold_auth_api.pkb`, `db/tables/jwt_scaffold_config.create.sql`, `db/tables/jwt_scaffold_credentials.create.sql`, `db/tables/jwt_scaffold_login_failures.create.sql`, `api/modules/auth/module.create.sql`, `deploy/create/80_standalone.sql.tmpl`, `spec/authentication-spec-v1.md`
 - **Status:** in-use
-- **Notes:** Development only. It is dropped when a deployment switches to `external_oidc` (see `auth-provider-profiles`).
+- **Notes:** Development only. It is dropped when a deployment switches to `external_oidc` (see `auth-provider-profiles`). Five wrong passwords lock a username and source for 15 minutes; `spec/authentication-spec-v1.md` 11.5.1 says how to clear it.
 
 ### PBKDF2 in PL/SQL
 - **Slug:** plsql-pbkdf2
@@ -151,7 +151,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 
 ### Check that every handler loads the session context
 - **Slug:** handler-coverage-check
-- **Summary:** A static check that every ORDS handler on a protected module calls `begin_request`. Otherwise a handler runs with whatever identity the pooled connection last held.
+- **Summary:** A static check that every ORDS handler on a protected module calls `begin_request`, and every public PL/SQL handler calls `end_request` first. Otherwise a handler runs with whatever identity the pooled connection last held.
 - **Location:** `bin/check-handler-coverage.sh`
 - **Status:** in-use
 - **Notes:** Needed because ORDS gives a schema no pre-dispatch hook. Pairs with `road-session-context`.
