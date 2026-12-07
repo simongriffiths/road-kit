@@ -108,8 +108,8 @@ upload_via_sqlcl() {
   run_sql_file "${temp_sql}" "upload ${relative_path}"
 }
 
-# One file over HTTPS. Runs under xargs, so it reads its settings from the environment. The token
-# travels in an environment variable and a header, never on a command line.
+# One file over HTTPS. Runs under xargs, so it reads its settings from the environment. The token's
+# header is read from a mode-600 file, so the token is never on a command line.
 upload_via_rest() {
   local relative_path="$1"
   local file_path="${DEPLOY_DIST_DIR}/${relative_path}"
@@ -118,7 +118,7 @@ upload_via_rest() {
   answer="$(mktemp "${DEPLOY_TEMP_DIR}/answer.XXXXXX")"
   code="$(curl -sS -o "${answer}" -w '%{http_code}' --retry 2 --retry-all-errors -X POST \
     -H 'Content-Type: application/octet-stream' \
-    -H "X-Upload-Token: ${DEPLOY_UPLOAD_TOKEN}" \
+    -H @"${DEPLOY_TEMP_DIR}/token.header" \
     -H "X-Asset-Path: ${relative_path}" \
     -H "X-Asset-Sha256: ${checksum}" \
     -H "X-Asset-Type: $(detect_content_type "${file_path}")" \
@@ -342,14 +342,14 @@ EOF
   [[ "${UPLOAD_TOKEN}" =~ ^[0-9a-f]{64}$ ]] || { UPLOAD_TOKEN=""; echo "[ERROR] No upload token was made" >&2; exit 1; }
 
   echo "[INFO] Uploading ${changed} files over HTTPS, ${UPLOAD_PARALLEL} at a time"
-  export DEPLOY_UPLOAD_TOKEN="${UPLOAD_TOKEN}"
+  (umask 077; printf 'X-Upload-Token: %s\n' "${UPLOAD_TOKEN}" > "${TEMP_DIR}/token.header")
   export DEPLOY_UPLOAD_URL="${ROAD_ORDS_HOST%/}/ords/${UI_BASE_PATH}/deploy/ui/${APP_NAME}"
   export DEPLOY_DIST_DIR="${DIST_DIR}"
   export DEPLOY_TEMP_DIR="${TEMP_DIR}"
   export -f upload_via_rest detect_content_type
   cut -d' ' -f1 "${TEMP_DIR}/changed.txt" | tr '\n' '\0' \
     | xargs -0 -n 1 -P "${UPLOAD_PARALLEL}" bash -c 'upload_via_rest "$1"' _
-  unset DEPLOY_UPLOAD_TOKEN
+  rm -f "${TEMP_DIR}/token.header"
   if [[ -s "${TEMP_DIR}/failed.txt" ]]; then
     echo "[ERROR] $(wc -l < "${TEMP_DIR}/failed.txt" | tr -d ' ') files failed to upload; nothing was removed." >&2
     echo "[ERROR] Rerun to send only what is still missing, or use --via sqlcl if this machine cannot reach ORDS." >&2
