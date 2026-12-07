@@ -15,6 +15,7 @@ prompt === drop tables ===
 @db/tables/road_contract.drop.sql
 @db/tables/road_api_keys.drop.sql
 @db/tables/road_agents.drop.sql
+@db/tables/jwt_scaffold_login_failures.drop.sql
 @db/tables/jwt_scaffold_credentials.drop.sql
 @db/tables/road_principal_roles.drop.sql
 @db/tables/road_role_permissions.drop.sql

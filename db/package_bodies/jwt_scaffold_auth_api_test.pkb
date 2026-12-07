@@ -361,6 +361,141 @@ create or replace package body jwt_scaffold_auth_api_test as
     assert_eq('no credential constants in the package body', '0', to_char(l_hits));
   end test_no_credential_constants_remain;
 
+  -- Makes the login see a source address, as it does under ORDS.
+  procedure from_source(p_address in varchar2) is
+    l_names  owa.vc_arr;
+    l_values owa.vc_arr;
+  begin
+    l_names(1) := 'X-Forwarded-For';
+    l_values(1) := p_address;
+    owa.init_cgi_env(1, l_names, l_values);
+  end from_source;
+
+  procedure fail_times(p_username in varchar2, p_times in pls_integer) is
+    l_status number;
+    l_error  varchar2(4000);
+    l_token  varchar2(32767);
+  begin
+    for i in 1 .. p_times loop
+      attempt(p_username, 'not the password', l_status, l_error, l_token);
+      assert_eq('wrong password ' || i, '401', to_char(l_status));
+    end loop;
+  end fail_times;
+
+  procedure assert_login(p_label in varchar2, p_expected in varchar2) is
+    l_status number;
+    l_error  varchar2(4000);
+    l_token  varchar2(32767);
+  begin
+    attempt(c_test_subject, c_test_password, l_status, l_error, l_token);
+    assert_eq(p_label, p_expected, to_char(l_status));
+  end assert_login;
+
+  function locked_rows(p_username in varchar2) return number is
+    l_count number;
+  begin
+    select count(*) into l_count
+      from jwt_scaffold_login_failures
+     where username = p_username and locked_until > systimestamp;
+    return l_count;
+  end locked_rows;
+
+  procedure test_five_wrong_passwords_lock is
+  begin
+    if make_principal() is null then null; end if;
+    from_source('203.0.113.1');
+    fail_times(c_test_subject, 5);
+    assert_eq('locked', '1', to_char(locked_rows(c_test_subject)));
+    assert_login('right password refused while locked', '401');
+
+    from_source('203.0.113.2');
+    assert_login('another source is not locked', '200');
+    -- Only the last X-Forwarded-For entry counts: the earlier ones are the client's own.
+    from_source('198.51.100.7, 203.0.113.1');
+    assert_login('a forged first entry does not escape the lock', '401');
+  end test_five_wrong_passwords_lock;
+
+  procedure test_four_wrong_passwords_do_not_lock is
+    l_count number;
+  begin
+    if make_principal() is null then null; end if;
+    from_source('203.0.113.1');
+    fail_times(c_test_subject, 4);
+    assert_login('right password still works', '200');
+    select count(*) into l_count from jwt_scaffold_login_failures where username = c_test_subject;
+    assert_eq('a good sign-in clears the count', '0', to_char(l_count));
+  end test_four_wrong_passwords_do_not_lock;
+
+  procedure test_lock_expires_and_clears is
+  begin
+    if make_principal() is null then null; end if;
+    from_source('203.0.113.1');
+    fail_times(c_test_subject, 5);
+    update jwt_scaffold_login_failures
+       set locked_until = systimestamp - numtodsinterval(1, 'MINUTE')
+     where username = c_test_subject;
+    assert_login('right password works once the lock has expired', '200');
+
+    fail_times(c_test_subject, 5);
+    delete from jwt_scaffold_login_failures where username = c_test_subject;
+    assert_login('deleting the rows clears the lock', '200');
+  end test_lock_expires_and_clears;
+
+  procedure test_unknown_username_locks_the_same_way is
+  begin
+    from_source('203.0.113.1');
+    fail_times('ZZ_NO_SUCH_PRINCIPAL', 5);
+    assert_eq('locked', '1', to_char(locked_rows('ZZ_NO_SUCH_PRINCIPAL')));
+  end test_unknown_username_locks_the_same_way;
+
+  -- The dummy hash. An unknown username, and a principal with no password, must cost about what a
+  -- wrong password costs. Without the dummy hash they return in a few milliseconds.
+  procedure test_unknown_username_is_hashed is
+    l_id       number;
+    l_salt     raw(16);
+    l_known    number;
+    l_unknown  number;
+    l_no_cred  number;
+
+    function centiseconds(p_username in varchar2) return number is
+      l_started number := dbms_utility.get_time;
+    begin
+      fail_times(p_username, 3);
+      return dbms_utility.get_time - l_started;
+    end centiseconds;
+  begin
+    from_source('203.0.113.1');
+    l_id := make_principal(p_with_credential => false);
+    l_no_cred := centiseconds(c_test_subject);
+
+    delete from jwt_scaffold_login_failures where username = c_test_subject;
+    l_salt := jwt_scaffold_crypto.random_salt;
+    insert into jwt_scaffold_credentials (principal_id, salt, password_hash, iterations, algorithm)
+    values (l_id, l_salt,
+            jwt_scaffold_crypto.pbkdf2_sha256(c_test_password, l_salt,
+                                              jwt_scaffold_crypto.c_default_iterations, 32),
+            jwt_scaffold_crypto.c_default_iterations, jwt_scaffold_crypto.c_algorithm);
+    l_known := centiseconds(c_test_subject);
+    l_unknown := centiseconds('ZZ_NO_SUCH_PRINCIPAL');
+
+    dbms_output.put_line('  3 refusals, centiseconds: wrong password ' || l_known
+                         || ', unknown username ' || l_unknown || ', no password ' || l_no_cred);
+    assert_true('unknown username costs a hash', l_unknown >= l_known / 2);
+    assert_true('principal without a password costs a hash', l_no_cred >= l_known / 2);
+  end test_unknown_username_is_hashed;
+
+  procedure test_overlong_values_are_400 is
+    l_status number;
+    l_error  varchar2(4000);
+    l_token  varchar2(32767);
+  begin
+    attempt(c_test_subject, rpad('x', 300, 'x'), l_status, l_error, l_token);
+    assert_eq('long password status', '400', to_char(l_status));
+    assert_eq('long password error', 'invalid_request', l_error);
+    attempt(rpad('X', 300, 'X'), c_test_password, l_status, l_error, l_token);
+    assert_eq('long username status', '400', to_char(l_status));
+  end test_overlong_values_are_400;
+
   procedure run_all is
     l_pass number := 0;
     l_fail number := 0;
@@ -384,6 +519,12 @@ create or replace package body jwt_scaffold_auth_api_test as
         when 'no_scope'     then test_no_roles_yields_no_scope_claim;
         when 'op_excluded'  then test_operation_only_permission_excluded_from_scope;
         when 'no_constants' then test_no_credential_constants_remain;
+        when 'lock'         then test_five_wrong_passwords_lock;
+        when 'four'         then test_four_wrong_passwords_do_not_lock;
+        when 'lock_clear'   then test_lock_expires_and_clears;
+        when 'lock_unknown' then test_unknown_username_locks_the_same_way;
+        when 'dummy_hash'   then test_unknown_username_is_hashed;
+        when 'overlong'     then test_overlong_values_are_400;
       end case;
       rollback to savepoint before_test;
       dbms_output.put_line('PASS ' || p_name);
@@ -410,6 +551,12 @@ create or replace package body jwt_scaffold_auth_api_test as
     run('test_no_roles_yields_no_scope_claim', 'no_scope');
     run('test_operation_only_permission_excluded_from_scope', 'op_excluded');
     run('test_no_credential_constants_remain', 'no_constants');
+    run('test_five_wrong_passwords_lock', 'lock');
+    run('test_four_wrong_passwords_do_not_lock', 'four');
+    run('test_lock_expires_and_clears', 'lock_clear');
+    run('test_unknown_username_locks_the_same_way', 'lock_unknown');
+    run('test_unknown_username_is_hashed', 'dummy_hash');
+    run('test_overlong_values_are_400', 'overlong');
 
     dbms_output.put_line('jwt_scaffold_auth_api_test: ' || l_pass || ' passed, ' || l_fail || ' failed');
   end run_all;

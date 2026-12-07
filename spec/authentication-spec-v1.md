@@ -390,6 +390,17 @@ Key rotation must update the active signing key and JWKS representation. Callers
 
 Hardcoded users, locally managed signing keys, or similar scaffold mechanics must remain clearly marked as development-only.
 
+### 11.5.1 Login Lockout
+
+Five wrong passwords in a row for one username from one source address lock that pair for 15 minutes. A locked pair gets the same 401 as a wrong password. Unknown usernames are counted and hashed like real ones. To clear a lock, set the password again with `bin/set-principal-password.sh`, or run:
+
+```sql
+delete from jwt_scaffold_login_failures where username = 'ADMIN';
+commit;
+```
+
+A caller that changes its source address gets a new count, so the lockout slows guessing but does not replace a strong password.
+
 ### 11.6 Agents and API Keys (spec-patch-15)
 
 An agent, such as Claude Code, signs in with an API key rather than a password:

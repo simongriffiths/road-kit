@@ -7,6 +7,12 @@ create or replace package body jwt_scaffold_auth_api as
   -- rewritten on 2026-08-18. Credentials are now rows in JWT_SCAFFOLD_CREDENTIALS, written by
   -- bin/set-principal-password.sh, which derives them outside the database.
 
+  -- Lockout (atlas B-03, from ai-live-hub). Counted per username AND source, so one caller's wrong
+  -- guesses do not lock the owner out from elsewhere.
+  c_max_failures constant pls_integer := 5;
+  c_lock_minutes constant pls_integer := 15;
+  c_max_length   constant pls_integer := 255;
+
   type t_config is record (
     issuer           jwt_scaffold_config.issuer%type,
     audience         jwt_scaffold_config.audience%type,
@@ -69,6 +75,36 @@ create or replace package body jwt_scaffold_auth_api as
   -- and is not deployed at all under external_oidc, so anything else needing the same answer --
   -- session/me does -- could not reach it. One copy, in the package both profiles share.
 
+  -- The caller's address as ORDS reports it. The LAST X-Forwarded-For entry is the one the nearest
+  -- proxy added; earlier entries are whatever the client chose to send. '-' when there is no CGI
+  -- environment (SQLcl) or no address, which makes the count per username alone.
+  function request_source return varchar2 is
+    function cgi(p_name in varchar2) return varchar2 is
+    begin
+      return owa_util.get_cgi_env(p_name);
+    exception
+      when others then
+        return null;
+    end cgi;
+  begin
+    return substr(
+             nvl(coalesce(trim(regexp_substr(cgi('X-Forwarded-For'), '[^,]+$')), cgi('REMOTE_ADDR')), '-'),
+             1, 100);
+  end request_source;
+
+  -- Does the work of verifying a password when there is no credential to verify it against, so an
+  -- unknown, inactive or password-less username takes as long to refuse as a wrong password.
+  procedure hash_dummy(p_password in varchar2) is
+    l_ignored raw(32);
+  begin
+    l_ignored := jwt_scaffold_crypto.pbkdf2_sha256(
+      p_password   => p_password,
+      p_salt       => utl_raw.copies(hextoraw('00'), 16),
+      p_iterations => jwt_scaffold_crypto.c_default_iterations,
+      p_dk_len     => 32
+    );
+  end hash_dummy;
+
   -- Resolves a username and password to a principal, or returns NULL.
   --
   -- Returns the PRINCIPAL_ID rather than a boolean because the caller needs the identity, not just
@@ -79,7 +115,7 @@ create or replace package body jwt_scaffold_auth_api as
   -- whether it has a credential, whether the principal is suspended and whether the password is
   -- wrong are indistinguishable to the caller by design -- the login endpoint must not become an
   -- oracle for which usernames are real.
-  function resolve_principal(
+  function verify_password(
     p_username in varchar2,
     p_password in varchar2
   ) return number is
@@ -104,6 +140,7 @@ create or replace package body jwt_scaffold_auth_api as
     -- road_ctx_pkg.begin_request will find when the token comes back.
     select count(*) into l_profiles from user_ords_jwt_profile;
     if l_profiles != 1 then
+      hash_dummy(p_password);
       return null;
     end if;
     select issuer into l_issuer from user_ords_jwt_profile;
@@ -116,12 +153,14 @@ create or replace package body jwt_scaffold_auth_api as
          and subject = l_username;
     exception
       when no_data_found then
+        hash_dummy(p_password);
         return null;
     end;
 
     -- ROAD_PRINCIPALS.STATUS has carried SUSPENDED and RETIRED since patch 06 and nothing had ever
     -- enforced them. A credential is not an entitlement to sign in.
     if l_status != 'ACTIVE' then
+      hash_dummy(p_password);
       return null;
     end if;
 
@@ -134,12 +173,14 @@ create or replace package body jwt_scaffold_auth_api as
       when no_data_found then
         -- A principal with no password. Normal under external_oidc, and normal here for anyone
         -- created through the admin screens before a password was set for them.
+        hash_dummy(p_password);
         return null;
     end;
 
     -- Verified with the parameters the row was WRITTEN with, not with today's defaults, so raising
     -- the cost later does not invalidate existing rows.
     if l_algorithm != jwt_scaffold_crypto.c_algorithm then
+      hash_dummy(p_password);
       return null;
     end if;
 
@@ -159,6 +200,69 @@ create or replace package body jwt_scaffold_auth_api as
     end if;
 
     return null;
+  end verify_password;
+
+  -- verify_password behind the lockout. The fifth wrong password in a row for one username from one
+  -- source locks that pair for c_lock_minutes. A locked pair is refused before any hashing, so
+  -- guessing cannot load the database. Unknown usernames are counted exactly like real ones, so
+  -- neither the answer nor its timing says which usernames exist.
+  --
+  -- The counters are written in the caller's transaction: the login handler completes normally on
+  -- a 401, so ORDS commits them, and the test suite can roll its fixtures back. The row is locked
+  -- while the password is checked, so wrong passwords sent at the same moment all count.
+  --
+  -- To clear a lock: delete the username's rows from JWT_SCAFFOLD_LOGIN_FAILURES and commit, or set
+  -- its password again with bin/set-principal-password.sh.
+  function resolve_principal(
+    p_username in varchar2,
+    p_password in varchar2
+  ) return number is
+    l_username     jwt_scaffold_login_failures.username%type := upper(trim(p_username));
+    l_source       jwt_scaffold_login_failures.source%type := request_source;
+    l_failed       jwt_scaffold_login_failures.failed_count%type;
+    l_locked_until jwt_scaffold_login_failures.locked_until%type;
+    l_principal_id number;
+  begin
+    delete from jwt_scaffold_login_failures
+     where updated_at < systimestamp - interval '1' day
+       and (locked_until is null or locked_until < systimestamp);
+
+    begin
+      insert into jwt_scaffold_login_failures (username, source) values (l_username, l_source);
+    exception
+      when dup_val_on_index then
+        null;
+    end;
+
+    select failed_count, locked_until
+      into l_failed, l_locked_until
+      from jwt_scaffold_login_failures
+     where username = l_username
+       and source = l_source
+       for update;
+
+    if l_locked_until > systimestamp then
+      return null;
+    end if;
+
+    l_principal_id := verify_password(l_username, p_password);
+
+    if l_principal_id is not null then
+      delete from jwt_scaffold_login_failures
+       where username = l_username
+         and source = l_source;
+    else
+      -- Locking restarts the count, so after the lock expires there are another five tries.
+      update jwt_scaffold_login_failures
+         set failed_count = case when l_failed + 1 >= c_max_failures then 0 else l_failed + 1 end,
+             locked_until = case when l_failed + 1 >= c_max_failures
+                                 then systimestamp + numtodsinterval(c_lock_minutes, 'MINUTE') end,
+             updated_at   = systimestamp
+       where username = l_username
+         and source = l_source;
+    end if;
+
+    return l_principal_id;
   end resolve_principal;
 
   function issue_token(
@@ -260,10 +364,14 @@ create or replace package body jwt_scaffold_auth_api as
     p_http_status       out number
   ) is
     l_payload      json_object_t;
-    l_username     varchar2(255);
-    l_password     varchar2(255);
+    -- Wider than the limit, so an over-long value is refused by the check below rather than by
+    -- ORA-06502.
+    l_username     varchar2(32767);
+    l_password     varchar2(32767);
     l_config       t_config;
     l_principal_id number;
+    l_log_status   number;
+    l_log_body     clob;
   begin
     p_access_token := null;
     p_token_type := null;
@@ -280,6 +388,13 @@ create or replace package body jwt_scaffold_auth_api as
     if l_username is null or l_password is null then
       p_error := 'invalid_request';
       p_error_description := 'username and password are required';
+      p_http_status := 400;
+      return;
+    end if;
+
+    if length(l_username) > c_max_length or length(l_password) > c_max_length then
+      p_error := 'invalid_request';
+      p_error_description := 'username and password may be at most ' || c_max_length || ' characters';
       p_http_status := 400;
       return;
     end if;
@@ -322,8 +437,18 @@ create or replace package body jwt_scaffold_auth_api as
         p_error_description := 'request body must be valid JSON';
         p_http_status := 400;
       else
+        -- A fixed message: the caller is not signed in, and database error text names objects.
+        -- The detail goes to ERROR_LOG.
+        error_api.handle_unknown(
+          p_sqlerrm     => sqlerrm,
+          p_backtrace   => dbms_utility.format_error_backtrace,
+          p_context     => 'jwt_scaffold_auth_api.authenticate_json',
+          p_status_code => l_log_status,
+          p_response    => l_log_body,
+          p_sqlcode     => sqlcode
+        );
         p_error := 'server_error';
-        p_error_description := substr(sqlerrm, 1, 250);
+        p_error_description := 'An unexpected error occurred';
         p_http_status := 500;
       end if;
   end authenticate_json;
