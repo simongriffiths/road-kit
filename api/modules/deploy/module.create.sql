@@ -44,6 +44,7 @@ begin
 declare
   l_status number;
 begin
+  road_ctx_pkg.end_request;
   road_deploy_api.receive(
     p_token         => :upload_token,
     p_app_name      => :app,

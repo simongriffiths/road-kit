@@ -51,6 +51,7 @@ begin
     p_source_type   => ords.source_type_plsql,
     p_source        => q'[
       begin
+        road_ctx_pkg.end_request;
         jwt_scaffold_auth_api.authenticate_json(
           p_body              => :body_text,
           p_access_token      => :access_token,

@@ -35,6 +35,7 @@ begin
         l_status_code    number;
         l_error_response clob;
       begin
+        road_ctx_pkg.end_request;
         road_agent_api.exchange(:body_text, l_status, l_body);
         owa_util.mime_header('application/json', false);
         owa_util.status_line(l_status, null, true);

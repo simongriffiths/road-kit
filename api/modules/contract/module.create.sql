@@ -53,6 +53,7 @@ begin
       declare
         l_doc clob;
       begin
+        road_ctx_pkg.end_request;
         l_doc := road_surface_api.contract;
         road_surface_api.respond(200, l_doc);
       exception

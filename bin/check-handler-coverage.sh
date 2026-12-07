@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Static check: every ORDS handler on a protected module must establish session context.
+# Static check: every ORDS handler on a protected module must establish session context, and every
+# other PL/SQL handler must clear it (road_ctx_pkg.end_request), so that no handler runs as whoever
+# used the pooled session last.
 #
 # This exists because the pre-hook is opt-in. ORDS exposes no schema-callable pre-dispatch
 # registration API, so road_ctx_pkg.begin_request is called at the top of each handler by hand -- and
@@ -34,7 +36,8 @@ usage() {
   cat >&2 <<'EOF'
 Usage: bin/check-handler-coverage.sh [--quiet]
 
-Exits 0 when every handler on a protected module calls road_ctx_pkg.begin_request,
+Exits 0 when every handler on a protected module calls road_ctx_pkg.begin_request and every
+PL/SQL handler on a public module calls road_ctx_pkg.end_request before anything else,
 1 when any handler is uncovered, and 2 on a usage or environment error.
 EOF
 }
@@ -75,6 +78,21 @@ for module_file in "${MODULES_DIR}"/*/module.create.sql; do
   established="$(grep -c 'road_ctx_pkg\.begin_request' "${module_file}" || true)"
 
   if is_public "${module_name}"; then
+    # In each PL/SQL handler the first statement after the PL/SQL block's BEGIN must be end_request.
+    uncleared="$(awk '
+      /ords\.define_handler/ { pending = 1; plsql = 0; body = 0 }
+      pending && /source_type_plsql/ { plsql = 1 }
+      pending && plsql && /^[[:space:]]*begin[[:space:]]*$/ { body = 1; pending = 0; next }
+      body && !/^[[:space:]]*($|--)/ {
+        if ($0 !~ /^[[:space:]]*road_ctx_pkg\.end_request;/) n++
+        body = 0
+      }
+      END { print n + 0 }
+    ' "${module_file}")"
+    if [[ "${uncleared}" -gt 0 ]]; then
+      GAPS=$(( GAPS + uncleared ))
+      echo "[FAIL] ${module_name}: ${uncleared} public PL/SQL handler(s) do not call road_ctx_pkg.end_request first" >&2
+    fi
     TOTAL_EXEMPT=$(( TOTAL_EXEMPT + handlers ))
     [[ "${QUIET}" = "yes" ]] || \
       printf '[INFO] %-10s %2s handler(s)  PUBLIC (allowlisted)\n' "${module_name}" "${handlers}"
@@ -98,9 +116,10 @@ done
 echo "[INFO] Protected handlers: ${TOTAL_HANDLERS}, covered: ${TOTAL_COVERED}, public exempt: ${TOTAL_EXEMPT}"
 
 if [[ "${GAPS}" -gt 0 ]]; then
-  echo "[FAIL] ${GAPS} handler(s) on protected modules do not establish session context" >&2
-  echo "[FAIL] Each must call: if not road_ctx_pkg.begin_request(:current_user) then ... 401 ... end if;" >&2
+  echo "[FAIL] ${GAPS} handler(s) neither establish nor clear session context" >&2
+  echo "[FAIL] Protected: if not road_ctx_pkg.begin_request(:current_user) then ... 401 ... end if;" >&2
+  echo "[FAIL] Public PL/SQL: road_ctx_pkg.end_request; as the first statement" >&2
   exit 1
 fi
 
-echo "[PASS] Every handler on a protected module establishes session context"
+echo "[PASS] Every protected handler establishes session context and every public PL/SQL handler clears it"
