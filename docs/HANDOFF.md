@@ -67,20 +67,17 @@ What exists now:
 3. **Adoption.** road-tracker replaces the generic half of its `rt_action_pkg` and `rt_rest_pkg`,
    `rt_contract` and its scripts with road-kit's at its next upgrade (spec-patch-16 section 6.7).
    Uncomment the spec-patch-15 and 16 lines in `bin/check-road-kit-parity.sh` in that commit.
-4. **Bug-check findings of 4 December** (open; reports named in Start here):
-   - The scaffold login has no lockout or rate limit (`jwt_scaffold_auth_api`). This is atlas B-03;
-     ai-live-hub's lockout is the one to port.
-   - A package body that fails to compile does not fail the deploy: `deploy/create/99_verify.sql` checks
-     no object's status. `8489181` does not cover this (see How to test).
-   - `error_api.handle_unknown` writes `SQLCODE` 0 for every unexpected error, because it is called
-     outside an exception handler.
-   - `logs/` and `.codex/db-history.sqlite` are committed to this public repository. They hold an
-     expired JWT and the QuorateDB host name. Stop committing them and have debug scripts print a
-     token's claims, never the token.
-   - Low: `bin/ensure-auth-key.sh` can print the new private key if its update fails;
-     `bin/deploy-react.sh` puts the upload token on curl's command line; the login returns `sqlerrm`
-     to an unauthenticated caller; `ui_assets_api.delete_except` misbehaves on a null kept path or
-     list; the reports list a few more.
+4. **Bug-check findings of 4 December: fixed in code on 7 December, not yet run on any database.**
+   Commits `8e99038` to `2f5bf89`, from thread 1 of
+   `../ai-live-hub/spec/library/assessments/bugfix-plan-20261207.md`. To finish, on `ROAD_KIT_DEV`:
+   - with `config/local.env` loaded: `bin/render-auth-config.sh --env dev`, then
+     `bin/run-sql.sh --env dev --script deploy/create/00_full.sql`, then
+     `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql` (lockout and dummy-hash tests);
+   - check that `ords.set_module_origins_allowed` deploys, and that a preflight from another origin is refused;
+   - sign in wrongly over HTTPS with a forged `X-Forwarded-For` and read
+     `jwt_scaffold_login_failures.source`, to confirm ORDS gives the real client address last;
+   - upload the UI once with `bin/deploy-react.sh` (the token header file).
+   Then close atlas B-03.
 5. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
    road-kit ships the app shell, components and palette, and each app overrides the look in
    `src/brand.css`. Spec-patch 18 (`planning/spec-patch-18-default-look-and-shell.md`) builds it
