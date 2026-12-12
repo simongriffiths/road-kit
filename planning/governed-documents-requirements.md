@@ -89,6 +89,18 @@ The module has two clients. The existing native macOS editor becomes the Mac cli
 
 Agents and host apps call the API directly and need no client.
 
+## Feasibility check
+
+A short check runs before the build spec, in the database chosen for the build. It proves the risky calls work there before anything is designed around them. A spending cap is set on the AI provider account before it starts. The results go in `planning/governed-documents-feasibility.md`, recording what ran and what happened. If a check fails, these requirements are revisited before any build.
+
+1. An OpenAI chat call from PL/SQL, with the key held as a database credential.
+2. Turning the chat reply into advice or a proposed edit, using a structured reply from the provider.
+3. An image call with a large Base64 response, decoded into a BLOB in chunks and stored.
+4. The image call run as a scheduler job, with a forced timeout that ends in the unknown state.
+5. The stored image served through ORDS with the right MIME type and cache headers.
+6. Storage measured per image and per revision, to set retention and daily limits.
+7. Markdown rendered to HTML inside ADB with a JavaScript library, as used by the clients.
+
 ## Out of scope
 
 The first version leaves out the following. Each item adds work without strengthening the pattern the module exists to show.
@@ -117,6 +129,8 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | How agents connect | Both routes: the REST API for interactive agents, and PL/SQL through database grants for batch work. |
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Labels survive it, and users can delete labels. |
 | Autosave | Autosave writes to a private working copy, not to revisions. Revisions are made on an explicit save, before a send to an outside AI model, and before a label moves. Whether a client also saves a revision after a long idle period or on closing a document is left to the build spec. Settled 12 December 2026. |
+| Feasibility check | Seven checks before the build spec, including markdown rendering inside ADB. A spending cap on the provider account is set first. Settled 12 December 2026. |
+| Database | The database for the feasibility check and for the published blog is chosen at build time. It must be monitored for availability and storage. Settled 12 December 2026. |
 | AI providers | One layer with chat and image operations, configured per app and per operation. No automatic fallback between providers. OpenAI for both in the first version. OCI GenAI for chat is a later option that would keep chat traffic inside Oracle Cloud. Settled 12 December 2026. |
 | Guidance | Style guides and image style profiles are ordinary documents, with a folder default that a conversation or image request can override. The blog's writing guide stays in git as the source until the blog migrates, then moves into road-docs; there is only ever one source. Its content is a separate piece of work. Settled 12 December 2026. |
 | Image generation | An element of the module, not a separate module. No automatic retry, and a daily request limit per app. Write access is needed to request an image. Reviewed alt text is needed before publishing. Unchosen candidates are kept 7 days by default. The provider supplies the final format and size. Settled 12 December 2026. |
