@@ -50,7 +50,7 @@ Two rules keep the routes equivalent. The REST handlers are thin wrappers over t
 
 ## Functional elements
 
-The first version needs fifteen elements. Each is kept to the simplest form that meets the need.
+The first version needs sixteen elements. Each is kept to the simplest form that meets the need.
 
 | Element | Requirement |
 | --- | --- |
@@ -58,6 +58,7 @@ The first version needs fifteen elements. Each is kept to the simplest form that
 | Documents | Each document has a permanent ID, a title and a folder. The body is markdown. |
 | Revisions | Every save creates a new revision holding the full text, author and time. Revisions never change. The document points to its current revision. Differences between revisions are worked out when someone views them. Restoring an old version creates a new revision. |
 | Concurrent saves | A save names the revision it was based on. The database rejects it if someone has saved since. The client then keeps the rejected text as a conflicted copy. There is no real-time co-editing. |
+| Working copies | Each principal has one working copy of a document, stored in ADB and seen only by its owner under the document's VPD rules. Autosave overwrites the working copy and creates no revision. The working copy follows the principal, not the device, so a draft started on a phone opens on a laptop. It carries a counter, and each autosave names the counter it started from; if another session has autosaved since, the autosave is rejected and its text kept as a conflicted copy. A revision is made from the working copy on an explicit save, before the document is sent to an outside AI model, and before a label is moved to it. The normal base-revision check applies. The owner can discard a working copy and return to the current revision. |
 | Audit | The audit trail records actions and decisions: reads, saves, permission changes, deletions, and rejected or failed attempts. It is separate from revision history. It reuses ROAD\_AUDIT\_API. |
 | Permissions | Read and write access are set per folder. A folder takes its parent's permissions unless it sets its own, and the nearest setting wins. Because nothing outside a tree inherits from its root, folder permissions also keep trees apart. The app name is a label for filtering and ownership, not a security boundary. The database enforces permissions through VPD (Virtual Private Database), moving to Deep Data Security later. The same rules cover documents, revisions, attachments and the search index. |
 | Document search | Keyword search. A full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead. It can also be limited to one or more labels. A revision matches if it carries any of them. Archived documents are left out unless the search asks to include them. Results are documents with the matching text highlighted. |
@@ -109,6 +110,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | Sharing between apps | The package finds its tables through synonyms or a configured schema, so two apps can later share one install with a small change. |
 | How agents connect | Both routes: the REST API for interactive agents, and PL/SQL through database grants for batch work. |
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Labels survive it, and users can delete labels. |
+| Autosave | Autosave writes to a private working copy, not to revisions. Revisions are made on an explicit save, before a send to an outside AI model, and before a label moves. Whether a client also saves a revision after a long idle period or on closing a document is left to the build spec. Settled 12 December 2026. |
 | Comments on documents | Not in the first version. |
 | Conversations with a model | In the first version, as a separate element from comments. A conversation is private to one principal and one document. Proposed edits are open to any caller with read access, and accepting one needs write access. Settled 12 December 2026. |
 | Folders | Nested, with permissions inherited from the parent folder. |
