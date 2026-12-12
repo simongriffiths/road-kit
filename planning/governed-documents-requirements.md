@@ -1,6 +1,6 @@
 # road-kit Governed Documents — High-Level Requirements
 
-Nov 18, 2026 · @Simon · Updated Nov 20, 2026
+Nov 18, 2026 · @Simon · Updated Dec 12, 2026
 
 ## Purpose and positioning
 
@@ -98,7 +98,7 @@ The first version leaves out the following. Each item adds work without strength
 
 ## Decisions
 
-These questions were settled on 18 and 20 November 2026.
+These questions were settled on 18 and 20 November and 12 December 2026.
 
 | Question | Decision |
 | --- | --- |
@@ -109,7 +109,7 @@ These questions were settled on 18 and 20 November 2026.
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Tags survive it, and users can delete tags. |
 | Comments on documents | Not in the first version. |
 | Folders | Nested, with permissions inherited from the parent folder. |
-| Quorate | Out of scope. It is an independent app, not part of the suite. |
+| Quorate | Quorate may become a host app. Its product requirements decide whether it does. The first version is designed for the blog. Settled 12 December 2026, replacing the November decision that Quorate was out of scope. |
 | Drafts and releases | Named tags, with no branches. Each tag belongs to one app. |
 | Search index under Deep Data Security | Accept whatever Oracle provides. It is outside the scope of this project. |
 | Search scope | Full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead, and can be limited to one or more tags, matching revisions that carry any of them. Archived documents are included only when the search asks for them. A revision may carry several tags. A tag holds at most one revision of each document. |
@@ -129,5 +129,13 @@ Four suite apps can add the module. Each then gets a governed document store wit
 | Helpdesk | Knowledge base articles. Passage retrieval helps draft answers to tickets. |
 | road-planner | Plan notes linked to projects and tasks. |
 | road-atlas | Feature descriptions for the feature index, linking to code held in git. |
+
+Quorate may also add the module later. Quorate already has its own document model, built in its Build Plan 02, so adopting the module would mean moving Quorate's documents onto it. Quorate's product requirements make that choice. Until then, the first version keeps three things open for it:
+
+- Each app can hold its own document metadata.
+- Publication states are built on tags.
+- Sending document content to an outside AI model is a controlled, audited action.
+
+Folder permissions do not keep councils apart. If Quorate adopts the module, Quorate's own tenancy model must provide that separation.
 
 The suite also gives the module its best demonstration: one question answered from a document and the live data around it, with the user's permissions enforced throughout.
