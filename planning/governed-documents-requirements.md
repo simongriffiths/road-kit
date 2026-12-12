@@ -101,6 +101,25 @@ A short check runs before the build spec, in the database chosen for the build. 
 6. Storage measured per image and per revision, to set retention and daily limits.
 7. Markdown rendered to HTML inside ADB with a JavaScript library, as used by the clients.
 
+## First increment
+
+The first increment builds what the blog needs end to end, and nothing more. It is published at a test address chosen at build time. The Hugo site at simongriffiths.io stays live until the new path is proven.
+
+It includes folders, documents, revisions, working copies, metadata, labels, publication, conversations and proposed edits, sending to outside AI models, the AI provider layer, guidance, image generation, attachments, VPD permissions and audit. The client is the React PWA, used from a phone.
+
+It leaves out keyword search, passage retrieval and the search index; links; offline use; the Swift macOS client; Hugo migration; and the open question on moving labels across folders.
+
+It is complete when these steps pass:
+
+1. Create and edit a draft on a phone, with autosave to the working copy.
+2. Discuss it with the model and review a proposed edit.
+3. Accept the proposal as a new revision.
+4. Generate, refine and choose a headline image, and review its alt text.
+5. Publish a fixed revision through ORDS behind Cloudflare.
+6. Edit the draft further without changing the published article.
+7. Correct the published article, then withdraw it, and check that the cache is cleared each time.
+8. Have Claude Code propose an edit through the REST API.
+
 ## Out of scope
 
 The first version leaves out the following. Each item adds work without strengthening the pattern the module exists to show.
@@ -130,6 +149,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Labels survive it, and users can delete labels. |
 | Autosave | Autosave writes to a private working copy, not to revisions. Revisions are made on an explicit save, before a send to an outside AI model, and before a label moves. Whether a client also saves a revision after a long idle period or on closing a document is left to the build spec. Settled 12 December 2026. |
 | Feasibility check | Seven checks before the build spec, including markdown rendering inside ADB. A spending cap on the provider account is set first. Settled 12 December 2026. |
+| First increment | The blog path in eight steps, at a test address, with search, links, offline use, the Mac client and Hugo migration left for later. Settled 12 December 2026. |
 | Database | The database for the feasibility check and for the published blog is chosen at build time. It must be monitored for availability and storage. Settled 12 December 2026. |
 | AI providers | One layer with chat and image operations, configured per app and per operation. No automatic fallback between providers. OpenAI for both in the first version. OCI GenAI for chat is a later option that would keep chat traffic inside Oracle Cloud. Settled 12 December 2026. |
 | Guidance | Style guides and image style profiles are ordinary documents, with a folder default that a conversation or image request can override. The blog's writing guide stays in git as the source until the blog migrates, then moves into road-docs; there is only ever one source. Its content is a separate piece of work. Settled 12 December 2026. |
