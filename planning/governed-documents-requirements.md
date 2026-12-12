@@ -4,24 +4,25 @@ Nov 18, 2026 · @Simon · Updated Dec 12, 2026
 
 ## Purpose and positioning
 
-Governed Documents brings the existing markdown viewer and editor into road-kit. Markdown documents are held in Oracle Autonomous Database (ADB) with full version history, audit, access control, keyword search and semantic search. The database owns all of these. The editor is the first client of the module.
+Governed Documents brings the existing markdown viewer and editor into road-kit. Markdown documents are held in Oracle Autonomous Database (ADB) with full version history, audit, access control, keyword search and semantic search. Authors can discuss a document with an AI model, accept the edits it proposes, generate images for it and publish a fixed version to a public website. The database owns all of these.
 
-Governed Documents is a module, not a shared service. Any road app can add it, and no app depends on another app to hold its documents. Used on its own, the module is road-docs.
+Governed Documents is a module, not a shared service. Any road app can add it, and no app depends on another app to hold its documents. Used on its own, the module is road-docs. Its first application is Simon's blog, written and published from a phone.
 
 The module has three purposes:
 
 - Give any road app a document capability it can add without depending on another app.
 - Show customers a pattern they can copy: documents held in ADB beside business data, under one security model.
-- Provide an editor its author will use day to day.
+- Give its author a tool to write, discuss, illustrate and publish articles day to day, from a phone.
 
-It is a reference pattern. It does not try to match Confluence or Apple Notes on editing features. Its value lies in four things those tools do not offer:
+It is a reference pattern. It does not try to match Confluence or Apple Notes on editing features. Its value lies in five things those tools do not offer:
 
 - **Content in your own database.** Documents sit in the same database as the business data. Content leaves the database only when someone who can read it sends it to an outside AI model, in a folder that allows it, and every send is audited.
 - **One security model.** The same row-level rules govern documents, tracker items and business records. Search and retrieval obey them because the database enforces them.
 - **Documents joined to live data.** A query can combine a document with the records it describes.
 - **Agents as first-class callers.** Agents read documents and propose changes through the same governed interface as people. Every action is audited.
+- **Publishing a fixed record.** Readers see a labelled revision served from the same database. Later edits cannot change it until it is deliberately republished.
 
-This document records the idea and its functional scope. It is not a build specification. A later build spec will define the data model, API and screens.
+This document records the idea and its functional scope. It is not a build specification. A later build spec will define the data model, API and screens. It combines the requirements of 18 and 20 November with the AI-assisted authoring and publishing input reviewed on 12 December 2026.
 
 ## Packaging
 
