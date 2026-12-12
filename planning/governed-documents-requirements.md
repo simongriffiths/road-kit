@@ -83,9 +83,9 @@ The search index needs the same VPD policy as the documents, including its inter
 
 The module has two clients. The existing native macOS editor becomes the Mac client. A React app serves the browser and installs as a PWA (Progressive Web App) on other devices.
 
-- **Native macOS client.** The existing editor is a feature-rich Swift app. It changes to load and save documents through the API. How much of it carries over needs checking.
-- **Browser and PWA.** One React codebase. The PWA installs from the browser and runs in its own window.
-- **Consistent rendering.** Both clients must display the same markdown the same way. If the Swift app renders through a JavaScript library, the React client uses the same library.
+- **Native macOS client.** The existing editor is a feature-rich Swift app. It changes to load and save documents through the API. It comes in a later increment, not the first. Until then it keeps working on local markdown files, including the Hugo blog folder.
+- **Browser and PWA.** One React codebase. The PWA installs from the browser and runs in its own window. It is the first increment's client, used from a phone.
+- **Consistent rendering.** The Mac client, the PWA and publication must display the same markdown the same way. The Swift app renders through `Resources/Web/render.js` in markdown-viewer (marked with extensions, highlight.js, KaTeX and Mermaid). That file is the shared renderer for all three, and feasibility check 7 tests it inside ADB. Mermaid needs a browser, so on published pages diagrams are drawn in the reader's browser and everything else is rendered at publish time. If check 7 finds a way to render Mermaid in the database, that replaces this.
 - **Offline use.** Clients cache documents for reading offline and queue offline edits. On reconnection, each queued edit is saved normally. If the database rejects it as out of date, the edit becomes a conflicted copy and the rejection is audited. Search needs a connection.
 
 Agents and host apps call the API directly and need no client.
@@ -150,6 +150,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Labels survive it, and users can delete labels. |
 | Autosave | Autosave writes to a private working copy, not to revisions. Revisions are made on an explicit save, before a send to an outside AI model, and before a label moves. Whether a client also saves a revision after a long idle period or on closing a document is left to the build spec. Settled 12 December 2026. |
 | Feasibility check | Seven checks before the build spec, including markdown rendering inside ADB. A spending cap on the provider account is set first. Settled 12 December 2026. |
+| Clients | The Mac client stays, as a later increment. `render.js` is the shared renderer for the Mac client, the PWA and publication. Mermaid diagrams on published pages are drawn in the reader's browser. Settled 12 December 2026. |
 | First increment | The blog path in eight steps, at a test address, with search, links, offline use, the Mac client and Hugo migration left for later. Settled 12 December 2026. |
 | Database | The database for the feasibility check and for the published blog is chosen at build time. It must be monitored for availability and storage. Settled 12 December 2026. |
 | AI providers | One layer with chat and image operations, configured per app and per operation. No automatic fallback between providers. OpenAI for both in the first version. OCI GenAI for chat is a later option that would keep chat traffic inside Oracle Cloud. Settled 12 December 2026. |
@@ -169,7 +170,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 
 ## Open questions
 
-- [ ] **What carries over from the Swift editor?** The app is in the markdown-viewer folder. Claude Code will check its features, how it stores documents, and whether it renders markdown through JavaScript components. This happens before the build spec.
+- [ ] **What carries over from the Swift editor?** The app is in the markdown-viewer folder. Checked on 12 December 2026: it renders through `render.js` in a web view, autosaves, asks which version to keep when a file changes in two places, and stores everything as `.md` files on disk. Still to check before its increment: how much of its code can move from files to the API.
 - [ ] **Who may move a label across folders?** A label can span documents in folders where the user has different rights. Decide whether a move the user can only partly make fails as a whole or applies in part.
 
 ## Fit with the suite
