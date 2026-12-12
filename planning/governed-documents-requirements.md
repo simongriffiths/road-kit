@@ -57,7 +57,7 @@ The first version needs twenty-one elements. Each is kept to the simplest form t
 | --- | --- |
 | Trees and folders | Folders nest, and an install can hold several folder trees. The root folder of each tree carries an app name. Stand-alone use has the app name "road-docs", and a host app chooses its own. Every folder and document takes its app name from its root, so the name is held in one place. Moving a folder into a tree with a different app name is an audited admin action. |
 | Documents | Each document has a permanent ID and a folder, and takes its app from the folder's tree. Everything else that can change while editing is held in its revisions. The title shown in lists is the current revision's title. The body is markdown. |
-| Metadata | Each revision holds its own metadata, so a published revision's title and fields never change; the working copy holds metadata too. The module defines three common fields: title, slug and summary. Each app registers a JSON schema for its own fields, and each revision holds one JSON value checked against it. The blog's fields are the publication date, categories, topic tags and the headline image, which refers to an attachment whose alt text stays on the attachment. A slug is unique among an app's published documents. If a later publication changes the slug, the old URL redirects to the new one. The publication date is set at first publication if it is empty, and can otherwise be edited, so dates carry over at migration. |
+| Metadata | Each revision holds its own metadata, so a published revision's title and fields never change; the working copy holds metadata too. The module defines three common fields: title, slug and summary. Each app registers a JSON schema for its own fields, and each revision holds one JSON value checked against it. The blog's fields are the publication date, categories, series, topic tags, aliases (old URLs that redirect) and the headline image, which refers to an attachment whose alt text stays on the attachment. A slug is unique among an app's published documents. If a later publication changes the slug, the old URL redirects to the new one. The publication date is set at first publication if it is empty, and can otherwise be edited, so dates carry over at migration. |
 | Revisions | Every save creates a new revision holding the full text, author and time. Revisions never change. The document points to its current revision. Differences between revisions are worked out when someone views them. Restoring an old version creates a new revision. |
 | Concurrent saves | A save names the revision it was based on. The database rejects it if someone has saved since. The client then keeps the rejected text as a conflicted copy. There is no real-time co-editing. |
 | Working copies | Each principal has one working copy of a document, stored in ADB and seen only by its owner under the document's VPD rules. Autosave overwrites the working copy and creates no revision. The working copy follows the principal, not the device, so a draft started on a phone opens on a laptop. It carries a counter, and each autosave names the counter it started from; if another session has autosaved since, the autosave is rejected and its text kept as a conflicted copy. A revision is made from the working copy on an explicit save, before the document is sent to an outside AI model, and before a label is moved to it. The normal base-revision check applies. The owner can discard a working copy and return to the current revision. |
@@ -121,6 +121,18 @@ It is complete when these steps pass:
 7. Correct the published article, then withdraw it, and check that the cache is cleared each time.
 8. Have Claude Code propose an edit through the REST API.
 
+## Hugo migration
+
+Moving simongriffiths.io from Hugo to road-docs is a later increment, after the first increment passes.
+
+The Hugo site, as checked on 12 December 2026, has post URLs of the form `/:year/:month/:day/:slug/`, category and series pages with menus, Start Here, About, Guides and archive pages, a fieldnote layout, a custom RSS template, robots.txt and a 404 page. It holds 155 markdown files, about 70 of them posts. Topic tags are in the front matter but are not a Hugo taxonomy, so there are no tag pages. Every page sends a page view to road-blogger.
+
+- **Field mapping.** `description` becomes the common summary field. `lastmod` comes from the published revision. `draft` means the document has no public label. `series` and `aliases` are blog metadata fields.
+- **Other pages.** Start Here, About and Guides become documents, with their own URL pattern in the blog's templates.
+- **Gate before switching.** Every URL the Hugo build produces must work on the new site, either at the same URL or through a redirect, checked by comparing the two URL lists. Feeds, menus, list pages and the road-blogger page view must also work.
+- **One source.** At switchover the content moves into road-docs and becomes the only source.
+- **Fallback.** For three months after switchover, the Hugo repo stays able to rebuild the old site, so the domain can be pointed back.
+
 ## Out of scope
 
 The first version leaves out the following. Each item adds work without strengthening the pattern the module exists to show.
@@ -150,6 +162,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Labels survive it, and users can delete labels. |
 | Autosave | Autosave writes to a private working copy, not to revisions. Revisions are made on an explicit save, before a send to an outside AI model, and before a label moves. Whether a client also saves a revision after a long idle period or on closing a document is left to the build spec. Settled 12 December 2026. |
 | Feasibility check | Seven checks before the build spec, including markdown rendering inside ADB. A spending cap on the provider account is set first. Settled 12 December 2026. |
+| Hugo migration | A later increment. A URL comparison gates the switch. Series and aliases are blog metadata. Hugo stays able to rebuild the old site for three months after switchover. Settled 12 December 2026. |
 | Clients | The Mac client stays, as a later increment. `render.js` is the shared renderer for the Mac client, the PWA and publication. Mermaid diagrams on published pages are drawn in the reader's browser. Settled 12 December 2026. |
 | First increment | The blog path in eight steps, at a test address, with search, links, offline use, the Mac client and Hugo migration left for later. Settled 12 December 2026. |
 | Database | The database for the feasibility check and for the published blog is chosen at build time. It must be monitored for availability and storage. Settled 12 December 2026. |
