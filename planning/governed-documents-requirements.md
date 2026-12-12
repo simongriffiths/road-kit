@@ -50,7 +50,7 @@ Two rules keep the routes equivalent. The REST handlers are thin wrappers over t
 
 ## Functional elements
 
-The first version needs sixteen elements. Each is kept to the simplest form that meets the need.
+The first version needs seventeen elements. Each is kept to the simplest form that meets the need.
 
 | Element | Requirement |
 | --- | --- |
@@ -68,6 +68,7 @@ The first version needs sixteen elements. Each is kept to the simplest form that
 | Attachments | Images and files are stored in the database and referenced from the markdown. A host app such as the tracker uses the module's attachment store instead of keeping its own. |
 | Deletion | Deleting a document archives and hides it by default. Archived documents stay in the search index and can still be found. Permanent removal is an admin action. It deletes the revisions and the index entries, but the audit record of the removal stays. Labels that pointed at the removed revisions remain, holding their entries for other documents. |
 | Labels | A label names a set of (document, revision) pairs. Each label belongs to one app, so a "published" label in road-docs never collides with one in the tracker. Moving a label updates several documents together in one step. A revision may carry several labels. A label holds at most one revision of each document. Users can delete labels; deleting a label leaves its revisions unchanged. There are no branches. "Tag" is kept for topic tags on a document, such as a blog post's tags, which are document metadata. |
+| Publication | Each app names one public label, such as "published". Publishing moves that label onto a revision, so later draft edits cannot change what is public. The label publishes only in folders whose "may publish" setting is on; the setting is off by default and inherited like permissions. Readers are a fixed public principal that VPD lets see only revisions carrying the public label in a publishable folder. A separate read-only ORDS route with no sign-in serves those revisions and the attachments they reference, and nothing else. The markdown is rendered to HTML once, at publish time, and stored with the publication. Attachment URLs carry a version or content hash so they can be cached for a long time. Correction moves the public label to a newer revision at the same URL. Withdrawal removes the label, and the page then returns "gone". When the label moves or is removed, the database asks Cloudflare to purge the affected URLs, holding the Cloudflare credential itself. Publishing, correction, withdrawal and each purge are audited, and a failed purge can be retried. Each site supplies its own page templates, URL scheme, feed and sitemap; the blog's are part of road-docs. |
 | Sending to outside AI models | Only a caller who can read the document may send it to an outside AI model. The caller is a person, or an agent acting for a principal. The PL/SQL package makes the call, so provider credentials stay in the database and never reach the browser. Each folder has a setting that allows sending. It is inherited like permissions, the nearest setting wins, and it is off by default. Every send is audited: who sent it, the route, the document and revision, which parts went out (document, style guide, conversation turns), the provider and model, and the outcome. The audit entry holds a hash and size of what was sent, not a copy. Image prompts count as sends, whether built from the document or written by hand. Search and passage retrieval never send content out. |
 | Conversations and proposed edits | A conversation belongs to one document and one principal. Only that principal sees it, and only while they can still read the document. Its messages are stored in ADB under the same VPD rules as the document. A model reply is either advice, which changes nothing, or a proposed edit. A proposed edit holds the full revised text and the revision it was based on, and is pending, accepted or rejected. Any caller with read access can make one, so an agent can suggest a change without making it. Accepting needs write access and is a normal save against the proposal's base revision. If the document has changed since, the save is rejected and the text becomes a conflicted copy. The user can delete a conversation. Permanent removal of a document removes its conversations and proposals; archiving leaves them. Creating, accepting and rejecting a proposal are audited. |
 
@@ -95,6 +96,7 @@ The first version leaves out the following. Each item adds work without strength
 - A custom chunking and embedding pipeline. The hybrid index handles chunking. Build a custom pipeline only if search results disappoint.
 - Search over old revisions that carry no label.
 - Search while offline.
+- Search on the public publication route.
 - Specs, design notes and skills that Claude Code works from. These stay in git beside the code.
 - Comments on documents.
 - Two apps sharing one install. The packaging allows it later.
@@ -111,6 +113,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | How agents connect | Both routes: the REST API for interactive agents, and PL/SQL through database grants for batch work. |
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Labels survive it, and users can delete labels. |
 | Autosave | Autosave writes to a private working copy, not to revisions. Revisions are made on an explicit save, before a send to an outside AI model, and before a label moves. Whether a client also saves a revision after a long idle period or on closing a document is left to the build spec. Settled 12 December 2026. |
+| Publication | A shared publishing core in the module, with each site supplying its own templates. The blog is road-docs used on its own, not a host app, so its templates live in road-docs. HTML is rendered at publish time and stored. There is no public search in the first version. How the markdown is rendered is left to the build spec. Settled 12 December 2026. |
 | Comments on documents | Not in the first version. |
 | Conversations with a model | In the first version, as a separate element from comments. A conversation is private to one principal and one document. Proposed edits are open to any caller with read access, and accepting one needs write access. Settled 12 December 2026. |
 | Folders | Nested, with permissions inherited from the parent folder. |
