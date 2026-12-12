@@ -50,7 +50,7 @@ Two rules keep the routes equivalent. The REST handlers are thin wrappers over t
 
 ## Functional elements
 
-The first version needs fourteen elements. Each is kept to the simplest form that meets the need.
+The first version needs fifteen elements. Each is kept to the simplest form that meets the need.
 
 | Element | Requirement |
 | --- | --- |
@@ -68,6 +68,7 @@ The first version needs fourteen elements. Each is kept to the simplest form tha
 | Deletion | Deleting a document archives and hides it by default. Archived documents stay in the search index and can still be found. Permanent removal is an admin action. It deletes the revisions and the index entries, but the audit record of the removal stays. Tags that pointed at the removed revisions remain, holding their entries for other documents. |
 | Tags | A tag names a set of (document, revision) pairs. Each tag belongs to one app, so a "published" tag in road-docs never collides with one in the tracker. Moving a tag updates several documents together in one step. A revision may carry several tags. A tag holds at most one revision of each document. Users can delete tags; deleting a tag leaves its revisions unchanged. There are no branches. |
 | Sending to outside AI models | Only a caller who can read the document may send it to an outside AI model. The caller is a person, or an agent acting for a principal. The PL/SQL package makes the call, so provider credentials stay in the database and never reach the browser. Each folder has a setting that allows sending. It is inherited like permissions, the nearest setting wins, and it is off by default. Every send is audited: who sent it, the route, the document and revision, which parts went out (document, style guide, conversation turns), the provider and model, and the outcome. The audit entry holds a hash and size of what was sent, not a copy. Image prompts count as sends, whether built from the document or written by hand. Search and passage retrieval never send content out. |
+| Conversations and proposed edits | A conversation belongs to one document and one principal. Only that principal sees it, and only while they can still read the document. Its messages are stored in ADB under the same VPD rules as the document. A model reply is either advice, which changes nothing, or a proposed edit. A proposed edit holds the full revised text and the revision it was based on, and is pending, accepted or rejected. Any caller with read access can make one, so an agent can suggest a change without making it. Accepting needs write access and is a normal save against the proposal's base revision. If the document has changed since, the save is rejected and the text becomes a conflicted copy. The user can delete a conversation. Permanent removal of a document removes its conversations and proposals; archiving leaves them. Creating, accepting and rejecting a proposal are audited. |
 
 The search index needs the same VPD policy as the documents, including its internal tables. Without that, search could return text the user is not allowed to read. This is the main security requirement in the design.
 
@@ -109,6 +110,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | How agents connect | Both routes: the REST API for interactive agents, and PL/SQL through database grants for batch work. |
 | Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Tags survive it, and users can delete tags. |
 | Comments on documents | Not in the first version. |
+| Conversations with a model | In the first version, as a separate element from comments. A conversation is private to one principal and one document. Proposed edits are open to any caller with read access, and accepting one needs write access. Settled 12 December 2026. |
 | Folders | Nested, with permissions inherited from the parent folder. |
 | Quorate | Quorate may become a host app. Its product requirements decide whether it does. The first version is designed for the blog. Settled 12 December 2026, replacing the November decision that Quorate was out of scope. |
 | Drafts and releases | Named tags, with no branches. Each tag belongs to one app. |
