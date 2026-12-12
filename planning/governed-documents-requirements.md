@@ -16,7 +16,7 @@ The module has three purposes:
 
 It is a reference pattern. It does not try to match Confluence or Apple Notes on editing features. Its value lies in four things those tools do not offer:
 
-- **Content in your own database.** Documents sit in the same database as the business data.
+- **Content in your own database.** Documents sit in the same database as the business data. Content leaves the database only when someone who can read it sends it to an outside AI model, in a folder that allows it, and every send is audited.
 - **One security model.** The same row-level rules govern documents, tracker items and business records. Search and retrieval obey them because the database enforces them.
 - **Documents joined to live data.** A query can combine a document with the records it describes.
 - **Agents as first-class callers.** Agents read documents and propose changes through the same governed interface as people. Every action is audited.
@@ -50,7 +50,7 @@ Two rules keep the routes equivalent. The REST handlers are thin wrappers over t
 
 ## Functional elements
 
-The first version needs thirteen elements. Each is kept to the simplest form that meets the need.
+The first version needs fourteen elements. Each is kept to the simplest form that meets the need.
 
 | Element | Requirement |
 | --- | --- |
@@ -67,6 +67,7 @@ The first version needs thirteen elements. Each is kept to the simplest form tha
 | Attachments | Images and files are stored in the database and referenced from the markdown. A host app such as the tracker uses the module's attachment store instead of keeping its own. |
 | Deletion | Deleting a document archives and hides it by default. Archived documents stay in the search index and can still be found. Permanent removal is an admin action. It deletes the revisions and the index entries, but the audit record of the removal stays. Tags that pointed at the removed revisions remain, holding their entries for other documents. |
 | Tags | A tag names a set of (document, revision) pairs. Each tag belongs to one app, so a "published" tag in road-docs never collides with one in the tracker. Moving a tag updates several documents together in one step. A revision may carry several tags. A tag holds at most one revision of each document. Users can delete tags; deleting a tag leaves its revisions unchanged. There are no branches. |
+| Sending to outside AI models | Only a caller who can read the document may send it to an outside AI model. The caller is a person, or an agent acting for a principal. The PL/SQL package makes the call, so provider credentials stay in the database and never reach the browser. Each folder has a setting that allows sending. It is inherited like permissions, the nearest setting wins, and it is off by default. Every send is audited: who sent it, the route, the document and revision, which parts went out (document, style guide, conversation turns), the provider and model, and the outcome. The audit entry holds a hash and size of what was sent, not a copy. Image prompts count as sends, whether built from the document or written by hand. Search and passage retrieval never send content out. |
 
 The search index needs the same VPD policy as the documents, including its internal tables. Without that, search could return text the user is not allowed to read. This is the main security requirement in the design.
 
@@ -112,6 +113,7 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | Quorate | Quorate may become a host app. Its product requirements decide whether it does. The first version is designed for the blog. Settled 12 December 2026, replacing the November decision that Quorate was out of scope. |
 | Drafts and releases | Named tags, with no branches. Each tag belongs to one app. |
 | Search index under Deep Data Security | Accept whatever Oracle provides. It is outside the scope of this project. |
+| Sending to outside AI models | Allowed, as a controlled act: only by a caller who can read the document, only where the folder setting allows it, and always audited. The folder setting is off by default. All image prompts count as sends. Search keeps the in-database embedding model. Settled 12 December 2026. |
 | Search scope | Full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead, and can be limited to one or more tags, matching revisions that carry any of them. Archived documents are included only when the search asks for them. A revision may carry several tags. A tag holds at most one revision of each document. |
 
 ## Open questions
