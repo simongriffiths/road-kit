@@ -60,13 +60,13 @@ The first version needs fifteen elements. Each is kept to the simplest form that
 | Concurrent saves | A save names the revision it was based on. The database rejects it if someone has saved since. The client then keeps the rejected text as a conflicted copy. There is no real-time co-editing. |
 | Audit | The audit trail records actions and decisions: reads, saves, permission changes, deletions, and rejected or failed attempts. It is separate from revision history. It reuses ROAD\_AUDIT\_API. |
 | Permissions | Read and write access are set per folder. A folder takes its parent's permissions unless it sets its own, and the nearest setting wins. Because nothing outside a tree inherits from its root, folder permissions also keep trees apart. The app name is a label for filtering and ownership, not a security boundary. The database enforces permissions through VPD (Virtual Private Database), moving to Deep Data Security later. The same rules cover documents, revisions, attachments and the search index. |
-| Document search | Keyword search. A full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead. It can also be limited to one or more tags. A revision matches if it carries any of them. Archived documents are left out unless the search asks to include them. Results are documents with the matching text highlighted. |
+| Document search | Keyword search. A full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead. It can also be limited to one or more labels. A revision matches if it carries any of them. Archived documents are left out unless the search asks to include them. Results are documents with the matching text highlighted. |
 | Passage retrieval | Combined keyword and semantic search, with the same scope as document search and the same handling of archived documents. Results are passages with their document, revision and heading, ready to pass to an AI model. |
-| Search index | One hybrid vector index serves both kinds of search. It covers the current revision of every document, archived ones included, and every tagged revision. It uses an embedding model held inside the database, so content never leaves ADB. |
+| Search index | One hybrid vector index serves both kinds of search. It covers the current revision of every document, archived ones included, and every labelled revision. It uses an embedding model held inside the database, so content never leaves ADB. |
 | Links | References to other documents and to tracker items (for example RK-42) display as links. |
 | Attachments | Images and files are stored in the database and referenced from the markdown. A host app such as the tracker uses the module's attachment store instead of keeping its own. |
-| Deletion | Deleting a document archives and hides it by default. Archived documents stay in the search index and can still be found. Permanent removal is an admin action. It deletes the revisions and the index entries, but the audit record of the removal stays. Tags that pointed at the removed revisions remain, holding their entries for other documents. |
-| Tags | A tag names a set of (document, revision) pairs. Each tag belongs to one app, so a "published" tag in road-docs never collides with one in the tracker. Moving a tag updates several documents together in one step. A revision may carry several tags. A tag holds at most one revision of each document. Users can delete tags; deleting a tag leaves its revisions unchanged. There are no branches. |
+| Deletion | Deleting a document archives and hides it by default. Archived documents stay in the search index and can still be found. Permanent removal is an admin action. It deletes the revisions and the index entries, but the audit record of the removal stays. Labels that pointed at the removed revisions remain, holding their entries for other documents. |
+| Labels | A label names a set of (document, revision) pairs. Each label belongs to one app, so a "published" label in road-docs never collides with one in the tracker. Moving a label updates several documents together in one step. A revision may carry several labels. A label holds at most one revision of each document. Users can delete labels; deleting a label leaves its revisions unchanged. There are no branches. "Tag" is kept for topic tags on a document, such as a blog post's tags, which are document metadata. |
 | Sending to outside AI models | Only a caller who can read the document may send it to an outside AI model. The caller is a person, or an agent acting for a principal. The PL/SQL package makes the call, so provider credentials stay in the database and never reach the browser. Each folder has a setting that allows sending. It is inherited like permissions, the nearest setting wins, and it is off by default. Every send is audited: who sent it, the route, the document and revision, which parts went out (document, style guide, conversation turns), the provider and model, and the outcome. The audit entry holds a hash and size of what was sent, not a copy. Image prompts count as sends, whether built from the document or written by hand. Search and passage retrieval never send content out. |
 | Conversations and proposed edits | A conversation belongs to one document and one principal. Only that principal sees it, and only while they can still read the document. Its messages are stored in ADB under the same VPD rules as the document. A model reply is either advice, which changes nothing, or a proposed edit. A proposed edit holds the full revised text and the revision it was based on, and is pending, accepted or rejected. Any caller with read access can make one, so an agent can suggest a change without making it. Accepting needs write access and is a normal save against the proposal's base revision. If the document has changed since, the save is rejected and the text becomes a conflicted copy. The user can delete a conversation. Permanent removal of a document removes its conversations and proposals; archiving leaves them. Creating, accepting and rejecting a proposal are audited. |
 
@@ -92,7 +92,7 @@ The first version leaves out the following. Each item adds work without strength
 - A draft, review and publish workflow with approvals.
 - Access lists on individual documents. Folder-level permissions come first.
 - A custom chunking and embedding pipeline. The hybrid index handles chunking. Build a custom pipeline only if search results disappoint.
-- Search over old revisions that carry no tag.
+- Search over old revisions that carry no label.
 - Search while offline.
 - Specs, design notes and skills that Claude Code works from. These stay in git beside the code.
 - Comments on documents.
@@ -108,20 +108,21 @@ These questions were settled on 18 and 20 November and 12 December 2026.
 | App boundary | An install holds several folder trees. The root of each tree carries an app name, "road-docs" by default. Folders and documents take the name from their root. Folder permissions, not the app name, keep trees apart. |
 | Sharing between apps | The package finds its tables through synonyms or a configured schema, so two apps can later share one install with a small change. |
 | How agents connect | Both routes: the REST API for interactive agents, and PL/SQL through database grants for batch work. |
-| Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Tags survive it, and users can delete tags. |
+| Deletion | Archive and hide by default. Archived documents remain searchable. Permanent removal is an audited admin action. Labels survive it, and users can delete labels. |
 | Comments on documents | Not in the first version. |
 | Conversations with a model | In the first version, as a separate element from comments. A conversation is private to one principal and one document. Proposed edits are open to any caller with read access, and accepting one needs write access. Settled 12 December 2026. |
 | Folders | Nested, with permissions inherited from the parent folder. |
 | Quorate | Quorate may become a host app. Its product requirements decide whether it does. The first version is designed for the blog. Settled 12 December 2026, replacing the November decision that Quorate was out of scope. |
-| Drafts and releases | Named tags, with no branches. Each tag belongs to one app. |
+| Drafts and releases | Named labels, with no branches. Each label belongs to one app. |
+| Labels and tags | A named set of document versions is a label. "Tag" means a topic tag on a document, held as metadata. Settled 12 December 2026, renaming what was called a tag. |
 | Search index under Deep Data Security | Accept whatever Oracle provides. It is outside the scope of this project. |
 | Sending to outside AI models | Allowed, as a controlled act: only by a caller who can read the document, only where the folder setting allows it, and always audited. The folder setting is off by default. All image prompts count as sends. Search keeps the in-database embedding model. Settled 12 December 2026. |
-| Search scope | Full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead, and can be limited to one or more tags, matching revisions that carry any of them. Archived documents are included only when the search asks for them. A revision may carry several tags. A tag holds at most one revision of each document. |
+| Search scope | Full search covers the current revision of every document in the caller's app. A search can name another app or one tree instead, and can be limited to one or more labels, matching revisions that carry any of them. Archived documents are included only when the search asks for them. A revision may carry several labels. A label holds at most one revision of each document. |
 
 ## Open questions
 
 - [ ] **What carries over from the Swift editor?** The app is in the markdown-viewer folder. Claude Code will check its features, how it stores documents, and whether it renders markdown through JavaScript components. This happens before the build spec.
-- [ ] **Who may move a tag across folders?** A tag can span documents in folders where the user has different rights. Decide whether a move the user can only partly make fails as a whole or applies in part.
+- [ ] **Who may move a label across folders?** A label can span documents in folders where the user has different rights. Decide whether a move the user can only partly make fails as a whole or applies in part.
 
 ## Fit with the suite
 
@@ -137,7 +138,7 @@ Four suite apps can add the module. Each then gets a governed document store wit
 Quorate may also add the module later. Quorate already has its own document model, built in its Build Plan 02, so adopting the module would mean moving Quorate's documents onto it. Quorate's product requirements make that choice. Until then, the first version keeps three things open for it:
 
 - Each app can hold its own document metadata.
-- Publication states are built on tags.
+- Publication states are built on labels.
 - Sending document content to an outside AI model is a controlled, audited action.
 
 Folder permissions do not keep councils apart. If Quorate adopts the module, Quorate's own tenancy model must provide that separation.
