@@ -20,3 +20,6 @@ logs/
 deploy/create/80_standalone.generated.sql
 deploy/create/90_rest_auth.generated.sql
 scratch/
+
+# sql-runner guard files
+/tmp/
