@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: List the deployed ORDS handlers and the contract versions the database holds, for
 --   test/contract/check-contract-coverage.mjs.

@@ -95,7 +95,7 @@ fi
 
 CONFIG_OUTPUT="$(sql -name "${DB_CONNECTION}" <<'EOF'
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 set heading off feedback off pagesize 0 verify off echo off termout on linesize 32767
 set serveroutput on size unlimited
 begin
@@ -160,7 +160,7 @@ fi
 # tables still cannot skip the 403 row by accident.
 set +e
 sql -name "${DB_CONNECTION}" >/dev/null 2>&1 <<'EOF'
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 declare
   l_issuer varchar2(512 char);
   l_id     number;

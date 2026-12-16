@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- INTENT:
 -- Purpose: Remove the ORDS modules for the framework scaffold.
@@ -11,19 +11,51 @@ whenever sqlerror exit sql.sqlcode rollback
 -- END INTENT
 
 prompt === drop ords modules ===
+@bin/sql/log BEGIN api/modules/api_auth/module.drop.sql
 @api/modules/api_auth/module.drop.sql
+@bin/sql/log END api/modules/api_auth/module.drop.sql
+@bin/sql/log BEGIN api/modules/admin/privileges.drop.sql
 @api/modules/admin/privileges.drop.sql
+@bin/sql/log END api/modules/admin/privileges.drop.sql
+@bin/sql/log BEGIN api/modules/admin/module.drop.sql
 @api/modules/admin/module.drop.sql
+@bin/sql/log END api/modules/admin/module.drop.sql
+@bin/sql/log BEGIN api/modules/agents/privileges.drop.sql
 @api/modules/agents/privileges.drop.sql
+@bin/sql/log END api/modules/agents/privileges.drop.sql
+@bin/sql/log BEGIN api/modules/agents/module.drop.sql
 @api/modules/agents/module.drop.sql
+@bin/sql/log END api/modules/agents/module.drop.sql
+@bin/sql/log BEGIN api/modules/deploy/privileges.drop.sql
 @api/modules/deploy/privileges.drop.sql
+@bin/sql/log END api/modules/deploy/privileges.drop.sql
+@bin/sql/log BEGIN api/modules/deploy/module.drop.sql
 @api/modules/deploy/module.drop.sql
+@bin/sql/log END api/modules/deploy/module.drop.sql
+@bin/sql/log BEGIN api/modules/ui/privileges.drop.sql
 @api/modules/ui/privileges.drop.sql
+@bin/sql/log END api/modules/ui/privileges.drop.sql
+@bin/sql/log BEGIN api/modules/ui/module.drop.sql
 @api/modules/ui/module.drop.sql
+@bin/sql/log END api/modules/ui/module.drop.sql
+@bin/sql/log BEGIN api/modules/session/privileges.drop.sql
 @api/modules/session/privileges.drop.sql
+@bin/sql/log END api/modules/session/privileges.drop.sql
+@bin/sql/log BEGIN api/modules/session/module.drop.sql
 @api/modules/session/module.drop.sql
+@bin/sql/log END api/modules/session/module.drop.sql
+@bin/sql/log BEGIN api/modules/auth/privileges.drop.sql
 @api/modules/auth/privileges.drop.sql
+@bin/sql/log END api/modules/auth/privileges.drop.sql
+@bin/sql/log BEGIN api/modules/auth/module.drop.sql
 @api/modules/auth/module.drop.sql
+@bin/sql/log END api/modules/auth/module.drop.sql
+@bin/sql/log BEGIN api/modules/contract/module.drop.sql
 @api/modules/contract/module.drop.sql
+@bin/sql/log END api/modules/contract/module.drop.sql
+@bin/sql/log BEGIN api/modules/health/privileges.drop.sql
 @api/modules/health/privileges.drop.sql
+@bin/sql/log END api/modules/health/privileges.drop.sql
+@bin/sql/log BEGIN api/modules/health/module.drop.sql
 @api/modules/health/module.drop.sql
+@bin/sql/log END api/modules/health/module.drop.sql

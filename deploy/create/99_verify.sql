@@ -56,6 +56,7 @@ end;
 
 prompt === verify identity model (spec patch 06) ===
 
+set serveroutput on size unlimited
 declare
   l_count    number;
   l_expected constant number := 6;
@@ -189,3 +190,4 @@ begin
                        || 'road.role.compose correctly restricted, 2 assertions ENABLED');
 end;
 /
+set serveroutput off

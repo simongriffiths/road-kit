@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: Remove what bin/run-agent-tests.sh made: agents whose display name starts "agent-test",
 --   their keys, roles and decisions, the todos they made, and the fixture person ZZ_AGENT_OTHER.
@@ -10,6 +10,7 @@ whenever sqlerror exit sql.sqlcode rollback
 -- Prior history checked: test/agents/10_setup.sql.
 -- END INTENT
 alter session disable parallel dml;
+set serveroutput on size unlimited
 declare
   l_ids sys.odcinumberlist;
   l_all sys.odcinumberlist;
@@ -41,3 +42,4 @@ begin
   commit;
 end;
 /
+set serveroutput off

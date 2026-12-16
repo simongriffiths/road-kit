@@ -75,8 +75,26 @@ What exists now:
    - atlas B-03 is updated; its `INDEX.md` still needs `bin/gen-index.sh`;
    - the Vite dev server needs no `ORIGINS_ALLOWED` entry: its proxy sends the ORDS host as `Origin`.
      Start it from `hello_world` with `source ../config/local.env && npm run dev` (sign-in tested);
-   - not done, outside the plan: other SQL files still use `whenever sqlerror exit sql.sqlcode`;
-     `run-sql.sh` fails their runs on any `ORA-` line.
+   - done 16 December, in the v2 runner adoption (item 4a): no SQL file uses
+     `whenever sqlerror exit sql.sqlcode` any more.
+4a. **v2 runner adopted, 16 December 2026.** From `../sql-runner/spec/run-sql-v2-minimal.md`.
+   - `bin/run-sql.sh` is the v2 runner, and `bin/sql/` holds its eight SQL files. A run is one
+     SQLcl session that ends with a recompile and fails on any invalid object.
+   - The create and drop chains are drivers: each `@` call has its own `@bin/sql/log BEGIN` and
+     `END` line, 164 calls in all, including the `bin/render-auth-config.sh` template.
+   - 83 `whenever sqlerror exit sql.sqlcode` lines are now `exit failure`, including those in
+     templates, generators and the heredocs in `bin/get-test-token.sh` and
+     `bin/run-endpoint-tests.sh`. The apps' copies of those two scripts still use the old line.
+   - The session runs with serveroutput off, so 12 scripts that print with `dbms_output` now turn it
+     on themselves and off at their end.
+   - Tested: `deploy/create/00_full.sql` on `ROAD_KIT_DEV`, SUCCESS in 45 seconds as one session,
+     101 BEGIN and END pairs (log `logs/dev/runs/20261216_175636_00_full_73759.log`, not committed).
+   - Not yet run: the drop chain. Its seven `api/modules/*/module.drop.sql` scripts now print
+     `Note: Module may not exist - <message>`. If an ORDS message runs over two lines and the second
+     starts with `ORA-`, the run would be logged as FAILURE.
+   - Not changed: `bin/deploy-react.sh` sets `termout off` in its generated scripts. Whether
+     the runner's final `check_invalid` output still shows there is untested.
+   - road-kit's `skills/sql-runner/` copy is older than upstream; the installer does not update it.
 5. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
    road-kit ships the app shell, components and palette, and each app overrides the look in
    `src/brand.css`. Spec-patch 18 (`planning/spec-patch-18-default-look-and-shell.md`) builds it

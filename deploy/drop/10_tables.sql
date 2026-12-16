@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- INTENT:
 -- Purpose: Drop the framework scaffold tables.
@@ -12,20 +12,54 @@ whenever sqlerror exit sql.sqlcode rollback
 -- END INTENT
 
 prompt === drop tables ===
+@bin/sql/log BEGIN db/tables/road_contract.drop.sql
 @db/tables/road_contract.drop.sql
+@bin/sql/log END db/tables/road_contract.drop.sql
+@bin/sql/log BEGIN db/tables/road_api_keys.drop.sql
 @db/tables/road_api_keys.drop.sql
+@bin/sql/log END db/tables/road_api_keys.drop.sql
+@bin/sql/log BEGIN db/tables/road_agents.drop.sql
 @db/tables/road_agents.drop.sql
+@bin/sql/log END db/tables/road_agents.drop.sql
+@bin/sql/log BEGIN db/tables/jwt_scaffold_login_failures.drop.sql
 @db/tables/jwt_scaffold_login_failures.drop.sql
+@bin/sql/log END db/tables/jwt_scaffold_login_failures.drop.sql
+@bin/sql/log BEGIN db/tables/jwt_scaffold_credentials.drop.sql
 @db/tables/jwt_scaffold_credentials.drop.sql
+@bin/sql/log END db/tables/jwt_scaffold_credentials.drop.sql
+@bin/sql/log BEGIN db/tables/road_principal_roles.drop.sql
 @db/tables/road_principal_roles.drop.sql
+@bin/sql/log END db/tables/road_principal_roles.drop.sql
+@bin/sql/log BEGIN db/tables/road_role_permissions.drop.sql
 @db/tables/road_role_permissions.drop.sql
+@bin/sql/log END db/tables/road_role_permissions.drop.sql
+@bin/sql/log BEGIN db/tables/road_permissions.drop.sql
 @db/tables/road_permissions.drop.sql
+@bin/sql/log END db/tables/road_permissions.drop.sql
+@bin/sql/log BEGIN db/tables/road_roles.drop.sql
 @db/tables/road_roles.drop.sql
+@bin/sql/log END db/tables/road_roles.drop.sql
+@bin/sql/log BEGIN db/tables/road_principals.drop.sql
 @db/tables/road_principals.drop.sql
+@bin/sql/log END db/tables/road_principals.drop.sql
+@bin/sql/log BEGIN db/tables/road_config.drop.sql
 @db/tables/road_config.drop.sql
+@bin/sql/log END db/tables/road_config.drop.sql
+@bin/sql/log BEGIN db/tables/road_decisions.drop.sql
 @db/tables/road_decisions.drop.sql
+@bin/sql/log END db/tables/road_decisions.drop.sql
+@bin/sql/log BEGIN db/tables/road_api_log.drop.sql
 @db/tables/road_api_log.drop.sql
+@bin/sql/log END db/tables/road_api_log.drop.sql
+@bin/sql/log BEGIN db/tables/error_log.drop.sql
 @db/tables/error_log.drop.sql
+@bin/sql/log END db/tables/error_log.drop.sql
+@bin/sql/log BEGIN db/tables/jwt_scaffold_config.drop.sql
 @db/tables/jwt_scaffold_config.drop.sql
+@bin/sql/log END db/tables/jwt_scaffold_config.drop.sql
+@bin/sql/log BEGIN db/tables/road_deploy_tokens.drop.sql
 @db/tables/road_deploy_tokens.drop.sql
+@bin/sql/log END db/tables/road_deploy_tokens.drop.sql
+@bin/sql/log BEGIN db/tables/ui_assets.drop.sql
 @db/tables/ui_assets.drop.sql
+@bin/sql/log END db/tables/ui_assets.drop.sql

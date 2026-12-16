@@ -138,7 +138,7 @@ if [[ -n "${REQUESTED_SCOPE}${REQUESTED_ISSUER}${REQUESTED_AUDIENCE}${REQUESTED_
 
   TOKEN_OUTPUT="$(sql -name "${CONNECTION}" <<EOF
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 set heading off
 set feedback off
 set pagesize 0

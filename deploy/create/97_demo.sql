@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 prompt === demo application (spec patch 08) ===
 
@@ -31,15 +31,27 @@ prompt === demo application (spec patch 08) ===
 
 prompt --- table, index, trigger ---
 
+@bin/sql/log BEGIN db/tables/demo_todos.create.sql
 @db/tables/demo_todos.create.sql
+@bin/sql/log END db/tables/demo_todos.create.sql
+@bin/sql/log BEGIN db/triggers/demo_todos_updated_at.create.sql
 @db/triggers/demo_todos_updated_at.create.sql
+@bin/sql/log END db/triggers/demo_todos_updated_at.create.sql
 
 prompt --- package ---
 
+@bin/sql/log BEGIN db/package_specs/demo_todo_api.pks
 @db/package_specs/demo_todo_api.pks
+@bin/sql/log END db/package_specs/demo_todo_api.pks
+@bin/sql/log BEGIN db/package_specs/demo_todo_api_test.pks
 @db/package_specs/demo_todo_api_test.pks
+@bin/sql/log END db/package_specs/demo_todo_api_test.pks
+@bin/sql/log BEGIN db/package_bodies/demo_todo_api.pkb
 @db/package_bodies/demo_todo_api.pkb
+@bin/sql/log END db/package_bodies/demo_todo_api.pkb
+@bin/sql/log BEGIN db/package_bodies/demo_todo_api_test.pkb
 @db/package_bodies/demo_todo_api_test.pkb
+@bin/sql/log END db/package_bodies/demo_todo_api_test.pkb
 
 prompt --- permissions ---
 
@@ -137,8 +149,12 @@ prompt --- ORDS module and scope ---
 
 -- Registered HERE, not in 90_rest.sql, for the same reason the table is not in 10_tables.sql:
 -- an adopter deploying the framework must not acquire the demo's routes.
+@bin/sql/log BEGIN api/modules/todos/module.create.sql
 @api/modules/todos/module.create.sql
+@bin/sql/log END api/modules/todos/module.create.sql
+@bin/sql/log BEGIN api/modules/todos/privileges.create.sql
 @api/modules/todos/privileges.create.sql
+@bin/sql/log END api/modules/todos/privileges.create.sql
 
 -- todo.rw as a ROAD_PERMISSIONS row, UNRESERVED -- unlike road.admin.rw and session.me.read in
 -- 95_data.sql, this one is the demo's to compose, not the framework's. Added spec-patch-09 phase 4,
@@ -225,10 +241,13 @@ prompt --- the demo's contract, served at GET /contract/ (spec-patch-16) ---
 
 -- Generated: node scripts/contract-to-sql.mjs validates contract/hello_world.gsc.json and the
 -- framework fragments it includes, and writes this file.
+@bin/sql/log BEGIN deploy/create/generated/96_contract.sql
 @deploy/create/generated/96_contract.sql
+@bin/sql/log END deploy/create/generated/96_contract.sql
 
 prompt --- verify the demo model ---
 
+set serveroutput on size unlimited
 declare
   l_count number;
 
@@ -275,3 +294,4 @@ begin
                        || 'todo_admin correctly restricted');
 end;
 /
+set serveroutput off

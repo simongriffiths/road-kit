@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: Run every framework PL/SQL test suite, and report invalid objects and compile errors.
 -- Approach: Each suite's run_all, committing between suites (each cleans up after itself).

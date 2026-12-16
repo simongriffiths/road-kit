@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- INTENT:
 -- Purpose: Drop the framework package specifications (and, by dependency, their bodies).

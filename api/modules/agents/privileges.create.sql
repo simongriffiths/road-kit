@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- The ORDS gate to /api/v1/agents/, named as the permission road.agents.rw so a token's scope,
 -- derived from the principal's permissions, includes it (spec-patch-09 section 4.2).

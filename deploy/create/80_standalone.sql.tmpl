@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- INTENT:
 -- Purpose: Seed the CONFIG half of the JWT_SCAFFOLD_CONFIG row, then register the ORDS JWT

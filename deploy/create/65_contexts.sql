@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 prompt === deploy application contexts ===
 
@@ -16,6 +16,7 @@ prompt === deploy application contexts ===
 --
 -- Requires CREATE ANY CONTEXT; the drop script additionally requires DROP ANY CONTEXT. Oracle has
 -- no schema-scoped equivalent of either.
+set serveroutput on size unlimited
 declare
   l_namespace varchar2(30) := substr('ROAD_CTX_' || sys_context('USERENV', 'CURRENT_SCHEMA'), 1, 30);
 begin
@@ -35,3 +36,4 @@ exception
     end if;
 end;
 /
+set serveroutput off

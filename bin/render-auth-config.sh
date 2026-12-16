@@ -154,8 +154,12 @@ if [[ "${AUTH_PROFILE}" == "ords_local_jwt_scaffold" ]]; then
   cat > "${REST_AUTH_OUTPUT}" <<'FRAGMENT'
 -- GENERATED FILE - DO NOT EDIT. Rendered by bin/render-auth-config.sh from AUTH_PROFILE.
 -- ords_local_jwt_scaffold: the scaffold's public login endpoint deploys.
+@bin/sql/log BEGIN api/modules/auth/module.create.sql
 @api/modules/auth/module.create.sql
+@bin/sql/log END api/modules/auth/module.create.sql
+@bin/sql/log BEGIN api/modules/auth/privileges.create.sql
 @api/modules/auth/privileges.create.sql
+@bin/sql/log END api/modules/auth/privileges.create.sql
 FRAGMENT
 
   echo "[INFO] AUTH_PROFILE=ords_local_jwt_scaffold"

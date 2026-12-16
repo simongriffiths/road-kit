@@ -1,6 +1,7 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
+set serveroutput on size unlimited
 begin
   ords.delete_module(p_module_name => 'hello_api.health');
 exception
@@ -10,3 +11,4 @@ end;
 /
 
 commit;
+set serveroutput off

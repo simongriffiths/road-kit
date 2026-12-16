@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: Count what the skill-acceptance agent did, as road-kit's decision record shows it, for
 --   bin/run-skill-acceptance.sh.

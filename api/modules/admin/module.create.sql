@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- ROAD role administration (spec-patch-06 section 5, spec-patch-07 section 7).
 --

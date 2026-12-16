@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- The upload route for deploy scripts (file-upload-and-ui-delivery-spec section 7.4):
 --   POST /deploy/ui/{app}

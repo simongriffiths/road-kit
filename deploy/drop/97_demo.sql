@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 prompt === drop demo application (spec patch 08) ===
 
@@ -86,5 +86,9 @@ end;
 
 prompt --- trigger and table ---
 
+@bin/sql/log BEGIN db/triggers/demo_todos_updated_at.drop.sql
 @db/triggers/demo_todos_updated_at.drop.sql
+@bin/sql/log END db/triggers/demo_todos_updated_at.drop.sql
+@bin/sql/log BEGIN db/tables/demo_todos.drop.sql
 @db/tables/demo_todos.drop.sql
+@bin/sql/log END db/tables/demo_todos.drop.sql

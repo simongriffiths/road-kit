@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- INTENT:
 -- Purpose: Compile the framework package bodies.
@@ -14,25 +14,69 @@ whenever sqlerror exit sql.sqlcode rollback
 -- END INTENT
 
 prompt === deploy package bodies ===
+@bin/sql/log BEGIN db/package_bodies/ui_assets_api.pkb
 @db/package_bodies/ui_assets_api.pkb
+@bin/sql/log END db/package_bodies/ui_assets_api.pkb
+@bin/sql/log BEGIN db/package_bodies/road_deploy_api.pkb
 @db/package_bodies/road_deploy_api.pkb
+@bin/sql/log END db/package_bodies/road_deploy_api.pkb
+@bin/sql/log BEGIN db/package_bodies/health_api.pkb
 @db/package_bodies/health_api.pkb
+@bin/sql/log END db/package_bodies/health_api.pkb
+@bin/sql/log BEGIN db/package_bodies/jwt_scaffold_crypto.pkb
 @db/package_bodies/jwt_scaffold_crypto.pkb
+@bin/sql/log END db/package_bodies/jwt_scaffold_crypto.pkb
+@bin/sql/log BEGIN db/package_bodies/jwt_scaffold_crypto_test.pkb
 @db/package_bodies/jwt_scaffold_crypto_test.pkb
+@bin/sql/log END db/package_bodies/jwt_scaffold_crypto_test.pkb
+@bin/sql/log BEGIN db/package_bodies/jwt_scaffold_auth_api.pkb
 @db/package_bodies/jwt_scaffold_auth_api.pkb
+@bin/sql/log END db/package_bodies/jwt_scaffold_auth_api.pkb
+@bin/sql/log BEGIN db/package_bodies/jwt_scaffold_auth_api_test.pkb
 @db/package_bodies/jwt_scaffold_auth_api_test.pkb
+@bin/sql/log END db/package_bodies/jwt_scaffold_auth_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/session_api.pkb
 @db/package_bodies/session_api.pkb
+@bin/sql/log END db/package_bodies/session_api.pkb
+@bin/sql/log BEGIN db/package_bodies/error_api.pkb
 @db/package_bodies/error_api.pkb
+@bin/sql/log END db/package_bodies/error_api.pkb
+@bin/sql/log BEGIN db/package_bodies/error_api_test.pkb
 @db/package_bodies/error_api_test.pkb
+@bin/sql/log END db/package_bodies/error_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/road_ctx_pkg.pkb
 @db/package_bodies/road_ctx_pkg.pkb
+@bin/sql/log END db/package_bodies/road_ctx_pkg.pkb
+@bin/sql/log BEGIN db/package_bodies/road_ctx_pkg_test.pkb
 @db/package_bodies/road_ctx_pkg_test.pkb
+@bin/sql/log END db/package_bodies/road_ctx_pkg_test.pkb
+@bin/sql/log BEGIN db/package_bodies/road_admin_api.pkb
 @db/package_bodies/road_admin_api.pkb
+@bin/sql/log END db/package_bodies/road_admin_api.pkb
+@bin/sql/log BEGIN db/package_bodies/road_agent_api.pkb
 @db/package_bodies/road_agent_api.pkb
+@bin/sql/log END db/package_bodies/road_agent_api.pkb
+@bin/sql/log BEGIN db/package_bodies/road_agent_api_test.pkb
 @db/package_bodies/road_agent_api_test.pkb
+@bin/sql/log END db/package_bodies/road_agent_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/road_admin_api_test.pkb
 @db/package_bodies/road_admin_api_test.pkb
+@bin/sql/log END db/package_bodies/road_admin_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/road_audit_api.pkb
 @db/package_bodies/road_audit_api.pkb
+@bin/sql/log END db/package_bodies/road_audit_api.pkb
+@bin/sql/log BEGIN db/package_bodies/road_audit_api_test.pkb
 @db/package_bodies/road_audit_api_test.pkb
+@bin/sql/log END db/package_bodies/road_audit_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/road_decision_api.pkb
 @db/package_bodies/road_decision_api.pkb
+@bin/sql/log END db/package_bodies/road_decision_api.pkb
+@bin/sql/log BEGIN db/package_bodies/road_decision_api_test.pkb
 @db/package_bodies/road_decision_api_test.pkb
+@bin/sql/log END db/package_bodies/road_decision_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/road_surface_api.pkb
 @db/package_bodies/road_surface_api.pkb
+@bin/sql/log END db/package_bodies/road_surface_api.pkb
+@bin/sql/log BEGIN db/package_bodies/road_surface_api_test.pkb
 @db/package_bodies/road_surface_api_test.pkb
+@bin/sql/log END db/package_bodies/road_surface_api_test.pkb

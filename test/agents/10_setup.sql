@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: Fixture for the spec-patch-15 HTTP and CLI tests (bin/run-agent-tests.sh): a second
 --   person, ZZ_AGENT_OTHER, with the demo's default role, so a test can show one person cannot see

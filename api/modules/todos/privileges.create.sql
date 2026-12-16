@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- The demo application's own ORDS privilege. The privilege name is also the scope value the token
 -- must carry (ords-security-configuration-v1.md section 6), so deploy/create/97_demo.sql appends

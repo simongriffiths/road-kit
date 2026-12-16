@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- GET /api/v1/contract/: the Governed Surface Contract this deployment serves (definition 5.5,
 -- spec-patch-16 section 3.3). PUBLIC on purpose: a consumer reads the contract before it has a

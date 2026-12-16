@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 prompt === deploy seed data ===
 
@@ -275,6 +275,7 @@ prompt --- bootstrap administrator ---
 -- validates a token's iss against that profile before admitting the request, so the profile issuer
 -- is by construction the issuer any real caller will present -- which is what makes the seeded
 -- principal actually matchable at login. See planning/spike-06-1-iss-reachability.md.
+set serveroutput on size unlimited
 declare
   l_issuer       varchar2(512 char);
   l_subject      road_config.config_value%type;
@@ -381,3 +382,4 @@ prompt --- seeded state ---
 select role_name, is_reserved from road_roles order by role_name;
 select role_name, permission_name from road_role_permissions order by role_name, permission_name;
 select config_key, config_value from road_config order by config_key;
+set serveroutput off

@@ -1,5 +1,5 @@
 whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
+whenever sqlerror exit failure rollback
 
 -- The agent sign-in exchange (spec-patch-15 section 4.5): a tool trades an API key for a short-lived
 -- JWT, which it then sends as a bearer token like any other. PUBLIC, beside /jwt-auth/login: the key
