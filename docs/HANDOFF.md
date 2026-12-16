@@ -78,7 +78,7 @@ What exists now:
    - done 16 December, in the v2 runner adoption (item 4a): no SQL file uses
      `whenever sqlerror exit sql.sqlcode` any more.
 4a. **v2 runner adopted, 16 December 2026.** From `../sql-runner/spec/run-sql-v2-minimal.md`.
-   - `bin/run-sql.sh` is the v2 runner, and `bin/sql/` holds its eight SQL files. A run is one
+   - `bin/run-sql.sh` is the v2 runner, and `bin/sql/` holds its SQL files. A run is one
      SQLcl session that ends with a recompile and fails on any invalid object.
    - The create and drop chains are drivers: each `@` call has its own `@bin/sql/log BEGIN` and
      `END` line, 164 calls in all, including the `bin/render-auth-config.sh` template.
@@ -95,6 +95,19 @@ What exists now:
    - Not changed: `bin/deploy-react.sh` sets `termout off` in its generated scripts. Whether
      the runner's final `check_invalid` output still shows there is untested.
    - road-kit's `skills/sql-runner/` copy is older than upstream; the installer does not update it.
+   - **Updated to v2.0.1 the same day** (`e0184e6`, from sql-runner tag `v2.0.1`, `539e3c8`).
+     This adds the connection guard. Every connect runs `bin/sql/guard.sh` first. The guard
+     refuses a saved connection that is not in `config/connections.conf`, and a protected one
+     without `ALLOW_PROD_SQL=yes`. A failed connect ends the session. `bin/sql/` now holds ten SQL
+     files and `guard.sh`. The guard writes its file in `tmp/`, which `.gitignore` now excludes.
+   - The map holds `expect_db=QUORATEDB`. Both connections in it, `road_kit_dev` and
+     `quorate_admin`, reach QuorateDB. Every connect checks the database name, and a run that
+     reaches another database stops with `ORA-20992`. The map is untracked, so this line is only
+     on Simon's Mac.
+   - Tested on v2.0.1: `deploy/create/00_full.sql` on `ROAD_KIT_DEV`, SUCCESS in 40 seconds, 101
+     BEGIN and END pairs (log `logs/dev/runs/20261216_225407_00_full_1208.log`). After
+     `expect_db` was added, `examples/verify-connection.sql` passed the check (log
+     `logs/dev/runs/20261216_225546_verify_connection_3119.log`). Logs are not committed.
 5. **Default look and components (ADR 02, accepted 2026-11-19).** `planning/adr-02-default-look-and-components.md`:
    road-kit ships the app shell, components and palette, and each app overrides the look in
    `src/brand.css`. Spec-patch 18 (`planning/spec-patch-18-default-look-and-shell.md`) builds it
