@@ -89,9 +89,22 @@ What exists now:
      on themselves and off at their end.
    - Tested: `deploy/create/00_full.sql` on `ROAD_KIT_DEV`, SUCCESS in 45 seconds as one session,
      101 BEGIN and END pairs (log `logs/dev/runs/20261216_175636_00_full_73759.log`, not committed).
-   - Not yet run: the drop chain. Its seven `api/modules/*/module.drop.sql` scripts now print
-     `Note: Module may not exist - <message>`. If an ORDS message runs over two lines and the second
-     starts with `ORA-`, the run would be logged as FAILURE.
+   - Drop chain run on `ROAD_KIT_DEV`, 16 and 17 December. `ROAD_KIT_DEV` is now empty: no objects
+     and no ORDS modules. The dev app is down until road-kit is rebuilt with the 20 November
+     sequence in `planning/build-plan-09-provider-profiles.md`, which includes a new signing key
+     from `bin/ensure-auth-key.sh`.
+     - `deploy/drop/97_demo.sql` must run before `deploy/drop/00_full.sql`; the driver does not
+       call it. On 16 December only `00_full.sql` was run. It dropped the framework and left the
+       demo objects, with `DEMO_TODO_API` and `DEMO_TODO_API_TEST` bodies invalid. The runner
+       logged FAILURE (`ORA-20990: 2 invalid object(s)`, log
+       `logs/dev/runs/20261216_225656_00_full_3414.log`).
+     - On 17 December `deploy/create/00_full.sql`, then `deploy/drop/97_demo.sql`, then
+       `deploy/drop/00_full.sql` each returned SUCCESS (logs `20261217_065308_00_full_57659`,
+       `20261217_065351_97_demo_59096` and `20261217_065356_00_full_59298` in `logs/dev/runs/`).
+     - The `Note: Module may not exist` lines did not print, because the modules existed, and no
+       run was failed by a stray `ORA-` line.
+     - Open: call `deploy/drop/97_demo.sql` at the top of `deploy/drop/00_full.sql`, so one
+       command tears down everything.
    - Not changed: `bin/deploy-react.sh` sets `termout off` in its generated scripts. Whether
      the runner's final `check_invalid` output still shows there is untested.
    - road-kit's `skills/sql-runner/` copy is older than upstream; the installer does not update it.
