@@ -30,6 +30,7 @@ const OUTSIDE = new Map([
   ['jwt-auth', 'the login and JWKS endpoints: a session cannot be required to get a session'],
   ['api-auth', 'agent sign-in: trades an API key for a token, so it cannot require one'],
   ['ui', 'static single-page-app assets'],
+  ['deploy', 'the UI upload route: bin/deploy-react.sh sends the assets with a one-time upload token, not a session'],
   ['admin', 'road_admin_api predates the definition; its conversion is its own patch (spec-patch-16 6.5)'],
 ]);
 
