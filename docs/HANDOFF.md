@@ -89,6 +89,10 @@ What exists now:
      on themselves and off at their end.
    - Tested: `deploy/create/00_full.sql` on `ROAD_KIT_DEV`, SUCCESS in 45 seconds as one session,
      101 BEGIN and END pairs (log `logs/dev/runs/20261216_175636_00_full_73759.log`, not committed).
+   - **Updated to v2.0.2 on 17 December** (from sql-runner tag `v2.0.2`, `8b87efe`). Before the
+     script, the session lists any invalid object as `[WARN] INVALID BEFORE RUN` without failing.
+     After it, any invalid object fails the run, and one that was already invalid is marked
+     `(already invalid before the run)`. Not yet run against a database.
    - Drop chain run on `ROAD_KIT_DEV`, 16 and 17 December. `ROAD_KIT_DEV` is now empty: no objects
      and no ORDS modules. The dev app is down until road-kit is rebuilt with the 20 November
      sequence in `planning/build-plan-09-provider-profiles.md`, which includes a new signing key
