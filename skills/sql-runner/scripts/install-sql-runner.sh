@@ -55,18 +55,45 @@ copy_from_root() {
 
   mkdir -p "${TARGET_DIR}/bin" "${TARGET_DIR}/config" "${TARGET_DIR}/examples" "${TARGET_DIR}/docs"
 
-  cp "${source_root}/bin/"*.sh "${TARGET_DIR}/bin/"
-  chmod +x "${TARGET_DIR}/bin/"*.sh
+  # Copy only the runner's own scripts. bin/install-road-secrets.sh installs a per-user tool and
+  # must never go into a project. Set modes only on the files copied, so a project's own scripts
+  # in bin/ keep theirs.
+  local script name
+  for script in "${source_root}/bin/run-sql.sh" "${source_root}/bin/db-history-"*.sh; do
+    [[ -f "${script}" ]] || { echo "[ERROR] Missing runner script: ${script}" >&2; exit 1; }
+    name="$(basename "${script}")"
+    cp "${script}" "${TARGET_DIR}/bin/${name}"
+    chmod +x "${TARGET_DIR}/bin/${name}"
+  done
+  mkdir -p "${TARGET_DIR}/bin/sql"
+  cp "${source_root}/bin/sql/"*.sql "${source_root}/bin/sql/guard.sh" "${source_root}/bin/sql/query.sh" "${TARGET_DIR}/bin/sql/"
+  chmod +x "${TARGET_DIR}/bin/sql/guard.sh" "${TARGET_DIR}/bin/sql/query.sh"
 
-  cp "${source_root}/config/connections.conf.example" "${TARGET_DIR}/config/connections.conf.example"
+  local file
+  for file in config/connections.conf.example docs/publishing-checklist.md; do
+    if [[ ! -f "${TARGET_DIR}/${file}" ]]; then
+      cp "${source_root}/${file}" "${TARGET_DIR}/${file}"
+    else
+      echo "[INFO] Preserved existing ${file}"
+    fi
+  done
   cp "${source_root}/examples/verify-connection.sql" "${TARGET_DIR}/examples/verify-connection.sql"
-  cp "${source_root}/docs/publishing-checklist.md" "${TARGET_DIR}/docs/publishing-checklist.md"
 
   if [[ ! -f "${TARGET_DIR}/config/connections.conf" ]]; then
     cp "${source_root}/config/connections.conf.example" "${TARGET_DIR}/config/connections.conf"
     echo "[INFO] Created config/connections.conf from example; edit connection names before running SQL"
   else
     echo "[INFO] Preserved existing config/connections.conf"
+  fi
+
+  road_secrets_pointer
+}
+
+# road-secrets is a per-user tool installed once per Mac, never into a project
+# (road-secrets spec Section 4). Only say where to get it if it is missing.
+road_secrets_pointer() {
+  if [[ ! -x "${HOME}/.local/bin/road-secrets" ]]; then
+    echo "[INFO] road-secrets is not installed; to manage dev and test passwords, run bin/install-road-secrets.sh from a sql-runner checkout"
   fi
 }
 
