@@ -89,6 +89,12 @@ What exists now:
      on themselves and off at their end.
    - Tested: `deploy/create/00_full.sql` on `ROAD_KIT_DEV`, SUCCESS in 45 seconds as one session,
      101 BEGIN and END pairs (log `logs/dev/runs/20261216_175636_00_full_73759.log`, not committed).
+   - **Updated to v2.1.0 on 17 December** (from sql-runner tag `v2.1.0`, `c96d3a5`). This adds
+     `bin/run-sql.sh --query`, which returns a query's output with the same connection guard and
+     database check, and writes nothing to a log. The estate rule is now to connect only through
+     `bin/run-sql.sh`. Four scripts still call SQLcl directly and should move to `--query`:
+     `bin/get-test-token.sh`, `bin/ensure-auth-key.sh`, `bin/set-principal-password.sh` and
+     `bin/deploy-react.sh`. Not yet run against a database.
    - **Updated to v2.0.2 on 17 December** (from sql-runner tag `v2.0.2`, `8b87efe`). Before the
      script, the session lists any invalid object as `[WARN] INVALID BEFORE RUN` without failing.
      After it, any invalid object fails the run, and one that was already invalid is marked
