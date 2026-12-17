@@ -122,8 +122,10 @@ if [[ -z "${DB_CONNECTION}" ]]; then
   exit 2
 fi
 
+# Query mode (sql-runner v2.1.0): the connection guard and the database check apply, and the SQL,
+# which carries the private key, passes on standard input only and is not logged.
 run_sql() {
-  sql -name "${DB_CONNECTION}" 2>&1
+  SQL_RUNNER_CONFIG="${CONNECTIONS_CONF}" "${PROJECT_ROOT}/bin/run-sql.sh" --query --connection "${DB_CONNECTION}" 2>&1
 }
 
 # --- What is already there? -------------------------------------------------------------------

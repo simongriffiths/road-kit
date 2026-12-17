@@ -136,7 +136,7 @@ if [[ -n "${REQUESTED_SCOPE}${REQUESTED_ISSUER}${REQUESTED_AUDIENCE}${REQUESTED_
   AUDIENCE_ARG="$(sql_arg "${REQUESTED_AUDIENCE}")"
   if [[ -z "${REQUESTED_TTL}" ]]; then TTL_ARG="null"; else TTL_ARG="${REQUESTED_TTL}"; fi
 
-  TOKEN_OUTPUT="$(sql -name "${CONNECTION}" <<EOF
+  TOKEN_OUTPUT="$(SQL_RUNNER_CONFIG="${SQL_RUNNER_CONFIG}" "${PROJECT_ROOT}/bin/run-sql.sh" --query --connection "${CONNECTION}" <<EOF
 whenever oserror exit failure rollback
 whenever sqlerror exit failure rollback
 set heading off

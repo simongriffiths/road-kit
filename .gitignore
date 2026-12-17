@@ -6,6 +6,7 @@ dist/
 test-results/
 playwright-report/
 config/connections.conf
+config/connections-prod.conf
 config/local.env
 
 # sql-runner's run logs (logs/) and their SQLite index (.codex/) stay on this machine,

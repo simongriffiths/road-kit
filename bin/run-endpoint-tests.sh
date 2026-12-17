@@ -93,7 +93,9 @@ if [[ -z "${DB_CONNECTION}" ]]; then
   exit 2
 fi
 
-CONFIG_OUTPUT="$(sql -name "${DB_CONNECTION}" <<'EOF'
+# SQL runs through sql-runner's query mode (v2.1.0), so the connection guard and the database check apply.
+run_query() { SQL_RUNNER_CONFIG="${PROJECT_ROOT}/config/connections.conf" "${PROJECT_ROOT}/bin/run-sql.sh" --query --connection "${DB_CONNECTION}" "$@"; }
+CONFIG_OUTPUT="$(run_query <<'EOF'
 whenever oserror exit failure rollback
 whenever sqlerror exit failure rollback
 set heading off feedback off pagesize 0 verify off echo off termout on linesize 32767
@@ -159,7 +161,7 @@ fi
 # auth-conformance.endpoint.sh, which refuses to run without the token -- so a repo that HAS the
 # tables still cannot skip the 403 row by accident.
 set +e
-sql -name "${DB_CONNECTION}" >/dev/null 2>&1 <<'EOF'
+run_query --allow-errors >/dev/null 2>&1 <<'EOF'
 whenever sqlerror exit failure rollback
 declare
   l_issuer varchar2(512 char);
@@ -192,7 +194,7 @@ EOF
 # road-kit parity list, so road-kit minted conformance tokens carrying scopes for routes it does
 # not have and none for the routes it does. Taking it from jwt_scaffold_config means each repo
 # mints exactly what its own issuer advertises, and the file stays byte-identical. (2026-08-19)
-CONFORMANCE_SCOPES="$(sql -name "${DB_CONNECTION}" 2>/dev/null <<'EOF' | tr -d '\r' | sed -n 's/^SCOPES=//p' | head -1
+CONFORMANCE_SCOPES="$(run_query --allow-errors 2>/dev/null <<'EOF' | tr -d '\r' | sed -n 's/^SCOPES=//p' | head -1
 set feedback off
 set heading off
 set pagesize 0

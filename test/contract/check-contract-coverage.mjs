@@ -6,7 +6,7 @@
 //
 //   node test/contract/check-contract-coverage.mjs [--env dev] [contract/<app>.gsc.json]
 //
-// Reads the deployed surface through bin/run-sql.sh (test/contract/read-deployed-surface.sql),
+// Reads the deployed surface through bin/run-sql.sh --query (test/contract/read-deployed-surface.sql),
 // which only reads. The merged contract is used: the file plus the framework fragments it includes.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,12 +33,11 @@ const OUTSIDE = new Map([
   ['admin', 'road_admin_api predates the definition; its conversion is its own patch (spec-patch-16 6.5)'],
 ]);
 
-execFileSync(path.join(root, 'bin', 'run-sql.sh'),
-  ['--env', env, '--script', 'test/contract/read-deployed-surface.sql'], { cwd: root, stdio: 'ignore' });
-const runs = path.join(root, 'logs', env, 'runs');
-const log = fs.readdirSync(runs).filter((f) => f.includes('read-deployed-surface'))
-  .map((f) => path.join(runs, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
-const lines = fs.readFileSync(log, 'utf8').split('\n').map((l) => l.trimEnd());
+// sql-runner query mode: the same guard and expect_db check as a normal run, output on stdout, no log.
+const lines = execFileSync(path.join(root, 'bin', 'run-sql.sh'),
+  ['--query', '--env', env, '--script', 'test/contract/read-deployed-surface.sql'],
+  { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+  .split('\n').map((l) => l.trimEnd());
 
 // /api/v1/items/ + :id/claims/:claim_id/ -> /items/{id}/claims/{claim_id}/
 const norm = (p) => p.replace(/^\/api\/v1/, '').replace(/\/+/g, '/').replace(/:([a-z_]+)/g, '{$1}');
