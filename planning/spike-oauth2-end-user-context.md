@@ -1,6 +1,6 @@
 # Spike: configurable OAuth 2.0 provider on ADB and ORDS
 
-Status: S0 done, 18 December 2026. Next: S1. Branch and worktree `roadkit-OATH2-on-ADB`.
+Status: S1 done, 18 December 2026. Next: S2. Branch and worktree `roadkit-OATH2-on-ADB`.
 
 ## 1. The question
 
@@ -182,3 +182,25 @@ None of this shows the feature works: ADB can still refuse the `ALTER SYSTEM` th
 lockdown profile, which a dictionary read cannot see. S2 tests that. Nothing so far contradicts
 the claim that the docs are out of date. Because `identity_provider_type` is `NONE`, no repo on
 roadkitdb uses an identity provider today, so setting it in S2 disturbs nothing.
+
+### S1, 18 December 2026: the spike issuer (pass)
+
+Built by `spike/oauth2/s1_*.sql` and `s1_load_secrets.sh`; run detail in `spike/oauth2/HANDOFF.md`.
+Undo with `spike/oauth2/s1_drop.sql` (not yet run).
+
+- `SPIKE_OAUTH2` is a schema-only account (no authentication). ADMIN built its objects with
+  schema-qualified DDL and its ORDS module through `ORDS_ADMIN` with `p_schema`, which ORDS
+  26.3.2 supports for `enable_schema` and `define_module`, `define_template` and `define_handler`.
+  No password and no saved connection were needed.
+- Issuer `https://GEB0D0F36A9A4B0-ROADKITDB.adb.uk-cardiff-1.oraclecloudapps.com/ords/spike_oauth2/idp`;
+  kid `spike-oauth2-cda122aa6276`. `certs`, `token` (client credentials) and `login` work; a wrong
+  secret or client id gives 401. Tokens match section 3 and every signature verifies with openssl
+  against the published key.
+- Test users: alice@spike.test and bob@spike.test (`EMPLOYEE`), carol@spike.test (`MANAGER`).
+- Negative-case knobs are in the package only (`p_iss`, `p_aud`, `p_exp_offset_seconds`, `p_kid`,
+  `p_nest_roles`, `p_corrupt_signature`, `p_roles`).
+- The database fetches its own JWKS over HTTPS with `utl_http` once ADMIN has one ACE: host
+  `geb0d0f36a9a4b0-roadkitdb.adb.uk-cardiff-1.oraclecloudapps.com`, port 443, privilege `http`.
+  No wallet was needed. Unknown: which principal the database uses when it fetches `jwks_uri`
+  itself. If S2 fails on the fetch, that principal needs the same ACE.
+- The client secret is kept outside the repo; the database holds only its SHA-256 hash.
