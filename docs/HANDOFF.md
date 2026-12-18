@@ -19,6 +19,13 @@ Read this after `AGENTS.md`. It records where road-kit stands and where the next
   the latency figures were not recorded. On 5 December its objects (ORDS module `spike`, package
   `SPIKE_SEARCH`, table `SPIKE_ITEM`) were dropped from `ROAD_KIT_DEV`, and the branch
   `spike/instant-search` was deleted here and on GitHub.
+- **Spike open, paused: OAuth 2.0 provider and Deep Data Security on ADB (18 December 2026).**
+  Branch and worktree `roadkit-OATH2-on-ADB` (`../roadkit-OATH2-on-ADB`), kept on purpose while
+  Simon waits for Oracle development to reply. Plan and findings:
+  `planning/spike-oauth2-end-user-context.md` on that branch. Result so far: ADB refuses
+  `IDENTITY_PROVIDER_TYPE = OAUTH2` (ORA-01031) and `ENABLE_EXTERNAL_AUTHENTICATION('OAUTH2')`
+  (ORA-20004). Schema `SPIKE_OAUTH2` and an ADMIN network ACE remain on roadkitdb; undo is
+  `spike/oauth2/s1_drop.sql` on the branch.
 - Bug checks of `origin/main` at `044c65c` were written on 4 December, in
   `../ai-live-hub/spec/library/assessments/bugcheck-road-kit-general-20261204.md` and
   `bugcheck-road-kit-security-20261204.md`. Neither has a high finding. General finding 1
