@@ -1,6 +1,10 @@
 # Spike: configurable OAuth 2.0 provider on ADB and ORDS
 
-Status: S2 refused by ADB, 18 December 2026. S3 to S5 blocked; decision needed on what follows. Branch and worktree `roadkit-OATH2-on-ADB`.
+Status: paused, 18 December 2026, after S2 was refused. Simon has reported the result to Oracle
+development and is waiting for a reply. Still on roadkitdb: schema `SPIKE_OAUTH2` with its ORDS
+module `idp`, and ADMIN's network ACE for the roadkitdb host (undo: `spike/oauth2/s1_drop.sql`).
+The S1 client secret was kept only in a scratchpad file that may be gone; if so, regenerate it
+with `spike/oauth2/s1_load_secrets.sh`.
 
 ## 1. The question
 
