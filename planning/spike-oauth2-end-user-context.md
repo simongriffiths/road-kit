@@ -1,6 +1,6 @@
 # Spike: configurable OAuth 2.0 provider on ADB and ORDS
 
-Status: draft, 18 December 2026. Not started. Branch and worktree `roadkit-OATH2-on-ADB`.
+Status: S0 done, 18 December 2026. Next: S1. Branch and worktree `roadkit-OATH2-on-ADB`.
 
 ## 1. The question
 
@@ -156,4 +156,29 @@ silently ignored, not refused: record which).
 
 ## 7. Findings
 
-None yet.
+### S0, 18 December 2026: read-only probe of roadkitdb (pass)
+
+Run as `ADMIN` through `bin/run-sql.sh --query --env admin`, scripts `spike/oauth2/s0_probe.sql`
+and `s0_probe_2.sql`. Nothing was changed.
+
+- Database: Oracle AI Database 26ai EE 23.26.4.1.0. The DDS guide ties the OAuth 2.0 provider
+  to 23.26.4, so roadkitdb is on a release that has it. (data-engines recorded 23.26.3.3.0 on
+  the now-deleted sjgadbforprototyping; its DDS tests never ran.)
+- ORDS: 26.3.2.r3291616 (`ords.installed_version`).
+- `identity_provider_type` is `NONE`. Its valid values are `NONE`, `OCI_IAM`, `AZURE_AD` and
+  `OAUTH2`, so ADB's dictionary offers `OAUTH2`.
+- All three parameters are system- and PDB-modifiable (`IMMEDIATE`, `ISPDB_MODIFIABLE TRUE`):
+  `identity_provider_type`, `identity_provider_config` (empty) and
+  `identity_provider_oauth_config` (empty). The third is not in the guide.
+- Every DDS privilege exists, and `ADMIN` holds all 19 in session, among them `CREATE DATA ROLE`,
+  `CREATE DATA GRANT`, `CREATE APPLICATION IDENTITY`, `CREATE END USER SECURITY CONTEXT` and
+  `SET USE DATA GRANTS ONLY`.
+- DDS views are present: `DBA_DATA_ROLES`, `DBA_DATA_GRANTS`, `DBA_APPLICATION_IDENTITIES`,
+  `DBA_END_USER_SECURITY_CONTEXTS`, `V$END_USER_DATA_ROLE` and others.
+- `DBMS_CLOUD_ADMIN.ENABLE_EXTERNAL_AUTHENTICATION(type, force, params)` exists; whether it
+  accepts `OAUTH2` is for S2.
+
+None of this shows the feature works: ADB can still refuse the `ALTER SYSTEM` through its
+lockdown profile, which a dictionary read cannot see. S2 tests that. Nothing so far contradicts
+the claim that the docs are out of date. Because `identity_provider_type` is `NONE`, no repo on
+roadkitdb uses an identity provider today, so setting it in S2 disturbs nothing.
