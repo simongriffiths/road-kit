@@ -1,6 +1,6 @@
 # Spike: configurable OAuth 2.0 provider on ADB and ORDS
 
-Status: S1 done, 18 December 2026. Next: S2. Branch and worktree `roadkit-OATH2-on-ADB`.
+Status: S2 refused by ADB, 18 December 2026. S3 to S5 blocked; decision needed on what follows. Branch and worktree `roadkit-OATH2-on-ADB`.
 
 ## 1. The question
 
@@ -204,3 +204,24 @@ Undo with `spike/oauth2/s1_drop.sql` (not yet run).
   No wallet was needed. Unknown: which principal the database uses when it fetches `jwks_uri`
   itself. If S2 fails on the fetch, that principal needs the same ACE.
 - The client secret is kept outside the repo; the database holds only its SHA-256 hash.
+
+### S2, 18 December 2026: ADB refuses the OAuth 2.0 provider (fail)
+
+Scripts `spike/oauth2/s2_*.sql`; run detail in `spike/oauth2/HANDOFF.md`. Logs (not committed)
+in the worktree's `logs/admin/runs/`, runs `20261218_005907`, `_005922` and `_005943`.
+
+- `ALTER SYSTEM SET IDENTITY_PROVIDER_TYPE = OAUTH2 SCOPE=BOTH;` as ADMIN:
+  `ORA-01031: insufficient privileges`. The same without `SCOPE`: the same error. The parameter is
+  blocked for ADMIN although `v$parameter` reports it system-modifiable and lists `OAUTH2` as a
+  valid value; this is consistent with ADB's lockdown profile.
+- `DBMS_CLOUD_ADMIN.ENABLE_EXTERNAL_AUTHENTICATION(type => 'OAUTH2', force => true, params => ...)`:
+  `ORA-20004: Invalid external authentication type`, raised at
+  `C##CLOUD$SERVICE.DBMS_CLOUD$PDBCS_261124_0` line 2704, before the params are read.
+- `IDENTITY_PROVIDER_CONFIG` was not tried, since the type was refused.
+- Nothing changed: all three parameters are still at default and unset in the spfile.
+  `s2_reset.sql` is written but not needed.
+
+So on roadkitdb (ADB, 23.26.4.1.0, DBMS_CLOUD build 261124) the documentation is right: the
+configurable OAuth 2.0 provider is not available to the customer. S3 to S5 depend on it and
+cannot run. S6 (DDS itself) does not depend on it, and can still be tested with local DDS end
+users.

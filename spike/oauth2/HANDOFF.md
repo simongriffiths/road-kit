@@ -118,3 +118,109 @@ The history search (`bin/db-history-similar.sh`, run in road-kit, since the work
 2. Delete `/private/tmp/claude-501/s/489612645434/scratchpad/spike_client_secret`.
 No other database state was changed. There was no ALTER SYSTEM, no `identity_provider_*`
 change and no data role.
+
+---
+
+# Spike OAuth 2.0, stage S2: database accepts the provider (handoff)
+
+Date: 18 December 2026. Database: roadkitdb (env `admin`, ADMIN), Oracle AI Database 26ai
+23.26.4.1.0. Worktree branch `roadkit-OATH2-on-ADB`. Nothing committed.
+
+Result: **S2 fails. ADB refuses the provider by both routes.** No database state changed.
+
+## Before values (`s2_before.sql`, 00:58:52)
+
+| Parameter | VALUE | ISDEFAULT | ISMODIFIED | In spfile (`v$spparameter.isspecified`) |
+|---|---|---|---|---|
+| `identity_provider_config` | null | TRUE | FALSE | FALSE |
+| `identity_provider_oauth_config` | null | TRUE | FALSE | FALSE |
+| `identity_provider_type` | `NONE` | TRUE | FALSE | FALSE |
+
+`v$parameter_valid_values` for `identity_provider_type`: `NONE` (default), `OCI_IAM`, `AZURE_AD`,
+`OAUTH2`. No valid-values rows for the two config parameters.
+
+## Runs
+
+| Time (local) | Mode | Script | Result | Log |
+|---|---|---|---|---|
+| 00:58:52 | query | `s2_before.sql` | SUCCESS | none (query mode) |
+| 00:59:07 | script | `s2_set_type.sql` | FAILURE, ORA-01031 | `logs/admin/runs/20261218_005907_s2_set_type_61816.log` |
+| 00:59:22 | script | `s2_set_type_noscope.sql` | FAILURE, ORA-01031 | `logs/admin/runs/20261218_005922_s2_set_type_noscope_62140.log` |
+| n/a | not run | `s2_set_config.sql` | not written: step 3 was refused | none |
+| 00:59 | query | `all_arguments` for `ENABLE_EXTERNAL_AUTHENTICATION` | SUCCESS: `TYPE varchar2`, `FORCE boolean` (defaulted), `PARAMS clob` (defaulted) | none |
+| 00:59:43 | script | `s2_enable_ext_auth.sql` | FAILURE, ORA-20004 | `logs/admin/runs/20261218_005943_s2_enable_ext_auth_62827.log` |
+| 00:59:58 | query | `s2_before.sql` (final read) | SUCCESS, same as before | none |
+| n/a | not run | `s2_reset.sql` | written, not run; nothing to reset | none |
+
+## Statements and errors
+
+1. `ALTER SYSTEM SET IDENTITY_PROVIDER_TYPE = OAUTH2 SCOPE=BOTH;`
+   ```
+   ORA-01031: insufficient privileges
+   ```
+2. `ALTER SYSTEM SET IDENTITY_PROVIDER_TYPE = OAUTH2;` (no SCOPE, the one permitted retry)
+   ```
+   ORA-01031: insufficient privileges
+   ```
+   Dropping SCOPE changes nothing, so the refusal is on the parameter, not on writing the spfile.
+   ORA-01031 rather than ORA-02097 is the usual sign of ADB's PDB lockdown profile blocking an
+   `ALTER SYSTEM` for that parameter. `v$parameter` still says `ISSYS_MODIFIABLE IMMEDIATE`;
+   the dictionary does not show lockdown, as S0 warned.
+3. `ALTER SYSTEM SET IDENTITY_PROVIDER_CONFIG`: not attempted. The brief made it conditional on
+   step 1 succeeding. Whether the config parameter is locked separately is unknown.
+4. `DBMS_CLOUD_ADMIN.ENABLE_EXTERNAL_AUTHENTICATION(type => 'OAUTH2', force => true, params => <clob>)`,
+   with the plan's section 3 JSON (issuer
+   `https://GEB0D0F36A9A4B0-ROADKITDB.adb.uk-cardiff-1.oraclecloudapps.com/ords/spike_oauth2/idp`,
+   `jwks_uri` = issuer || `/certs`, audience `db_app`, `preferred_username`, `sub`, `client_id`, `roles`):
+   ```
+   ORA-20004: Invalid external authentication type
+   ORA-06512: at "C##CLOUD$SERVICE.DBMS_CLOUD$PDBCS_261124_0", line 2704
+   ORA-06512: at "C##CLOUD$SERVICE.DBMS_CLOUD_ADMIN", line 5076
+   ORA-06512: at line 16
+   ```
+   The procedure rejects the type value before it reads the params, so the JSON shape was never
+   tested. The brief's second try (keys wrapped as the error suggests) did not apply because the
+   error says nothing about the JSON, and it was not run. The DBMS_CLOUD build on roadkitdb is
+   `PDBCS_261124_0`.
+
+No JWKS fetch happened: nothing was accepted, so the ACE question from S1 (which principal fetches
+`jwks_uri`) is still open and now moot unless the refusal is lifted.
+
+`identity_provider_oauth_config` was not touched.
+
+## Final values (00:59:58)
+
+Identical to the before values: `identity_provider_type` `NONE`, both config parameters null, all
+`ISDEFAULT TRUE`, `ISMODIFIED FALSE`, none in the spfile.
+
+## Files (all in `spike/oauth2/`)
+
+| File | What it does |
+|---|---|
+| `s2_before.sql` | Read-only: `v$parameter`, `v$spparameter`, `v$parameter_valid_values` for `identity%`. Used for the before and final reads. |
+| `s2_set_type.sql` | `ALTER SYSTEM SET IDENTITY_PROVIDER_TYPE = OAUTH2 SCOPE=BOTH`, then read. |
+| `s2_set_type_noscope.sql` | The same without SCOPE. |
+| `s2_enable_ext_auth.sql` | `DBMS_CLOUD_ADMIN.ENABLE_EXTERNAL_AUTHENTICATION` with type `OAUTH2` and the section 3 JSON. |
+| `s2_reset.sql` | Undo: `ALTER SYSTEM RESET` of type and config, `SCOPE=BOTH`. RESET was chosen over SET because the parameters were at default and not in the spfile. It does not call `DISABLE_EXTERNAL_AUTHENTICATION`, because nothing was enabled. Written, not run. |
+
+## History search
+
+`bin/db-history-similar.sh` (run in road-kit) for "identity_provider alter system",
+"ENABLE_EXTERNAL_AUTHENTICATION" and "ORA-01031 alter system" found no earlier work on these. The one
+ORA-01031 hit (20260818, dev, road-cal scratch `t1.sql`) was not related.
+
+## Undo
+
+Nothing to undo: no parameter changed and no external authentication was enabled. `s2_reset.sql`
+is there in case a later attempt succeeds. S1's objects (schema, ORDS module, ACE) are untouched;
+their undo is still `s1_drop.sql`.
+
+## What this means for the spike
+
+By the plan's gate rule, S2's failure ends the spike unless the error points to something on our
+side. ORA-01031 for ADMIN, ADB's highest customer principal, and ORA-20004 from Oracle's own
+`DBMS_CLOUD_ADMIN` are both on the service side. The documented route on roadkitdb for
+`OAUTH2` is closed today, even though the dictionary lists the value. S3 to S6 cannot run on
+ADB as it is. Open questions for the controlling session: whether to raise this with Oracle
+(an SR or a check of the ADB docs for an `OAUTH2` type under another name), or to test DDS
+on a non-autonomous 23.26.4 database instead.
