@@ -26,3 +26,14 @@ exception
     end if;
 end;
 /
+
+comment on table road_role_permissions is
+  'One permission held by one role (spec-patch-06 rule 4). Every row is an explicit grant, so a role never acquires a permission added later. The assertions road_reserved_composition and road_admin_reachable check this table.';
+comment on column road_role_permissions.role_name is
+  'The role that holds the permission.';
+comment on column road_role_permissions.permission_name is
+  'The permission held.';
+comment on column road_role_permissions.attached_at is
+  'When the permission was attached to the role.';
+comment on column road_role_permissions.attached_by is
+  'Principal who attached the permission at runtime, through road_admin_api.attach_permission. Null means the row was seeded at deploy time. road_reserved_composition allows a reserved permission only in such rows (spec-patch-07 section 4).';

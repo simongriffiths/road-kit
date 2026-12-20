@@ -25,3 +25,24 @@ exception
     end if;
 end;
 /
+
+comment on table ui_assets is
+  'One file of a built UI application, served by the ui ORDS module (file-upload-and-ui-delivery-spec section 6.1). Written by bin/deploy-react.sh through ui_assets_api.upsert_asset.';
+comment on column ui_assets.asset_id is
+  'Generated identifier of the file.';
+comment on column ui_assets.app_name is
+  'UI application the file belongs to, from APP_NAME in road.config. Several applications can share the table.';
+comment on column ui_assets.relative_path is
+  'Path of the file within the build output, with forward slashes, for example assets/index-abc.js. It is also the URL path after /ui/<app_name>/.';
+comment on column ui_assets.file_name is
+  'Last segment of relative_path.';
+comment on column ui_assets.content_type is
+  'MIME type the file is served with, for example text/javascript.';
+comment on column ui_assets.content_length is
+  'Size of the file, in bytes.';
+comment on column ui_assets.checksum is
+  'SHA-256 of content, as 64 lower-case hex characters, computed by the database on upload. bin/deploy-react.sh compares it with the build to skip files that have not changed. Null only for a row written some other way than ui_assets_api.';
+comment on column ui_assets.updated_at is
+  'When the file was last uploaded.';
+comment on column ui_assets.content is
+  'The bytes of the file.';

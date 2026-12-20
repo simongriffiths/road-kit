@@ -22,3 +22,14 @@ exception
     end if;
 end;
 /
+
+comment on table road_principal_roles is
+  'One role held by one principal (spec-patch-06 section 4.3). A principal''s permissions are the union of the permissions of its roles.';
+comment on column road_principal_roles.principal_id is
+  'The principal that holds the role.';
+comment on column road_principal_roles.role_name is
+  'The role held.';
+comment on column road_principal_roles.granted_at is
+  'When the role was granted.';
+comment on column road_principal_roles.granted_by is
+  'Principal who granted the role, from road_ctx_pkg.principal_id, never from a request body. Null for a grant made at deploy time, such as the bootstrap administrator''s.';

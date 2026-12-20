@@ -21,3 +21,14 @@ exception
     end if;
 end;
 /
+
+comment on table road_config is
+  'One framework setting, read by name (build plan 1.3). deploy/create/95_data.sql adds the framework''s settings and never overwrites a row that already exists. A new setting is a new row, with no schema change.';
+comment on column road_config.config_key is
+  'Name of the setting, for example default_principal_role or agents.role.';
+comment on column road_config.config_value is
+  'Value of the setting, as text. Each reader interprets it: for example Y or N, a number of minutes, or a role name. Null means unset; description says what unset means for that setting.';
+comment on column road_config.description is
+  'What the setting does and what its values mean, written for operators.';
+comment on column road_config.updated_at is
+  'When the row last changed, set by trigger road_config_updated_at_trg.';

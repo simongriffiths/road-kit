@@ -22,3 +22,12 @@ exception
     end if;
 end;
 /
+
+comment on table road_permissions is
+  'One permission that application code checks with road_ctx_pkg.require_permission (spec-patch-06 section 6.1). Roles hold permissions through road_role_permissions.';
+comment on column road_permissions.permission_name is
+  'Name of the permission, for example road.role.grant or todo.purge. A permission that gates an ORDS module has the same name as the ORDS privilege, which is how a token''s scope is derived.';
+comment on column road_permissions.description is
+  'What the permission allows, written for administrators.';
+comment on column road_permissions.is_reserved is
+  'Y: which roles hold the permission is set by the framework or the application, and an administrator cannot attach or detach it at runtime (spec-patch-07 rule 6). N: an administrator may. Read from this column, never from the name.';

@@ -4,9 +4,11 @@ whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: Confirm a completed deployment is healthy.
 -- Approach: Read-only probes - health package status, UI asset count, JWT config presence,
---   plus a hard check that the auth config row exists.
+--   plus a hard check that the auth config row exists, and a hard check that every table in the
+--   schema and every column of one has a comment (spec-patch-19 section 2.2; Oracle's own tables
+--   are skipped).
 -- Reason: A deploy that compiled without error can still be wrong (empty config, no
---   UI assets); this makes that visible in the run log.
+--   UI assets, a new table with no comments); this makes that visible in the run log.
 -- Expected objects: None created. Invalid objects are recompiled.
 -- Risk: Low. No DML; the only DDL is the recompile of invalid objects.
 -- Prior history checked: Not applicable - read-only verification.
@@ -27,6 +29,61 @@ begin
    where status != 'VALID';
   if l_invalid is not null then
     raise_application_error(-20000, 'Invalid objects: ' || l_invalid);
+  end if;
+end;
+/
+
+prompt === verify every table and column has a comment (spec patch 19) ===
+
+-- Every table in the schema, not a fixed list, so a table added later without comments fails its
+-- first deploy (spec-patch-19 section 2.2). Tables Oracle makes for its own use are skipped by name:
+-- recycle bin (BIN$), Oracle Text (DR$), vector indexes (VECTOR$), materialized view logs (MLOG$,
+-- RUPD$), system-named tables (SYS_), SQLcl's own tables (DBTOOLS$), and also nested, secondary,
+-- IOT overflow and dropped tables. Columns are the table's own: hidden and system-generated columns
+-- are skipped.
+declare
+  -- 32767: on a database with extended string size, listagg can return more than 4000 bytes.
+  l_missing varchar2(32767);
+begin
+  with framework_tables as (
+    select t.table_name
+      from user_tables t
+     where t.nested = 'NO'
+       and t.secondary = 'N'
+       and t.dropped = 'NO'
+       and (t.iot_type is null or t.iot_type != 'IOT_OVERFLOW')
+       and t.table_name not like 'BIN$%'
+       and t.table_name not like 'DR$%'
+       and t.table_name not like 'VECTOR$%'
+       and t.table_name not like 'MLOG$%'
+       and t.table_name not like 'RUPD$%'
+       and t.table_name not like 'SYS\_%' escape '\'
+       and t.table_name not like 'DBTOOLS$%'
+  ),
+  missing as (
+    select f.table_name as name
+      from framework_tables f
+      left join user_tab_comments c
+        on c.table_name = f.table_name
+       and c.table_type = 'TABLE'
+     where trim(c.comments) is null
+    union all
+    select f.table_name || '.' || col.column_name
+      from framework_tables f
+      join user_tab_cols col
+        on col.table_name = f.table_name
+       and col.hidden_column = 'NO'
+       and col.user_generated = 'YES'
+      left join user_col_comments cc
+        on cc.table_name = col.table_name
+       and cc.column_name = col.column_name
+     where trim(cc.comments) is null
+  )
+  select listagg(name, ', ' on overflow truncate) within group (order by name)
+    into l_missing
+    from missing;
+  if l_missing is not null then
+    raise_application_error(-20000, 'Tables or columns without a comment: ' || l_missing);
   end if;
 end;
 /

@@ -259,6 +259,13 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Status:** in-use
 - **Notes:** Ledger F-10 records which of road-kit's own scripts still lacked the error tolerance.
 
+### Check that every table and column has a comment
+- **Slug:** schema-comment-check
+- **Summary:** Each table's create script ends with `comment on` statements for the table and every column, so the data dictionary explains the schema. The final deploy step fails, listing each table or `table.column` with no comment, and covers every table in the schema except those Oracle makes for its own use.
+- **Location:** `deploy/create/99_verify.sql`, `db/tables/road_principals.create.sql`, `planning/spec-patch-19-schema-comments-and-deploy-record.md`
+- **Status:** experimental
+- **Notes:** Built but not yet run against a database; it first runs on the redeploy to the recreated roadkitdb (spec-patch-19 section 4). An application deployed with road-kit's chain must comment its own tables before adopting this version. Oracle's tables are skipped by name prefix (`BIN$`, `DR$`, `VECTOR$`, `MLOG$`, `RUPD$`, `SYS_`, `DBTOOLS$`) and by the nested, secondary, IOT overflow and dropped flags; a feature that makes tables with another prefix needs adding to the list.
+
 ### React app served from the database
 - **Slug:** spa-from-database
 - **Summary:** The built React app is uploaded into a database table, and an ORDS module serves it: real files by path, with `index.html` for any other route. A missing asset returns a real 404, not the app shell.

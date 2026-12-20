@@ -64,10 +64,18 @@ end;
 /
 
 comment on table jwt_scaffold_credentials is
-  'Password credentials for the local JWT scaffold. Development-use only per authentication-spec-v1 section 11.5. Dropped when the external_oidc profile is selected.';
+  'Password credentials for logins through the local JWT scaffold, one row per principal that has a password (spec-patch-09 section 3). Development use only (authentication-spec-v1 section 11.5). Written by bin/set-principal-password.sh. The table stays in the schema under the external_oidc profile, where ORDS does not accept the scaffold''s tokens (spec-patch-09 section 2.3a).';
 comment on column jwt_scaffold_credentials.principal_id is
-  'The principal these credentials authenticate. Also the username, via ROAD_PRINCIPALS.SUBJECT.';
+  'The principal these credentials authenticate. Also the username, via ROAD_PRINCIPALS.SUBJECT. Deleting the principal deletes the row.';
+comment on column jwt_scaffold_credentials.salt is
+  '16 random bytes, made for this row when the password is set (bin/set-principal-password.sh makes them outside the database), so two principals with the same password do not share a hash.';
+comment on column jwt_scaffold_credentials.password_hash is
+  'PBKDF2-HMAC-SHA256 output, 32 bytes, derived from the password with this row''s salt and iteration count. The password itself is never stored or sent to the database.';
 comment on column jwt_scaffold_credentials.iterations is
   'PBKDF2 iteration count this row was written with, and must be verified with.';
 comment on column jwt_scaffold_credentials.algorithm is
   'Key derivation function used, so a future change of primitive is a new value rather than a silent reinterpretation of the stored bytes.';
+comment on column jwt_scaffold_credentials.created_at is
+  'When a password was first stored for the principal.';
+comment on column jwt_scaffold_credentials.updated_at is
+  'When the row last changed, which is when the password was last set. Set by trigger jwt_scaffold_credentials_updated_at_trg.';

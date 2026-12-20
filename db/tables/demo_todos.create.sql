@@ -51,3 +51,22 @@ exception
     end if;
 end;
 /
+
+comment on table demo_todos is
+  'One todo item in the demo application (spec-patch-08 section 4). The demo exists to test the framework''s permission checks, ownership filter, read tokens and decision record. Created only by deploy/create/97_demo.sql, which adopters do not run.';
+comment on column demo_todos.todo_id is
+  'Generated identifier of the todo. Appears as {id} in the /todos/ API paths and in road_decisions.record_ids.';
+comment on column demo_todos.owner_principal_id is
+  'Principal who created the todo, taken from the session (road_ctx_pkg.principal_id), never from the request. Every read and change is limited to the caller''s own todos, except demo_todo_api.purge, which works across all owners.';
+comment on column demo_todos.title is
+  'Short text of the todo, up to 200 characters. Creating a todo is rejected with rule TITLE_TAKEN if the owner already has an OPEN todo with the same title, compared without regard to case.';
+comment on column demo_todos.notes is
+  'Optional longer text, up to 4000 characters. Null when the owner gave none.';
+comment on column demo_todos.due_at is
+  'When the owner wants the todo done, with its time zone offset. Null means no due date. Only displayed; nothing in the demo acts on it.';
+comment on column demo_todos.status is
+  'OPEN: not yet done. DONE: completed. DELETED: removed by its owner and hidden from every read, but still stored (a soft delete). Only DONE and DELETED rows can be removed for good, by demo_todo_api.purge.';
+comment on column demo_todos.created_at is
+  'When the todo was created.';
+comment on column demo_todos.updated_at is
+  'When the row last changed, set by trigger demo_todos_updated_at_trg. A value sent by a client is rejected. A write compares it with the issue time of the client''s read token (spec-patch-08 section 6.2), and purge uses it as its cutoff.';

@@ -23,4 +23,13 @@ exception
 end;
 /
 
-comment on table road_agents is 'Which principals are agents, and who owns each (null owner: a shared agent). spec-patch-15.';
+comment on table road_agents is
+  'One principal that is an agent, with its owner (spec-patch-15 section 4.1). An agent is a principal of its own and holds the application''s agent role (road_config agents.role). A principal is an agent if and only if it has a row here.';
+comment on column road_agents.principal_id is
+  'The agent''s own principal. Its subject is AGENT_<principal_id>.';
+comment on column road_agents.owner_principal_id is
+  'Person who owns the agent. The agent''s keys stop working while the owner is not ACTIVE. Null for a shared agent, made by a holder of road.api_key.manage.';
+comment on column road_agents.created_by is
+  'Principal who made the agent: the owner, or for a shared agent the administrator who made it.';
+comment on column road_agents.created_at is
+  'When the agent was made.';

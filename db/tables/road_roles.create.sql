@@ -27,3 +27,14 @@ exception
     end if;
 end;
 /
+
+comment on table road_roles is
+  'One role, in a flat set with no hierarchy (spec-patch-06 rule 2). Principals hold roles through road_principal_roles, and roles hold permissions through road_role_permissions.';
+comment on column road_roles.role_name is
+  'Name of the role, for example road.system_admin or user. Code and road_config default_principal_role refer to a role by this name.';
+comment on column road_roles.display_name is
+  'Name shown to people, for example System Administrator. Null if none was given.';
+comment on column road_roles.description is
+  'What the role is for, written for administrators.';
+comment on column road_roles.is_reserved is
+  'Y for the road.* roles, which gate the framework''s own administration. N for any other role, which an application may rename, redefine or delete.';

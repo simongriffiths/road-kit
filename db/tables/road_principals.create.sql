@@ -29,3 +29,24 @@ exception
     end if;
 end;
 /
+
+comment on table road_principals is
+  'One identity the application knows, keyed on issuer and subject (spec-patch-06 section 4.1): a person, an agent (spec-patch-15) or a database user (spec-patch-14). Other tables refer to a principal by principal_id; nothing outside this table stores subject or email.';
+comment on column road_principals.principal_id is
+  'Generated identifier, used by every table that refers to a principal.';
+comment on column road_principals.issuer is
+  'Issuer that authenticates the subject: the iss claim of its tokens, or urn:oracle-db for a database user.';
+comment on column road_principals.subject is
+  'Identifier the issuer gives the principal, unique within the issuer and otherwise opaque. For the local scaffold it is the username in upper case; for an agent it is AGENT_<principal_id>.';
+comment on column road_principals.email is
+  'Email address, if known. It can change and is never used to identify the principal (spec-patch-06 section 4.2). road-kit itself does not set it; null when unknown.';
+comment on column road_principals.display_name is
+  'Name shown to people. Set to the subject when a principal is created on first login; for an agent, the name its owner chose. Null if none was given.';
+comment on column road_principals.status is
+  'ACTIVE: may start a session. SUSPENDED or RETIRED: a token may still pass ORDS, but road_ctx_pkg refuses the session. Retiring an agent also revokes its keys.';
+comment on column road_principals.credentials_changed_at is
+  'When the principal''s scaffold password was last set by bin/set-principal-password.sh. Null if it never has been. Meant as the cut-off for ending sessions issued earlier, but nothing reads it yet.';
+comment on column road_principals.created_at is
+  'When the principal was created.';
+comment on column road_principals.updated_at is
+  'When the row last changed, set by trigger road_principals_updated_at_trg.';
