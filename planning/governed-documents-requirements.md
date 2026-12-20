@@ -94,7 +94,7 @@ Agents and host apps call the API directly and need no client.
 
 ## Feasibility check
 
-A short check runs before the build spec, in the database chosen for the build. It proves the risky calls work there before anything is designed around them. A spending cap is set on the AI provider account before it starts. The results go in `planning/governed-documents-feasibility.md`, recording what ran and what happened. If a check fails, these requirements are revisited before any build.
+A short check runs before the build spec, in the database chosen for the build. It proves the risky calls work there before anything is designed around them. A spending cap is set on the AI provider account before it starts. It runs in the road-docs repo (`../road-docs`), in schema ROAD_DOCS_FEAS on RoadkitDB, so road-kit holds no spike code. The plan and results go in `road-docs/planning/governed-documents-feasibility.md`, recording what ran and what happened. If a check fails, these requirements are revisited before any build.
 
 1. An OpenAI chat call from PL/SQL, with the key held as a database credential.
 2. Turning the chat reply into advice or a proposed edit, using a structured reply from the provider.
