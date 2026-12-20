@@ -4,13 +4,15 @@ whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: Deploy the full ROAD framework scaffold into an application schema.
 -- Approach: Run the ordered create/ chain (types, tables, indexes, synonyms, views,
---   package specs/bodies, type bodies, standalone seed, ORDS modules, seed data) then verify.
+--   package specs/bodies, type bodies, standalone seed, ORDS modules, seed data), verify, then
+--   write the deploy record.
 -- Reason: Single entry point for a complete schema build; individual numbered scripts
 --   exist for targeted redeploys during development.
 -- Expected objects:
---   UI_ASSETS, ROAD_DEPLOY_TOKENS, JWT_SCAFFOLD_CONFIG
+--   UI_ASSETS, ROAD_DEPLOY_TOKENS, JWT_SCAFFOLD_CONFIG, ROAD_DEPLOYS
 --   UI_ASSETS_API, ROAD_DEPLOY_API, HEALTH_API, JWT_SCAFFOLD_AUTH_API, SESSION_API
 --   ORDS modules: health, auth, session, ui, deploy
+--   One ROAD_DEPLOYS row, written last by 98_deploy_record.sql (spec-patch-19 section 3)
 -- Risk: Low on an empty schema; Medium on a populated one (object replacement).
 -- Prior history checked: Search db-history for prior 00_full runs in this environment.
 -- END INTENT
@@ -61,3 +63,6 @@ prompt === full deploy ===
 @bin/sql/log BEGIN deploy/create/99_verify.sql
 @deploy/create/99_verify.sql
 @bin/sql/log END deploy/create/99_verify.sql
+@bin/sql/log BEGIN deploy/create/98_deploy_record.sql
+@deploy/create/98_deploy_record.sql
+@bin/sql/log END deploy/create/98_deploy_record.sql

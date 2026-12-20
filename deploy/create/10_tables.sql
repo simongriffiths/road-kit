@@ -73,3 +73,7 @@ prompt === deploy identity tables (spec patch 06) ===
 @bin/sql/log BEGIN db/tables/road_contract.create.sql
 @db/tables/road_contract.create.sql
 @bin/sql/log END db/tables/road_contract.create.sql
+-- The deploy record (spec-patch-19 section 3). Written by deploy/create/98_deploy_record.sql.
+@bin/sql/log BEGIN db/tables/road_deploys.create.sql
+@db/tables/road_deploys.create.sql
+@bin/sql/log END db/tables/road_deploys.create.sql

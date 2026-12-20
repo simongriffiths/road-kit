@@ -266,6 +266,13 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Status:** experimental
 - **Notes:** Built but not yet run against a database; it first runs on the redeploy to the recreated roadkitdb (spec-patch-19 section 4). An application deployed with road-kit's chain must comment its own tables before adopting this version. Oracle's tables are skipped by name prefix (`BIN$`, `DR$`, `VECTOR$`, `MLOG$`, `RUPD$`, `SYS_`, `DBTOOLS$`) and by the nested, secondary, IOT overflow and dropped flags; a feature that makes tables with another prefix needs adding to the list.
 
+### Deploy record of the commit that built the schema
+- **Slug:** deploy-record
+- **Summary:** The last step of a full deploy writes one row to `road_deploys`: the run id, the release tag if any, `git describe`, the full commit hash, whether the tree was dirty, the contract version and the session and proxy user. A shell script reads the git values and writes them as SQLcl defines to a file named after the run id, which the deploy runs and removes, as the connection guard does. A row means the deploy reached the end and passed its checks.
+- **Location:** `db/tables/road_deploys.create.sql`, `bin/deploy-stamp.sh`, `deploy/create/98_deploy_record.sql`, `deploy/create/00_full.sql`, `planning/spec-patch-19-schema-comments-and-deploy-record.md`
+- **Status:** experimental
+- **Notes:** Built but not yet run against a database; it first runs on the redeploy to the recreated roadkitdb (spec-patch-19 section 4). Only a full deploy writes a row, so a targeted redeploy leaves the database newer than its last row. The stamp script refuses to run without `SQL_RUNNER_RUN_ID`, and refuses a git value containing a quote, `&` or a line break rather than escaping it. The SQL refuses to insert unless the stamp file set its last define.
+
 ### React app served from the database
 - **Slug:** spa-from-database
 - **Summary:** The built React app is uploaded into a database table, and an ORDS module serves it: real files by path, with `index.html` for any other route. A missing asset returns a real 404, not the app shell.

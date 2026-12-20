@@ -12,6 +12,9 @@ whenever sqlerror exit failure rollback
 -- END INTENT
 
 prompt === drop tables ===
+@bin/sql/log BEGIN db/tables/road_deploys.drop.sql
+@db/tables/road_deploys.drop.sql
+@bin/sql/log END db/tables/road_deploys.drop.sql
 @bin/sql/log BEGIN db/tables/road_contract.drop.sql
 @db/tables/road_contract.drop.sql
 @bin/sql/log END db/tables/road_contract.drop.sql
