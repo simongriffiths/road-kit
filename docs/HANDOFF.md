@@ -244,7 +244,7 @@ What exists now:
 - **Parity:** `bin/get-test-token.sh`, `bin/run-endpoint-tests.sh`, `config/local.env.example` and
   `bin/check-road-kit-parity.sh` now differ from the other road-* repos, which still use USER1 and
   `ROAD_TEST_PASSWORD`. The new `bin/test-principals.sh` and `bin/password-hash.sh` must travel with
-  `run-endpoint-tests.sh`. Not yet in road-atlas.
+  `run-endpoint-tests.sh`. Recorded in road-atlas D-11 (supersedes D-03) and F-19.
 - **Earlier note: roadkitdb was dropped and recreated.** On 20 December the saved connections `road_kit_rk`
   (17 December) and `roadkit_admin` (23 November) still held the old wallet and descriptor. Each
   attempt waited 64 seconds (`retry_count=20`, `retry_delay=3`) and `bin/run-sql.sh --query` then
@@ -253,8 +253,7 @@ What exists now:
 
 ## Waiting on Simon
 
-- Whether to record the parity divergence in road-atlas and carry the test-principal change to
-  the other road-* repos.
+- When to carry the test-principal change (atlas D-11) to the other road-* repos.
 
 - What to do with `spike/instant-search`: merge it, keep it as a branch, or delete it and drop its
   objects from `ROAD_KIT_DEV`.
