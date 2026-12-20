@@ -1,4 +1,4 @@
-# Handoff: state on 5 December 2026
+# Handoff: state on 20 December 2026
 
 Read this after `AGENTS.md`. It records where road-kit stands and where the next session starts.
 
@@ -164,18 +164,21 @@ What exists now:
    governed actions and sign-ins), F-12 (audit records calls, not field changes), F-14 (the admin test
    can leave no system administrator), F-16 (ORDS reserves `?q=`).
 
-4b. **Spec-patch 19: schema comments and the deploy record, 20 December 2026. Built, not run.**
+4b. **Spec-patch 19: schema comments and the deploy record, 20 December 2026. Built, and run on
+   the recreated roadkitdb the same day.**
    `planning/spec-patch-19-schema-comments-and-deploy-record.md`; atlas RK-15.
    - `f62ad6f`: every table and column in `db/tables` is commented (120 columns), and
      `99_verify.sql` fails a deploy if any table or column in the schema has no comment.
    - `95a0b4d`: `road_deploys`, `bin/deploy-stamp.sh` and `98_deploy_record.sql`. `00_full.sql`
      ends by writing one row: run id, release tag, `git describe`, commit, dirty flag, contract
      version, session and proxy user.
-   - **First run is the redeploy to the recreated roadkitdb.** Check then: the comment check
-     passes; `road_deploys` has one row matching the commit; `release_tag` is null when the commit has
-     no tag (it is defined as an empty string); `$SQL_RUNNER_RUN_ID` expands in the `@` path of `98_deploy_record.sql` as it
-     does in `bin/sql/connect.sql`. Deploy `97_demo.sql` before a verify run if `demo_todos`
-     should be covered.
+   - First run, 20 December: the comment check failed on the tables Oracle makes for the
+     `road_reserved_composition` assertion (`ORA$SA$TE_*`, `ORA$SA$VC_*`). Fixed in `e885640`: they
+     are skipped by name. Then the checks passed: `road_deploys` has one row, run
+     `20261220_113522_00_full_31328`, commit `e885640`, not dirty, `release_tag` null, and
+     `$SQL_RUNNER_RUN_ID` expanded in the `@` path. `contract_version` is null in that row:
+     `00_full.sql` runs before `96_contract.sql` loads the contract (not confirmed). Decide whether
+     the record should be written after the contract, or the column read from the file.
    - Corrected in comments, not in the scripts' `--` headers: `jwt_scaffold_credentials` stays
      deployed under `external_oidc` (spec-patch-09 2.3a), and its salt comes from `os.urandom` in
      `bin/set-principal-password.sh`.
@@ -208,16 +211,41 @@ What exists now:
 ## Open
 
 - **The endpoint and login tests need `config/local.env` loaded.** `bin/run-endpoint-tests.sh` and
-  `bin/run-browser-smoke.sh` do not source it themselves: run `source config/local.env` first. The
-  rebuild removes the dev test passwords; set `ADMIN`'s again with
-  `bin/set-principal-password.sh --env dev --subject ADMIN` (last done 27 November).
+  `bin/run-browser-smoke.sh` do not source it themselves: run `source config/local.env` first
+  (for `ROAD_ORDS_HOST` and `AUTH_PROFILE`). They no longer need a test password. A rebuild removes
+  ADMIN's password; Simon sets it, for signing in by hand only, with
+  `bin/set-principal-password.sh --env dev --subject ADMIN` (last done 20 December).
 - **Agents work under the scaffold profile only** (`spec/authentication-spec-v1.md` 11.6).
 - **Parity:** the new framework files are listed, commented, in `bin/check-road-kit-parity.sh`.
 - **Run logs:** run logs from 20 November onwards are untracked in `logs/dev/runs/`, and
   `.codex/db-history.sqlite` has uncommitted changes. Whether to commit them depends on the decision
   in Next, step 4.
 
-- **roadkitdb was dropped and recreated.** On 20 December the saved connections `road_kit_rk`
+- **roadkitdb recreated and road-kit redeployed, 20 December 2026.** ADMIN created `ROAD_KIT_DEV`
+  (no authentication, the grants of `admin/grant-schema-privileges.sql`, 500 MB on DATA) and
+  `ROAD_DEPLOY` with `connect through`. Simon ran `admin/setup-road-kit-dev-login.sh`, which set
+  ROAD_DEPLOY's password and saved `roadkitdb_roadkit_dev`; road-planner's schemas use the same
+  ROAD_DEPLOY. Then, from empty: `deploy/create/00_full.sql`, `bin/ensure-auth-key.sh --env dev`
+  (kid `hello_world-dev-c8b76c566d72`), `80_standalone.generated.sql`, `97_demo.sql`,
+  `generated/96_contract.sql`, `bin/deploy-react.sh --env dev --app hello_world`. 138 objects, none
+  invalid. All suites pass: framework PL/SQL (9 suites), endpoint (126 tests), browser smoke (2),
+  agents (19), surface (26), road-cli (15), browser (9), contract coverage (15 handlers).
+- **Tests make their own people (`c82a297`, Simon's decision, 20 December).** The fixed `USER1`
+  fixture and `ROAD_TEST_PASSWORD` are gone. The agent, browser and skill tests make
+  `TEST_AGENT_OWNER` and `TEST_AGENT_OTHER`; the endpoint and browser tests make
+  `TEST_ENDPOINT_ADMIN` with a random password for the run, and `TEST_ENDPOINT_USER`. Each run
+  removes them (pattern `test-principal-per-run`). No test needs `config/local.env` beyond
+  `ROAD_ORDS_HOST` and `AUTH_PROFILE`; Simon's `ROAD_TEST_PASSWORD` line there can go. ADMIN's
+  password is now only for signing in by hand. Found on the way: SQLcl reads `/*` in a `--` comment
+  as a block comment when SQL comes on standard input, and misparses a script with a WHENEVER line,
+  an anonymous block and a later block holding a MERGE; `bin/password-hash.sh` uses UPDATE then
+  INSERT for that reason. `bin/set-principal-password.sh` changed with it and has not been run
+  interactively since.
+- **Parity:** `bin/get-test-token.sh`, `bin/run-endpoint-tests.sh`, `config/local.env.example` and
+  `bin/check-road-kit-parity.sh` now differ from the other road-* repos, which still use USER1 and
+  `ROAD_TEST_PASSWORD`. The new `bin/test-principals.sh` and `bin/password-hash.sh` must travel with
+  `run-endpoint-tests.sh`. Not yet in road-atlas.
+- **Earlier note: roadkitdb was dropped and recreated.** On 20 December the saved connections `road_kit_rk`
   (17 December) and `roadkit_admin` (23 November) still held the old wallet and descriptor. Each
   attempt waited 64 seconds (`retry_count=20`, `retry_delay=3`) and `bin/run-sql.sh --query` then
   reported only "the session ended before the query ran", without the Oracle error. That missing
@@ -225,8 +253,8 @@ What exists now:
 
 ## Waiting on Simon
 
-- A new wallet for the recreated roadkitdb, and `road_kit_rk` and `roadkit_admin` saved again.
-  Then the ADMIN schema scripts and the full redeploy (spec-patch 19 runs for the first time).
+- Whether to record the parity divergence in road-atlas and carry the test-principal change to
+  the other road-* repos.
 
 - What to do with `spike/instant-search`: merge it, keep it as a branch, or delete it and drop its
   objects from `ROAD_KIT_DEV`.
