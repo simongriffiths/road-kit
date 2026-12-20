@@ -110,9 +110,9 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Setting a password without sending it to the database
 - **Slug:** set-password-offline
 - **Summary:** A script that reads a password from the terminal, derives the PBKDF2 hash locally with Python's standard library, and sends only hex to the database. The plaintext never appears in SQL, logs, process arguments or shell history.
-- **Location:** `bin/set-principal-password.sh`
+- **Location:** `bin/set-principal-password.sh`, `bin/password-hash.sh`
 - **Status:** in-use
-- **Notes:** Run `--self-test` after changing either PBKDF2 implementation. Pairs with `plsql-pbkdf2`.
+- **Notes:** Run `--self-test` after changing either PBKDF2 implementation. Pairs with `plsql-pbkdf2`. The hashing and the credential SQL are in `bin/password-hash.sh`, shared with `test-principal-per-run`. The credential is stored with UPDATE then INSERT, not MERGE: SQLcl misparses a WHENEVER line, an anonymous block and a later block holding that statement (20 December 2026).
 
 ### Per-environment signing key
 - **Slug:** per-env-signing-key
@@ -305,8 +305,16 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### HTTP endpoint tests with real tokens
 - **Slug:** endpoint-test-suite
 - **Summary:** Shell tests that call the deployed ORDS endpoints with real tokens and check status codes and response bodies. They include an auth conformance suite that sends expired, wrong-issuer and wrong-audience tokens.
-- **Location:** `bin/run-endpoint-tests.sh`, `bin/assert-http.sh`, `bin/get-test-token.sh`, `test/endpoint/00_endpoint.sh`, `test/endpoint/auth-conformance.endpoint.sh`
+- **Location:** `bin/run-endpoint-tests.sh`, `bin/assert-http.sh`, `bin/get-test-token.sh`, `bin/test-principals.sh`, `bin/password-hash.sh`, `test/endpoint/00_endpoint.sh`, `test/endpoint/auth-conformance.endpoint.sh`
 - **Status:** in-use
+- **Notes:** Signs in as a test principal made for the run (`test-principal-per-run`); no stored test password.
+
+### Test principals made and removed by each run
+- **Slug:** test-principal-per-run
+- **Summary:** Each test suite makes the people it signs in as, named `TEST_...`, and removes them and everything they made in an EXIT trap. The admin test principal gets a random password generated for the run; only its PBKDF2 hash reaches the database, through a private temporary file sent with `run-sql.sh --query --script`. No suite depends on another having run, and no test password is stored.
+- **Location:** `bin/test-principals.sh`, `bin/password-hash.sh`, `test/agents/10_setup.sql`, `test/agents/90_cleanup.sql`, `bin/run-endpoint-tests.sh`, `bin/run-browser-smoke.sh`, `bin/run-agent-tests.sh`
+- **Status:** in-use
+- **Notes:** Replaces the fixed `USER1` fixture and `ROAD_TEST_PASSWORD` (20 December 2026). Keep `/*` out of SQL comments sent to SQLcl on standard input: it opens a block comment there.
 
 ### Browser smoke test
 - **Slug:** browser-smoke-test

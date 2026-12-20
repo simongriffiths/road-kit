@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// tools/road-cli against the dev schema (spec-patch-15), run by bin/run-agent-tests.sh. USER1 makes
-// an agent and a key over HTTP; road-cli signs in with it in a private temporary home and works
+// tools/road-cli against the dev schema (spec-patch-15), run by bin/run-agent-tests.sh.
+// TEST_AGENT_OWNER makes an agent and a key over HTTP; road-cli signs in with it in a private temporary home and works
 // todos with the demo's commands; then the key is revoked and road-cli is shut out. The key goes
 // from the API answer to road-cli's standard input and is never printed.
-// Needs ORDS_BASE_URL and TOKEN_USER1.
+// Needs ORDS_BASE_URL and TOKEN_OWNER.
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,7 +22,7 @@ const check = (label, cond, detail) => {
   if (cond) { pass++; console.log(`[PASS] ${label}`); } else { fail++; console.log(`[FAIL] ${label}${detail ? ` -- ${JSON.stringify(detail).slice(0, 300)}` : ''}`); }
 };
 const api = async (method, p, body, idem) => (await fetch(`${base}${p}`, {
-  method, headers: { Authorization: `Bearer ${process.env.TOKEN_USER1}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(idem ? { 'Idempotency-Key': idem } : {}) },
+  method, headers: { Authorization: `Bearer ${process.env.TOKEN_OWNER}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(idem ? { 'Idempotency-Key': idem } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 })).json();
 const cli = (args, input) => {

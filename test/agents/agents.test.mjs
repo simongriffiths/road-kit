@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Agents and API keys over HTTP (spec-patch-15), run by bin/run-agent-tests.sh. USER1 makes an agent
-// of its own and a key for it; the key buys a token at /api-auth/tokens; the agent is its own
-// principal, holds only the demo's agent role, and works todos; another person cannot see it; ADMIN
-// sees every agent and revokes; revoked and retired keys buy nothing. Keys are never printed.
-// Needs ORDS_BASE_URL, AUTH_URL, TOKEN_USER1, TOKEN_ADMIN, TOKEN_OTHER.
+// Agents and API keys over HTTP (spec-patch-15), run by bin/run-agent-tests.sh. TEST_AGENT_OWNER
+// (OWNER) makes an agent of its own and a key for it; the key buys a token at /api-auth/tokens;
+// the agent is its own principal, holds only the demo's agent role, and works todos; another person
+// (TEST_AGENT_OTHER) cannot see it; ADMIN sees every agent and revokes; revoked and retired keys buy
+// nothing. Keys are never printed.
+// Needs ORDS_BASE_URL, AUTH_URL, TOKEN_OWNER, TOKEN_ADMIN, TOKEN_OTHER.
 
 const base = process.env.ORDS_BASE_URL;
 const authUrl = process.env.AUTH_URL;
@@ -29,20 +30,20 @@ async function exchange(apiKey) {
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
-let r = await call('POST', '/agents/', 'USER1', { body: { display_name: 'agent-test Claude Code' }, idem: key('a') });
+let r = await call('POST', '/agents/', 'OWNER', { body: { display_name: 'agent-test Claude Code' }, idem: key('a') });
 check('a person makes an agent of their own: 200 accepted', r.status === 200 && r.json?.decision === 'accepted' && /^AGENT_\d+$/.test(r.json?.result?.subject ?? ''), r.json);
 const agent = r.json?.result?.agent_id;
 const subject = r.json?.result?.subject;
-r = await call('POST', '/agents/', 'USER1', { body: { display_name: 'agent-test shared', shared: true }, idem: key('s') });
+r = await call('POST', '/agents/', 'OWNER', { body: { display_name: 'agent-test shared', shared: true }, idem: key('s') });
 check('only a manager makes a shared agent: 403', r.status === 403, r.status);
-r = await call('POST', '/agents/', 'USER1', { body: { display_name: 'x' } });
+r = await call('POST', '/agents/', 'OWNER', { body: { display_name: 'x' } });
 check('no Idempotency-Key: 400', r.status === 400, r.status);
 
-r = await call('POST', `/agents/${agent}/keys/`, 'USER1', { body: { name: 'agent-test laptop' }, idem: key('k') });
+r = await call('POST', `/agents/${agent}/keys/`, 'OWNER', { body: { name: 'agent-test laptop' }, idem: key('k') });
 const secret = r.json?.result?.api_key;
 const keyId = r.json?.result?.key_id;
 check('a key, shown once, with the prefix', r.json?.decision === 'accepted' && /^[a-z]+_[0-9a-f]{48}$/.test(secret ?? ''), { decision: r.json?.decision });
-r = await call('GET', '/agents/', 'USER1');
+r = await call('GET', '/agents/', 'OWNER');
 const mine = r.json?.agents?.find((a) => a.agent_id === agent);
 check('My agents lists it and its key, never the key itself', r.status === 200 && mine?.keys?.[0]?.key_id === keyId && !JSON.stringify(r.json).includes(secret), mine);
 
@@ -74,9 +75,9 @@ check('and revokes its key', r.json?.decision === 'accepted', r.json);
 r = await exchange(secret);
 check('a revoked key buys nothing: 401', r.status === 401, r.status);
 
-r = await call('POST', `/agents/${agent}/keys/`, 'USER1', { body: { name: 'agent-test second' }, idem: key('k2') });
+r = await call('POST', `/agents/${agent}/keys/`, 'OWNER', { body: { name: 'agent-test second' }, idem: key('k2') });
 const second = r.json?.result?.api_key;
-r = await call('DELETE', `/agents/${agent}/`, 'USER1', { idem: key('ret') });
+r = await call('DELETE', `/agents/${agent}/`, 'OWNER', { idem: key('ret') });
 check('the owner retires the agent', r.json?.decision === 'accepted', r.json);
 r = await exchange(second);
 check('a retired agent\'s key buys nothing: 401', r.status === 401, r.status);

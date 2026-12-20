@@ -71,14 +71,22 @@ if ! command -v npx >/dev/null 2>&1; then
 fi
 
 export ROAD_APP_URL="${ROAD_ORDS_HOST%/}/ords/${UI_BASE_PATH}/ui/${APP_NAME}/"
-export ROAD_TEST_USERNAME="${ROAD_TEST_USERNAME:-ADMIN}"
 
-if [[ -z "${ROAD_TEST_PASSWORD:-}" ]]; then
-  echo "[ERROR] ROAD_TEST_PASSWORD must be set" >&2
-  echo "[ERROR] There is deliberately no default: a committed credential is a live credential." >&2
+# The login spec signs in through the form as TEST_ENDPOINT_ADMIN, made for this run with a
+# generated password and removed on exit (bin/test-principals.sh). No password is stored anywhere.
+# SQL runs through sql-runner's query mode (v2.1.0), so the connection guard and the database check
+# apply, and nothing it is sent is written to a log or a file.
+run_query() { "${PROJECT_ROOT}/bin/run-sql.sh" --query --env "${ENV_NAME}" "$@"; }
+# shellcheck source=bin/test-principals.sh
+source "${PROJECT_ROOT}/bin/test-principals.sh"
+cleanup_browser_principal() { test_principals_cleanup "${TEST_ADMIN_SUBJECT}"; }
+trap cleanup_browser_principal EXIT
+
+if ! test_admin_create; then
+  echo "[ERROR] Could not make ${TEST_ADMIN_SUBJECT} - the login spec has no one to sign in as" >&2
   exit 2
 fi
-export ROAD_TEST_PASSWORD
+export TEST_LOGIN_USERNAME
 export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${PROJECT_ROOT}/.playwright-browsers}"
 
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
@@ -89,10 +97,19 @@ mkdir -p "${LOG_DIR}"
 
 echo "[INFO] ENV=${ENV_NAME}"
 echo "[INFO] ROAD_APP_URL=${ROAD_APP_URL}"
-echo "[INFO] ROAD_TEST_USERNAME=${ROAD_TEST_USERNAME}"
+echo "[INFO] TEST_LOGIN_USERNAME=${TEST_LOGIN_USERNAME}"
 echo "[INFO] LOG_FILE=${LOG_FILE}"
 
+# The password goes to Playwright alone, as an environment prefix: the variable is not exported, so
+# no other command of this script inherits it. Playwright keeps a trace of a failed test, which
+# records what was typed into the form, under hello_world/test-results/ (gitignored). The password
+# in it stops working when the trap removes the principal.
+set +e
 (
   cd "${APP_DIR}"
-  npx playwright test e2e/login.smoke.spec.ts --config playwright.config.ts
+  TEST_LOGIN_PASSWORD="${TEST_LOGIN_PASSWORD}" npx playwright test e2e/login.smoke.spec.ts --config playwright.config.ts
 ) 2>&1 | tee "${LOG_FILE}"
+SMOKE_STATUS="${PIPESTATUS[0]}"
+set -e
+unset TEST_LOGIN_PASSWORD
+exit "${SMOKE_STATUS}"

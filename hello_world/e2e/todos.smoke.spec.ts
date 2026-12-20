@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test';
 
 // Todos in a real browser (spec-patch-17 section 5), run by bin/run-agent-tests.sh with a short-lived
-// token for USER1. Titles start "agent-test", which test/agents/90_cleanup.sql removes. Skipped when
-// its environment is absent, so bin/run-browser-smoke.sh still runs on its own.
+// token for TEST_AGENT_OWNER. Titles start "agent-test"; test/agents/90_cleanup.sql removes all of
+// that person's todos. Skipped when its environment is absent, so bin/run-browser-smoke.sh still runs on its own.
 
 const env = (n: string) => process.env[n] ?? '';
-const ready = Boolean(env('ROAD_APP_URL') && env('TOKEN_USER1') && env('ORDS_BASE_URL'));
+const ready = Boolean(env('ROAD_APP_URL') && env('TOKEN_OWNER') && env('ORDS_BASE_URL'));
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${env('ORDS_BASE_URL')}${path}`, {
     ...init,
-    headers: { Authorization: `Bearer ${env('TOKEN_USER1')}`, 'Content-Type': 'application/json', 'Accept-Version': '0' }
+    headers: { Authorization: `Bearer ${env('TOKEN_OWNER')}`, 'Content-Type': 'application/json', 'Accept-Version': '0' }
   }).then((r) => r.json() as Promise<Record<string, any>>);
 
 test.describe('Todos', () => {
@@ -21,7 +21,7 @@ test.describe('Todos', () => {
     const badRequests: string[] = [];
     page.on('response', (r) => { if (r.status() === 400) badRequests.push(`${r.request().method()} ${r.url()}`); });
 
-    await page.addInitScript((t) => window.sessionStorage.setItem('auth_token', t), env('TOKEN_USER1'));
+    await page.addInitScript((t) => window.sessionStorage.setItem('auth_token', t), env('TOKEN_OWNER'));
     await page.goto(new URL('todos', env('ROAD_APP_URL').replace(/\/?$/, '/')).toString());
 
     const stamp = Date.now();

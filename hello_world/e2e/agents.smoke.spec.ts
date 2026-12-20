@@ -1,19 +1,19 @@
 import { expect, test } from '@playwright/test';
 
 // My agents in a real browser (spec-patch-15 section 4.6), run by bin/run-agent-tests.sh with a
-// short-lived token for USER1. Makes an agent, makes a key and sees it exactly once, revokes the
+// short-lived token for TEST_AGENT_OWNER. Makes an agent, makes a key and sees it exactly once, revokes the
 // key and retires the agent. Skipped when its environment is absent, so bin/run-browser-smoke.sh
 // still runs on its own.
 
 const env = (n: string) => process.env[n] ?? '';
-const ready = Boolean(env('ROAD_APP_URL') && env('TOKEN_USER1'));
+const ready = Boolean(env('ROAD_APP_URL') && env('TOKEN_OWNER'));
 
 test.describe('My agents', () => {
   test.skip(!ready, 'agent test environment not set');
 
   test('make an agent and a key, see the key once, revoke it, retire the agent', async ({ page }) => {
     page.on('dialog', (d) => void d.accept());
-    await page.addInitScript((t) => window.sessionStorage.setItem('auth_token', t), env('TOKEN_USER1'));
+    await page.addInitScript((t) => window.sessionStorage.setItem('auth_token', t), env('TOKEN_OWNER'));
     await page.goto(new URL('agents', env('ROAD_APP_URL').replace(/\/?$/, '/')).toString());
     const name = `agent-test browser ${Date.now()}`;
     await page.getByLabel('New agent').fill(name);

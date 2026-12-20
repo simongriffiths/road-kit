@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Agents, API keys and road-cli over HTTP (spec-patch-15). Adds a fixture person, mints short-lived
-# person tokens straight from the database (bin/get-test-token.sh with --scope, so no password is
-# needed), runs test/agents/agents.test.mjs and test/agents/road-cli.test.mjs, then removes every
-# agent, key and fixture the run made, whatever the result. Tokens and keys are never printed.
+# Agents, API keys and road-cli over HTTP (spec-patch-15). Adds the test people TEST_AGENT_OWNER and
+# TEST_AGENT_OTHER (test/agents/10_setup.sql), mints short-lived tokens for them straight from the
+# database (bin/get-test-token.sh with --scope, so no password is needed), runs the tests in
+# test/agents and the browser smoke tests, then removes the test people and every agent, key and
+# todo they made, whatever the result (test/agents/90_cleanup.sql). Tokens and keys are never printed.
 #
 #   bin/run-agent-tests.sh --env dev
 #
@@ -23,9 +24,9 @@ trap cleanup EXIT
 
 run "${ENV_NAME}" test/agents/10_setup.sql
 mint() { bin/get-test-token.sh --env "${ENV_NAME}" --username "$1" --scope "road.agents.rw session.me.read todo.rw" --ttl 15; }
-export TOKEN_USER1="$(mint USER1)"
+export TOKEN_OWNER="$(mint TEST_AGENT_OWNER)"
 export TOKEN_ADMIN="$(mint ADMIN)"
-export TOKEN_OTHER="$(mint ZZ_AGENT_OTHER)"
+export TOKEN_OTHER="$(mint TEST_AGENT_OTHER)"
 export ORDS_BASE_URL="${ROAD_ORDS_HOST%/}/ords/${API_BASE_PATH}/api/v1"
 export AUTH_URL="${ROAD_ORDS_HOST%/}/ords/${API_BASE_PATH}/api-auth/tokens"
 

@@ -24,8 +24,9 @@ test('protected route redirects to login when no token is present', async ({ pag
 
 test('browser login reaches the protected session page', async ({ page }) => {
   const appUrl = requiredEnv('ROAD_APP_URL');
-  const username = requiredEnv('ROAD_TEST_USERNAME');
-  const password = requiredEnv('ROAD_TEST_PASSWORD');
+  // TEST_ENDPOINT_ADMIN and the password bin/run-browser-smoke.sh generated for this run.
+  const username = requiredEnv('TEST_LOGIN_USERNAME');
+  const password = requiredEnv('TEST_LOGIN_PASSWORD');
 
   await page.goto(buildUrl(appUrl, 'login'));
   await page.getByLabel('User name').fill(username);

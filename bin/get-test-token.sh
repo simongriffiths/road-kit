@@ -12,6 +12,11 @@ Usage: bin/get-test-token.sh --env <dev|test|prod> [--username <name>] [--passwo
 --scope, --issuer, --audience and --ttl mint directly through SQLcl rather than logging in, and
 exist so the conformance suite can build the negative cases in authentication-spec-v1.md section 12.
 A negative --ttl produces an already-expired token.
+
+Without them it signs in at /jwt-auth/login. The username defaults to TEST_LOGIN_USERNAME, then
+ADMIN. The password comes from TEST_LOGIN_PASSWORD, which bin/test-principals.sh sets for the test
+principal it makes for each run; --password works too, but puts the value on the command line,
+where ps and shell history can see it. No password is stored anywhere for this script.
 EOF
 }
 
@@ -114,8 +119,8 @@ if [[ -z "${CONNECTION}" ]]; then
   exit 2
 fi
 
-TEST_USERNAME="${REQUESTED_USERNAME:-${ROAD_TEST_USERNAME:-ADMIN}}"
-TEST_PASSWORD="${REQUESTED_PASSWORD:-${ROAD_TEST_PASSWORD:-}}"
+TEST_USERNAME="${REQUESTED_USERNAME:-${TEST_LOGIN_USERNAME:-ADMIN}}"
+TEST_PASSWORD="${REQUESTED_PASSWORD:-${TEST_LOGIN_PASSWORD:-}}"
 
 sql_literal() {
   printf "%s" "$1" | sed "s/'/''/g"
@@ -179,7 +184,7 @@ EOF
 fi
 
 if [[ -z "${TEST_PASSWORD}" ]]; then
-  echo "[ERROR] No password supplied. Pass --password, or set ROAD_TEST_PASSWORD." >&2
+  echo "[ERROR] No password supplied. Set TEST_LOGIN_PASSWORD (bin/test-principals.sh does), or pass --password." >&2
   echo "[ERROR] There is deliberately no default: a committed credential is a live credential." >&2
   exit 2
 fi
@@ -197,10 +202,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-STATUS="$(curl -s -w "%{http_code}" \
+# The body is built by python from the environment and handed to curl on standard input, so the
+# password is never on curl's command line (visible in ps) and is JSON-escaped whatever it holds.
+STATUS="$(TEST_USERNAME="${TEST_USERNAME}" TEST_PASSWORD="${TEST_PASSWORD}" python3 -c '
+import json, os, sys
+sys.stdout.write(json.dumps({"username": os.environ["TEST_USERNAME"], "password": os.environ["TEST_PASSWORD"]}))
+' | curl -s -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -o "${RESPONSE_FILE}" \
-  -d "{\"username\":\"${TEST_USERNAME}\",\"password\":\"${TEST_PASSWORD}\"}" \
+  --data-binary @- \
   "${LOGIN_URL}")"
 
 BODY="$(cat "${RESPONSE_FILE}")"

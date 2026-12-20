@@ -96,6 +96,8 @@ SHARED_FILES=(
   # example is the only place the convention is written down, so it is the thing that has to be
   # identical. config/local.env is NOT listed and never will be -- it is gitignored and per-machine,
   # and identical would mean sharing a password.
+  # ROAD_TEST_PASSWORD itself is no longer used (road-kit, 2026-12-20): the endpoint and browser
+  # suites make their own test principal for each run.
   config/local.env.example
 
   # spec-patch-15 (agents and API keys), added 2026-11-15 and commented out until the first

@@ -4,16 +4,17 @@ import type { Page } from '@playwright/test';
 
 // The app shell in a real browser (spec-patch-18 section 9): Home, the account menu and session
 // drawer by keyboard, the theme switch, 320 pixels wide, and an accessibility scan in both themes.
-// Run by bin/run-agent-tests.sh with a short-lived token for USER1. Skipped when its environment is
-// absent. The todo it makes starts "agent-test", which test/agents/90_cleanup.sql removes.
+// Run by bin/run-agent-tests.sh with a short-lived token for TEST_AGENT_OWNER. Skipped when its
+// environment is absent. The todo it makes starts "agent-test"; test/agents/90_cleanup.sql removes
+// all of that person's todos.
 
 const env = (n: string) => process.env[n] ?? '';
-const ready = Boolean(env('ROAD_APP_URL') && env('TOKEN_USER1') && env('ORDS_BASE_URL'));
+const ready = Boolean(env('ROAD_APP_URL') && env('TOKEN_OWNER') && env('ORDS_BASE_URL'));
 const url = (path: string) => new URL(path, env('ROAD_APP_URL').replace(/\/?$/, '/')).toString();
 const PAGES = ['', 'todos', 'agents', 'session'];
 
 async function signIn(page: Page) {
-  await page.addInitScript((t) => window.sessionStorage.setItem('auth_token', t), env('TOKEN_USER1'));
+  await page.addInitScript((t) => window.sessionStorage.setItem('auth_token', t), env('TOKEN_OWNER'));
 }
 
 const sideways = (page: Page) =>
@@ -33,7 +34,7 @@ test.describe('App shell', () => {
     const made = await fetch(`${env('ORDS_BASE_URL')}/todos/`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env('TOKEN_USER1')}`, 'Content-Type': 'application/json',
+        Authorization: `Bearer ${env('TOKEN_OWNER')}`, 'Content-Type': 'application/json',
         'Accept-Version': '0', 'Idempotency-Key': crypto.randomUUID()
       },
       body: JSON.stringify({ title, due_at: due })
