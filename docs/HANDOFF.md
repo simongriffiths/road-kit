@@ -26,6 +26,9 @@ Read this after `AGENTS.md`. It records where road-kit stands and where the next
   `IDENTITY_PROVIDER_TYPE = OAUTH2` (ORA-01031) and `ENABLE_EXTERNAL_AUTHENTICATION('OAUTH2')`
   (ORA-20004). Schema `SPIKE_OAUTH2` and an ADMIN network ACE remain on roadkitdb; undo is
   `spike/oauth2/s1_drop.sql` on the branch.
+- **Governed Documents requirements moved to road-docs (20 December 2026).** They are now
+  `../road-docs/planning/governed-documents-requirements.md`; their history up to `c100fd4` stays in
+  this repo's log. road-kit's scope grows only for what is common to every app.
 - Bug checks of `origin/main` at `044c65c` were written on 4 December, in
   `../ai-live-hub/spec/library/assessments/bugcheck-road-kit-general-20261204.md` and
   `bugcheck-road-kit-security-20261204.md`. Neither has a high finding. General finding 1
