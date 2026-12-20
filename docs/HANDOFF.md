@@ -164,6 +164,25 @@ What exists now:
    governed actions and sign-ins), F-12 (audit records calls, not field changes), F-14 (the admin test
    can leave no system administrator), F-16 (ORDS reserves `?q=`).
 
+4b. **Spec-patch 19: schema comments and the deploy record, 20 December 2026. Built, not run.**
+   `planning/spec-patch-19-schema-comments-and-deploy-record.md`; atlas RK-15.
+   - `f62ad6f`: every table and column in `db/tables` is commented (120 columns), and
+     `99_verify.sql` fails a deploy if any table or column in the schema has no comment.
+   - `95a0b4d`: `road_deploys`, `bin/deploy-stamp.sh` and `98_deploy_record.sql`. `00_full.sql`
+     ends by writing one row: run id, release tag, `git describe`, commit, dirty flag, contract
+     version, session and proxy user.
+   - **First run is the redeploy to the recreated roadkitdb.** Check then: the comment check
+     passes; `road_deploys` has one row matching the commit; `release_tag` is null when the commit has
+     no tag (it is defined as an empty string); `$SQL_RUNNER_RUN_ID` expands in the `@` path of `98_deploy_record.sql` as it
+     does in `bin/sql/connect.sql`. Deploy `97_demo.sql` before a verify run if `demo_todos`
+     should be covered.
+   - Corrected in comments, not in the scripts' `--` headers: `jwt_scaffold_credentials` stays
+     deployed under `external_oidc` (spec-patch-09 2.3a), and its salt comes from `os.urandom` in
+     `bin/set-principal-password.sh`.
+   - Found while writing comments: nothing reads `road_principals.credentials_changed_at`, nothing
+     sets `road_principals.email`, and nothing calls `road_audit_api.log_admin_action`.
+   - Parity: nine quorate table scripts now show as diverged, only because of the comments.
+
 ## How to test
 
 - Framework PL/SQL, all suites: `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`.
@@ -198,7 +217,16 @@ What exists now:
   `.codex/db-history.sqlite` has uncommitted changes. Whether to commit them depends on the decision
   in Next, step 4.
 
+- **roadkitdb was dropped and recreated.** On 20 December the saved connections `road_kit_rk`
+  (17 December) and `roadkit_admin` (23 November) still held the old wallet and descriptor. Each
+  attempt waited 64 seconds (`retry_count=20`, `retry_delay=3`) and `bin/run-sql.sh --query` then
+  reported only "the session ended before the query ran", without the Oracle error. That missing
+  error is a sql-runner gap.
+
 ## Waiting on Simon
+
+- A new wallet for the recreated roadkitdb, and `road_kit_rk` and `roadkit_admin` saved again.
+  Then the ADMIN schema scripts and the full redeploy (spec-patch 19 runs for the first time).
 
 - What to do with `spike/instant-search`: merge it, keep it as a branch, or delete it and drop its
   objects from `ROAD_KIT_DEV`.
