@@ -38,9 +38,9 @@ prompt === verify every table and column has a comment (spec patch 19) ===
 -- Every table in the schema, not a fixed list, so a table added later without comments fails its
 -- first deploy (spec-patch-19 section 2.2). Tables Oracle makes for its own use are skipped by name:
 -- recycle bin (BIN$), Oracle Text (DR$), vector indexes (VECTOR$), materialized view logs (MLOG$,
--- RUPD$), system-named tables (SYS_), SQLcl's own tables (DBTOOLS$), and also nested, secondary,
--- IOT overflow and dropped tables. Columns are the table's own: hidden and system-generated columns
--- are skipped.
+-- RUPD$), system-named tables (SYS_), SQLcl's own tables (DBTOOLS$), assertion support tables
+-- (ORA$SA$), and also nested, secondary, IOT overflow and dropped tables. Columns are the table's
+-- own: hidden and system-generated columns are skipped.
 declare
   -- 32767: on a database with extended string size, listagg can return more than 4000 bytes.
   l_missing varchar2(32767);
@@ -59,6 +59,7 @@ begin
        and t.table_name not like 'RUPD$%'
        and t.table_name not like 'SYS\_%' escape '\'
        and t.table_name not like 'DBTOOLS$%'
+       and t.table_name not like 'ORA$SA$%'
   ),
   missing as (
     select f.table_name as name
