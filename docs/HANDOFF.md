@@ -176,9 +176,11 @@ What exists now:
      `road_reserved_composition` assertion (`ORA$SA$TE_*`, `ORA$SA$VC_*`). Fixed in `e885640`: they
      are skipped by name. Then the checks passed: `road_deploys` has one row, run
      `20261220_113522_00_full_31328`, commit `e885640`, not dirty, `release_tag` null, and
-     `$SQL_RUNNER_RUN_ID` expanded in the `@` path. `contract_version` is null in that row:
-     `00_full.sql` runs before `96_contract.sql` loads the contract (not confirmed). Decide whether
-     the record should be written after the contract, or the column read from the file.
+     `$SQL_RUNNER_RUN_ID` expanded in the `@` path. `contract_version` was null in that row,
+     because `00_full.sql` runs before the separate `96_contract.sql` step loads `road_contract`.
+     Fixed, not yet run: `bin/deploy-stamp.sh` now reads `envelope.contract_version` from
+     `contract/<APP_NAME>.gsc.json` (Simon's decision, 20 December). The next full deploy is its
+     first run.
    - Corrected in comments, not in the scripts' `--` headers: `jwt_scaffold_credentials` stays
      deployed under `external_oidc` (spec-patch-09 2.3a), and its salt comes from `os.urandom` in
      `bin/set-principal-password.sh`.

@@ -65,7 +65,7 @@ writes it only at the end of a deploy, and no framework code updates or deletes 
 | `git_describe` | `git describe --tags --always --dirty` output, for example `v0.4.0-17-g2efea31-dirty`. |
 | `git_commit` | The full commit hash deployed. |
 | `git_dirty` | `Y` if the working tree had uncommitted changes, `N` if not. |
-| `contract_version` | `road_contract.contract_version` at the time of the deploy; null if no contract is loaded. |
+| `contract_version` | `envelope.contract_version` in the contract file (`contract/<APP_NAME>.gsc.json`) at the commit deployed, which the separate `deploy/create/generated/96_contract.sql` step loads into `road_contract`; null if the application has no contract file. |
 | `session_user` | `sys_context('userenv', 'session_user')`. |
 | `proxy_user` | `sys_context('userenv', 'proxy_user')`; null if not a proxy connection. |
 
@@ -74,7 +74,7 @@ The table and every column carry comments under section 2.
 ### 3.2 How the row is written
 
 1. `bin/deploy-stamp.sh` runs in the shell, from the project root. It reads the git values in 3.1
-   and writes them as SQLcl `define` lines to `tmp/deploy_stamp_<run id>.sql`. It fails if
+   and the contract version from the contract file, and writes them as SQLcl `define` lines to `tmp/deploy_stamp_<run id>.sql`. It fails if
    `SQL_RUNNER_RUN_ID` is not set, because a deploy outside the runner is not allowed (AGENTS.md).
 2. `deploy/create/98_deploy_record.sql` calls it with `host`, runs the file it wrote, removes the
    file, inserts the row and commits. It uses the same pattern `bin/sql/connect.sql` uses for the

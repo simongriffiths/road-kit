@@ -51,7 +51,7 @@ comment on column road_deploys.git_commit is
 comment on column road_deploys.git_dirty is
   'Y if the working tree had uncommitted changes, so the code deployed may differ from git_commit; N if the tree was clean.';
 comment on column road_deploys.contract_version is
-  'road_contract.contract_version when the row was written. Null if no contract was loaded.';
+  'envelope.contract_version in contract/<APP_NAME>.gsc.json at the commit deployed; the separate 96_contract.sql step loads that file into road_contract. Null if the application has no contract file.';
 comment on column road_deploys.session_user is
   'Database user the deploy ran as: sys_context(''userenv'', ''session_user'').';
 comment on column road_deploys.proxy_user is
