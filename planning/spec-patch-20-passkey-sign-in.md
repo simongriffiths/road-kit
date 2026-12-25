@@ -137,8 +137,8 @@ would need a passkey route as well as its password route.
 
 **Sender:** `signin@simongriffiths.io` for every app (Simon, 25 December 2026).
 
-**What exists already**, checked on 25 December 2026: the tenancy `simongriffiths`, region UK South
-(Cardiff, `uk-cardiff-1`), root compartment, has four approved senders and one active SMTP credential,
+**What exists already**, checked on 25 December 2026: the tenancy `simonjgriffiths`, region UK West
+(`uk-cardiff-1`), root compartment, has four approved senders and one active SMTP credential,
 made on 1 and 2 June 2026. `signin@simongriffiths.io` is not among the senders. There is no email
 domain, so no DKIM. On 2 June, road-blogger's queue on QuorateDB recorded an email as sent. Nothing
 has been sent since as part of this work.
