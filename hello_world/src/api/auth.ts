@@ -8,6 +8,7 @@ import { getAuthBaseUrl } from '../config/runtime';
 export interface SignInMethods {
   password: boolean;
   passkey: boolean;
+  email: boolean;
 }
 
 function buildError(status: number, error: string, message: string): ApiError {
@@ -57,3 +58,6 @@ export const setupChallenge = (link: string) => post<PasskeyCreationOptions>('se
 
 export const setupPasskey = (link: string, passkey: PasskeyResponse, name: string) =>
   post<LoginResponse>('setup/passkey', { ...passkey, link, name });
+
+// The answer is the same whether or not an account has the address.
+export const requestSetupEmail = (email: string) => post<{ message: string }>('setup/email', { email });

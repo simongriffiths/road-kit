@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { KeyRound } from 'lucide-react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { loginRequest, passkeyChallenge, passkeyLogin } from '../api/auth';
 import { Notice } from '../components/road/Notice';
@@ -89,7 +89,9 @@ export function LoginPage() {
             </Notice>
           )}
           <p className="m-0 text-[13px] text-muted-foreground">
-            If you have no passkey, or have lost it, ask your administrator for a setup link.
+            {methods.email
+              ? <Link to="/setup/email">Set up or recover your account</Link>
+              : 'If you have no passkey, or have lost it, ask your administrator for a setup link.'}
           </p>
         </div>
       ) : null}

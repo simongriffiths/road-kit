@@ -31,9 +31,10 @@ export function PasskeysPage() {
   }
 
   function handleRemove(p: Passkey) {
+    const link = methods?.email ? 'a new setup link' : 'a new setup link from your administrator';
     const wayBack = methods?.password === false
-      ? 'To sign in again, you will need a new setup link from your administrator.'
-      : 'To sign in again, you will need your password, or a new setup link from your administrator.';
+      ? `To sign in again, you will need ${link}.`
+      : `To sign in again, you will need your password, or ${link}.`;
     const last = passkeys?.length === 1 ? ` It is your only passkey. ${wayBack}` : '';
     if (window.confirm(`Remove "${p.name}"? You will not be able to sign in with it.${last}`)) {
       void remove(p);

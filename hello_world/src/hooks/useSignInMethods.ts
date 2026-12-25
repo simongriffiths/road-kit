@@ -9,7 +9,7 @@ export function useSignInMethods(): SignInMethods | null {
   const [methods, setMethods] = useState<SignInMethods | null>(null);
 
   useEffect(() => {
-    getSignInMethods().then(setMethods).catch(() => setMethods({ password: true, passkey: false }));
+    getSignInMethods().then(setMethods).catch(() => setMethods({ password: true, passkey: false, email: false }));
   }, []);
 
   return methods;

@@ -54,7 +54,7 @@ December. Part 2, email, is below.
 - **Settings on dev:** the domain is the ORDS host in lower case. Password sign-in is on.
 - **Tests:** `passkey_api_test` (9), two new tests in `jwt_scaffold_auth_api_test` (23), and
   `test/endpoint/passkeys.test.mjs` (9), which makes real P-256 signatures, and
-  `hello_world/e2e/passkeys.smoke.spec.ts` (4), run by `bin/run-browser-smoke.sh`. The endpoint test
+  `hello_world/e2e/passkeys.smoke.spec.ts` (6), run by `bin/run-browser-smoke.sh`. The endpoint test
   turns password sign-in off for a short time, so do not run it at the same time as
   `bin/run-browser-smoke.sh`, which signs in with a password.
 - **Deployed with** `00_full.sql`, `97_demo.sql` and `generated/96_contract.sql`, over the existing
@@ -65,13 +65,17 @@ December. Part 2, email, is below.
 
 ## Spec-patch 20: passkey sign-in, part 2 (email)
 
-The database, API and scripts are built, deployed and tested on `ROAD_KIT_DEV` (25 December 2026). The
-page where a person asks for a link is not built. No real email has been sent, because the mail
-credential is not saved. The DNS records are in, and OCI shows the DKIM key as active.
+The database, API, scripts and pages are built, deployed and tested on `ROAD_KIT_DEV` (25 December
+2026). No real email has been sent, because the mail credential is not saved. The DNS records are in,
+and OCI shows the DKIM key as active.
 
 - **What exists:** `email_api`, `email_queue`, the scheduler job `ROAD_SEND_EMAIL`, the route
   `POST /jwt-auth/setup/email`, and `email` in the answer of `/jwt-auth/methods`.
   `spec/authentication-spec-v1.md` 11.5.2 says how it works and how to switch it on.
+- **The pages:** when `/jwt-auth/methods` says that email is on, the sign-in page has a link, "Set up or
+  recover your account", to `/setup/email`, where a person asks for a link. A refused setup link offers
+  the same page. When email is off, people are told to ask their administrator, as before. The browser
+  tests answer for the API here, so they pass in both states and send nothing.
 - **The credential needs a decision.** `DBMS_CREDENTIAL.CREATE_CREDENTIAL` fails in the schema with
   ORA-27486, although `grant create credential` reported success. `bin/set-mail-credential.sh` uses
   `DBMS_CLOUD` instead, which needs `grant execute on dbms_cloud to ROAD_KIT_DEV` while it runs

@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { Skeleton } from '../components/ui/skeleton';
 import { pageTitle } from '../config/app';
 import { useSetupLink } from '../hooks/useSetupLink';
+import { useSignInMethods } from '../hooks/useSignInMethods';
 import { passkeysSupported } from '../utils/webauthn';
 
 // Where a setup link opens (spec-patch-20 section 2). It is outside the signed-in area, and works
@@ -15,6 +16,7 @@ import { passkeysSupported } from '../utils/webauthn';
 export function SetupPage() {
   const navigate = useNavigate();
   const { state, message, busy, create, retry } = useSetupLink();
+  const methods = useSignInMethods();
 
   useEffect(() => { document.title = pageTitle('Set up your passkey'); }, []);
 
@@ -22,6 +24,7 @@ export function SetupPage() {
     if (await create()) navigate('/', { replace: true });
   }
 
+  const canEmail = Boolean(methods?.email && methods.passkey);
   const person = state.step === 'ready' ? state.person : null;
 
   return (
@@ -34,11 +37,18 @@ export function SetupPage() {
       </div>
 
       {state.step === 'none' ? (
-        <Notice>Open the setup link that your administrator gave you. If you do not have one, ask them for it.</Notice>
+        <Notice>
+          {canEmail
+            ? <>Open your setup link again. If you do not have one, <Link to="/setup/email">get a link by email</Link>.</>
+            : 'Open the setup link that your administrator gave you. If you do not have one, ask them for it.'}
+        </Notice>
       ) : null}
       {state.step === 'checking' ? <Skeleton className="h-24 w-full" /> : null}
       {state.step === 'refused' ? (
-        <Notice kind="error">This link has expired or has already been used. Ask your administrator for a new one.</Notice>
+        <Notice kind="error">
+          This link has expired or has already been used.{' '}
+          {canEmail ? <Link to="/setup/email">Get a new link by email</Link> : 'Ask your administrator for a new one'}.
+        </Notice>
       ) : null}
       {state.step === 'failed' ? (
         <>

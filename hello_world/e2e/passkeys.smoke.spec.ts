@@ -37,6 +37,16 @@ async function openMenu(page: Page, item: string) {
   await page.getByRole('menuitem', { name: item }).click();
 }
 
+// Email may be on or off in the environment, so a test that depends on it answers for the API.
+const mockMethods = (page: Page, email: boolean) =>
+  page.route('**/jwt-auth/methods', (r) => r.fulfill({ json: { password: false, passkey: true, email } }));
+
+async function expectAccessible(page: Page) {
+  const bad = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(bad.map((v) => v.id)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'sideways scroll').toBe(false);
+}
+
 const passkeyButton = (page: Page) => page.getByRole('button', { name: 'Sign in with a passkey' });
 const atHome = (page: Page) => expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)/);
 
@@ -62,8 +72,7 @@ test.describe('Passkeys', () => {
       await expect(page.getByRole('button', { name: 'Create a passkey' })).toBeVisible();
       expect(await leaks(page), 'the page kept the link where it can be read').toBe(false);
       expect((await cdp.send('WebAuthn.getCredentials', { authenticatorId: first })).credentials).toHaveLength(0);
-      const bad = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-      expect(bad.map((v) => v.id)).toEqual([]);
+      await expectAccessible(page);
     });
 
     await test.step('creating the passkey signs in the person the link is for', async () => {
@@ -125,7 +134,7 @@ test.describe('Passkeys', () => {
     await page.route('**/api/v1/session/me/', (r) => r.fulfill({ json: { principal: PERSON, scope } }));
     await page.route('**/api/v1/passkeys/', (r) => r.fulfill({ json: { passkeys: [only] } }));
     for (const password of [true, false]) {
-      await page.route('**/jwt-auth/methods', (r) => r.fulfill({ json: { password, passkey: true } }));
+      await page.route('**/jwt-auth/methods', (r) => r.fulfill({ json: { password, passkey: true, email: false } }));
       const answered = page.waitForResponse('**/jwt-auth/methods');
       await page.goto(url('passkeys'));
       await answered;
@@ -144,7 +153,7 @@ test.describe('Passkeys', () => {
     await page.addInitScript(() => {
       navigator.credentials.get = () => Promise.reject(new DOMException('cancelled', 'NotAllowedError'));
     });
-    await page.route('**/jwt-auth/methods', (r) => r.fulfill({ json: { password: false, passkey: true } }));
+    await page.route('**/jwt-auth/methods', (r) => r.fulfill({ json: { password: false, passkey: true, email: false } }));
     await page.goto(url('login'));
     await expect(passkeyButton(page)).toBeVisible();
     await expect(page.getByText('ask your administrator for a setup link')).toBeVisible();
@@ -166,5 +175,75 @@ test.describe('Passkeys', () => {
     await expect(page.getByText('This browser does not support passkeys.')).toBeVisible();
     await expect(page.getByLabel('Password')).toBeVisible();
     await expect(passkeyButton(page)).toHaveCount(0);
+  });
+
+  // No request in these two tests reaches the API, so no email can be sent.
+  test('email on: ask for a link from the sign-in page, by keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await mockMethods(page, true);
+    const sent: unknown[] = [];
+    let answer: 'ok' | 'error' | 'lost' | 'off' = 'ok';
+    await page.route('**/jwt-auth/setup/email', (r) => {
+      sent.push(r.request().postDataJSON());
+      if (answer === 'lost') return r.abort();
+      if (answer === 'off') return r.fulfill({ status: 403, json: { error: 'email_off', error_description: 'off' } });
+      if (answer === 'error') return r.fulfill({ status: 500, json: { error: 'x', error_description: 'x' } });
+      return r.fulfill({ json: { message: 'If an account has this address, a link is on its way to it.' } });
+    });
+    const field = page.getByLabel('Email address');
+    const button = page.getByRole('button', { name: 'Email me a link' });
+
+    await page.goto(url('login'));
+    await expect(page.getByText('ask your administrator')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Set up or recover your account' }).press('Enter');
+    await expect(button).toBeVisible();
+    await expectAccessible(page);
+    await field.press('Enter');
+    expect(sent, 'an empty address is not sent').toHaveLength(0);
+    await field.fill('someone@road-kit.test');
+    await field.press('Enter');
+
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+    await expect(page.getByText('If an account has the address someone@road-kit.test, a link is on its way to it.')).toBeVisible();
+    await expect(page.getByText('The link lasts 1 hour and works once.')).toBeVisible();
+    await expect(page.getByText('spam folder')).toBeVisible();
+    await expect(field).toHaveCount(0);
+    expect(sent).toEqual([{ email: 'someone@road-kit.test' }]);
+    await expectAccessible(page);
+
+    await page.getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(field).toBeFocused();
+    for (const failure of ['error', 'lost'] as const) {
+      answer = failure;
+      await button.click();
+      await expect(page.getByRole('alert')).toContainText('The request did not go through.');
+      await expect(field).toHaveValue('someone@road-kit.test');
+      await expect(button).toBeEnabled();
+    }
+    answer = 'off';
+    await button.click();
+    await expect(page.getByRole('status')).toContainText('Ask your administrator for a setup link.');
+    await expect(field).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to sign in' }).click();
+    await expect(passkeyButton(page)).toBeVisible();
+  });
+
+  test('the email page is offered for a refused link only when email is on', async ({ page }) => {
+    await page.route('**/jwt-auth/setup/challenge', (r) =>
+      r.fulfill({ status: 401, json: { error: 'invalid_link', error_description: 'x' } }));
+    await mockMethods(page, false);
+    await page.goto(url('setup/email'));
+    await expect(page.getByText('Ask your administrator for a setup link.')).toBeVisible();
+    await expect(page.getByLabel('Email address')).toHaveCount(0);
+    await page.goto(url('setup#made-up'));
+    await expect(page.getByRole('alert')).toContainText('Ask your administrator for a new one.');
+    await expect(page.getByRole('link', { name: 'Get a new link by email' })).toHaveCount(0);
+
+    await mockMethods(page, true);
+    await page.goto('about:blank');
+    await page.goto(url('setup#made-up'));
+    await expect(page.getByRole('alert')).toContainText('expired or has already been used');
+    await page.getByRole('link', { name: 'Get a new link by email' }).click();
+    await expect(page.getByLabel('Email address')).toBeVisible();
   });
 });

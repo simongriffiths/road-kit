@@ -8,16 +8,18 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { PasskeysPage } from './pages/PasskeysPage';
 import { SessionPage } from './pages/SessionPage';
+import { SetupEmailPage } from './pages/SetupEmailPage';
 import { SetupPage } from './pages/SetupPage';
 import { TodosPage } from './pages/TodosPage';
 
-// Sign in and the passkey setup link sit outside the shell. Every other screen needs a token and renders inside AppShell
+// Sign in and the passkey setup pages sit outside the shell. Every other screen needs a token and renders inside AppShell
 // (spec-patch-18 section 8).
 export const router = createBrowserRouter(
   [
     { path: '/index.html', element: <Navigate replace to="/" /> },
     { path: '/login', element: <LoginPage /> },
     { path: '/setup', element: <SetupPage /> },
+    { path: '/setup/email', element: <SetupEmailPage /> },
     {
       element: <RequireAuth />,
       children: [
