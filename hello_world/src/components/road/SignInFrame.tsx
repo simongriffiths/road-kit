@@ -5,14 +5,14 @@ import { app } from '../../config/app';
 import { AppMark } from './AppMark';
 
 // The frame of the pages outside the app shell, sign-in and setup (spec-patch-18 section 7.1): an app
-// panel on the left and the page's own content on the right, stacked below 768 px. `brief` leaves
-// only the app's name in the panel when stacked, so that a phone shows the content without scrolling.
-export function SignInFrame({ children, brief = false }: { children: ReactNode; brief?: boolean }) {
+// panel on the left and the page's own content on the right, stacked below 768 px. When
+// stacked, the panel holds only the app's name, so that a phone shows the content without scrolling.
+export function SignInFrame({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
-      <section className={`flex flex-col gap-10 bg-primary-strong px-8 text-primary-foreground md:w-1/2 md:px-14 md:py-12 ${brief ? 'py-6' : 'py-10'}`}>
+      <section className="flex flex-col gap-10 bg-primary-strong px-8 py-6 text-primary-foreground md:w-1/2 md:px-14 md:py-12">
         <AppMark inverted />
-        <div className={`max-w-md flex-1 flex-col justify-center gap-4 ${brief ? 'hidden md:flex' : 'flex'}`}>
+        <div className="hidden max-w-md flex-1 flex-col justify-center gap-4 md:flex">
           <h1 className="m-0 text-balance text-4xl font-semibold leading-tight tracking-tight">{app.description}</h1>
           <ul className="m-0 mt-2 flex list-none flex-col gap-3 p-0 text-sm leading-relaxed">
             {app.points.map((p) => (
@@ -23,7 +23,7 @@ export function SignInFrame({ children, brief = false }: { children: ReactNode; 
             ))}
           </ul>
         </div>
-        <p className={`m-0 text-xs opacity-80 ${brief ? 'hidden md:block' : ''}`}>Built on road-kit: React, ORDS and PL/SQL on Oracle Autonomous Database.</p>
+        <p className="m-0 hidden text-xs opacity-80 md:block">Built on road-kit: React, ORDS and PL/SQL on Oracle Autonomous Database.</p>
       </section>
 
       <section className="flex flex-1 items-center justify-center px-6 py-10">

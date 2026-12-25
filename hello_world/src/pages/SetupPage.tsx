@@ -25,7 +25,7 @@ export function SetupPage() {
   const person = state.step === 'ready' ? state.person : null;
 
   return (
-    <SignInFrame brief>
+    <SignInFrame>
       <div>
         <h2 className="m-0 text-2xl font-semibold tracking-tight">Set up your passkey</h2>
         <p className="mt-1.5 text-sm text-muted-foreground">

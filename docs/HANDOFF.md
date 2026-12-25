@@ -37,8 +37,9 @@ Read this after `AGENTS.md`. It records where road-kit stands and where the next
 ## Spec-patch 20: passkey sign-in, part 1
 
 Part 1 is built, deployed and tested on `ROAD_KIT_DEV` (25 December 2026): the database, the API, the
-scripts and the pages in `hello_world`. The browser tests use Chromium's software passkey. Nothing has
-been tested with a real device yet. Part 2, email, is not started.
+scripts and the pages in `hello_world`. The browser tests use Chromium's software passkey. Simon
+set up a passkey for ADMIN on his iPhone from a setup link, and signed in with it on his iPad, on 25
+December. Part 2, email, is in progress.
 
 - **What exists:** `passkey_api`, three tables, the public routes under `/jwt-auth/`, the signed-in
   routes under `/api/v1/passkeys/` with the fragment `road-passkeys`, `bin/add-person.sh` and

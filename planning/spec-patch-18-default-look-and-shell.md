@@ -197,7 +197,8 @@ page.
 ### 7.1 Sign-in (`/login`)
 
 Two panels, which stack below 768 px: on the left, the mark, `app.name`, `app.description` and three
-short points about the app; on the right, the form.
+short points about the app; on the right, the form. When stacked, the first panel shows only the mark
+and `app.name`, so that a phone shows the form without scrolling (Simon, 25 December 2026).
 
 - The form shows User name and Password, and a Sign in button. The scaffold profile is the only one
   hello_world supports today, so no single sign-on button is shown (ruling 11.4). A small label
