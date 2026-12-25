@@ -48,8 +48,9 @@ create or replace package body email_api_test as
   begin
     select issuer into g_issuer from user_ords_jwt_profile;
     delete from email_queue;   -- rolled back with the rest
+    update jwt_scaffold_config set jwk_url = 'https://ORDS.test/ords/some_api/jwt-auth/.well-known/jwks.json';
     set_config('passkey.domain', 'email.test');
-    set_config('passkey.origins', 'https://other.test,' || c_origin);
+    set_config('passkey.origins', 'https://other.test,http://plain.test,' || c_origin);
     set_config('email.host', 'mail.invalid');
     set_config('email.port', '587');
     set_config('email.sender', 'signin@email.test');
@@ -140,7 +141,8 @@ create or replace package body email_api_test as
     for s in (select 'email.host' k, null v from dual union all select 'email.port', 'x' from dual union all
               select 'email.sender', 'a@b.test' || c_crlf || 'Bcc: c@d.test' from dual union all
               select 'email.sender_name', null from dual union all select 'email.credential', null from dual union all
-              select 'email.setup_url', 'https://email.test.evil.test/setup' from dual) loop
+              select 'email.setup_url', 'https://email.test.evil.test/setup' from dual union all
+              select 'email.setup_url', 'http://plain.test/setup' from dual) loop
       savepoint one_setting;
       set_config(s.k, s.v);
       assert_true(s.k, email_api.not_ready like s.k || '%');
@@ -324,6 +326,34 @@ create or replace package body email_api_test as
     end loop;
   end test_headers_cannot_be_added;
 
+  -- OCI adds its own unsubscribe link to an email that has no https address in this header.
+  procedure test_unsubscribe_header is
+    l_reply varchar2(4000);
+  begin
+    queue_link('one@road-kit.test');
+    email_api.send_queue;
+    for i in 1 .. 2 loop
+      assert_eq('one header', '1', regexp_count(email_api.test_message, 'list-unsubscribe', 1, 'i'));
+      assert_true('names the page and nothing else', instr(email_api.test_message,
+        c_crlf || 'List-Unsubscribe: <https://email.test/ords/some_api/jwt-auth/emails>' || c_crlf) > 0);
+      l_reply := email_api.send_test('two@road-kit.test');
+    end loop;
+    update jwt_scaffold_config set jwk_url = 'https://ords.test/ords/x>' || c_crlf || 'Bcc: evil@evil.test/jwt-auth/jwks.json';
+    assert_true('an address that would add a header', email_api.not_ready like 'email.setup_url%');
+  end test_unsubscribe_header;
+
+  procedure test_about_page is
+  begin
+    set_config('email.sender_name', 'A <b>"bold" & new</b> app');
+    set_config('email.host', null);
+    assert_true('off', not email_api.is_on);
+    assert_true('page', email_api.about_page like '%lang="en-GB"%no mailing list%ignore the email%');
+    assert_true('name escaped', email_api.about_page like '%<p>A &lt;b&gt;%&amp; new&lt;/b&gt; app sends%'
+                                and email_api.about_page not like '%<b>%');
+    set_config('email.sender_name', null);
+    assert_true('no name', email_api.about_page like '%<p>This app sends%');
+  end test_about_page;
+
   procedure test_old_rows_go is
   begin
     queue_link('one@road-kit.test');
@@ -367,6 +397,8 @@ create or replace package body email_api_test as
       when 'test_daily_limit'                then test_daily_limit;
       when 'test_passkey_added'              then test_passkey_added;
       when 'test_headers_cannot_be_added'    then test_headers_cannot_be_added;
+      when 'test_unsubscribe_header'         then test_unsubscribe_header;
+      when 'test_about_page'                 then test_about_page;
       when 'test_old_rows_go'                then test_old_rows_go;
       when 'test_test_addresses_get_nothing' then test_test_addresses_get_nothing;
     end case;
@@ -391,7 +423,7 @@ create or replace package body email_api_test as
     for t in (select column_value name from table(sys.odcivarchar2list(
                 'test_on_only_when_ready', 'test_same_answer_for_everyone', 'test_setup_email',
                 'test_retry_then_failed', 'test_daily_limit', 'test_passkey_added',
-                'test_headers_cannot_be_added', 'test_old_rows_go', 'test_test_addresses_get_nothing'))) loop
+                'test_headers_cannot_be_added', 'test_unsubscribe_header', 'test_about_page', 'test_old_rows_go', 'test_test_addresses_get_nothing'))) loop
       run(t.name);
     end loop;
     dbms_output.put_line('email_api_test: ' || g_pass || ' passed, ' || g_fail || ' failed');

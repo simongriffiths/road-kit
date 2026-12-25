@@ -3,7 +3,7 @@
 **Applies to:** the `ords_local_jwt_scaffold` profile (`spec/authentication-spec-v1.md` section 11),
 the sign-in page and account menu of `hello_world`, and the contract.
 **Status:** agreed by Simon, 25 December 2026. Part 1 of section 9 (passkeys and script-made links) is
-built. Part 2 (email) is built, with its page, and has not yet sent a real email.
+built. Part 2 (email) is built, with its page, and sends real email from `ROAD_KIT_DEV`.
 **Based on:** the road-auth spike, `../road-auth/docs/RESULTS.md`. An Oracle database checked a real
 passkey from an iPhone, in PL/SQL.
 
@@ -146,12 +146,11 @@ Nothing has been sent since as part of this work.
 **Done on 25 December 2026:** `signin@simongriffiths.io` is an approved sender. The email domain
 `simongriffiths.io` and its DKIM key `road-cwl-202612` exist in OCI. Simon added the DKIM
 record and added OCI to the SPF record, and OCI shows the key as active.
-`ROAD_KIT_DEV` has `CREATE JOB` and network access to the mail server. From that schema, the mail server
-answers and accepts an encrypted connection.
+A DMARC record (`p=none`) was added too. `ROAD_KIT_DEV` has `CREATE JOB`, network access to the mail
+server, and the SMTP credential. `EXECUTE` on `DBMS_CLOUD` was given to save the credential and then taken
+back. The mail server accepted a test email after that.
 
 **What is needed from Simon**
 
-- Decide on the grant that saving the credential needs: `EXECUTE` on `DBMS_CLOUD`, for as long as
-  `bin/set-mail-credential.sh` runs (`admin/README.md`).
-- Save the SMTP user name and password with `bin/set-mail-credential.sh`. OCI shows the password only
-  when it is made, so a new one is needed if the June password was not kept.
+- The test in section 6: receive a setup link, and use it on his iPhone and his Mac. The first test email
+  arrived in Gmail's spam folder. The result for iCloud is not known yet.

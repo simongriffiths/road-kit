@@ -240,6 +240,17 @@ if (EMAIL_ON) {
   });
 }
 
+await test('the page about emails answers GET and a one-click unsubscribe POST alike', async () => {
+  const page = await call('GET', `${AUTH_BASE_URL}/jwt-auth/emails`);
+  const post = await fetch(`${AUTH_BASE_URL}/jwt-auth/emails`, { method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }) });
+  assert.equal(page.status, 200, page.text);
+  assert.match(page.text, /no mailing list/);
+  assert.equal(post.status, 200);
+  assert.match(post.headers.get('content-type'), /^text\/html; *charset=utf-8/i);
+  assert.equal(post.headers.get('set-cookie'), null);
+  assert.equal(await post.text(), page.text);
+});
+
 await test('the database holds the reason for each refusal', async () => {
   const out = sql(`select 'REASON=' || json_value(rejections, '$[0].rule_id') from road_decisions
  where decision_id > ${Number(PASSKEY_FIRST_DECISION)} and principal_id is null

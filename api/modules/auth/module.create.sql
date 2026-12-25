@@ -349,6 +349,65 @@ begin
       end;
     ]');
 
+  -- The page in every email's List-Unsubscribe header. POST gives the same answer and changes nothing,
+  -- for a mail service that sends a one-click unsubscribe request.
+  ords.define_template(p_module_name => 'hello_api.auth', p_pattern => 'emails');
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'emails',
+    p_method        => 'GET',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'Which emails this app sends, and why',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        l_body := email_api.about_page;
+        owa_util.mime_header('text/html', false, 'UTF-8');
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.emails', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'emails',
+    p_method        => 'POST',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'The same page as GET',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        l_body := email_api.about_page;
+        owa_util.mime_header('text/html', false, 'UTF-8');
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.emails', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
   commit;
 end;
 /

@@ -415,6 +415,7 @@ The public routes are in the scaffold's own ORDS module, so `external_oidc` remo
 | `POST /jwt-auth/setup/challenge` | A challenge to create a passkey, for a setup link |
 | `POST /jwt-auth/setup/passkey` | Add a passkey with a setup link, and sign in |
 | `POST /jwt-auth/setup/email` | Ask for an email with a setup link |
+| `GET /jwt-auth/emails` | A page that says which emails the app sends. `POST` gives the same page |
 
 A signed-in person manages their own passkeys under `/api/v1/passkeys/`, with the permission `road.passkey.self_serve`. Never grant that permission to an agent role.
 
@@ -445,6 +446,7 @@ The second command prints a link that lasts 1 hour and works once. Whoever has t
 - The job makes the link as it sends the email and stores only its hash. If sending fails, the link is taken back, and the next attempt makes a new one. There are 4 attempts, with waits of 1, 5 and 30 minutes, and none after 24 hours.
 - An emailed link does not cancel the person's other links, because anyone can ask for one.
 - Rows are deleted after 7 days. They never hold an address, a link or any text of the email.
+- Every email has a `List-Unsubscribe` header with the address of `/jwt-auth/emails`. Without an `https` address there, OCI Email Delivery adds its own one-click unsubscribe link, and anyone who presses it gets no more email from the whole tenancy, setup links included. There is no mailing list, so the page only explains the emails. The address names no person, and there is no `List-Unsubscribe-Post` header.
 - No email goes to a domain reserved for tests, such as `.test` or `example.com`. Test people have such addresses.
 
 `GET /jwt-auth/methods` gives `email: true` when passkeys are on, these settings are there and the credential exists:
@@ -455,7 +457,7 @@ The second command prints a link that lasts 1 hour and works once. Whoever has t
 | `email.sender` | The address the emails come from, which the mail provider has approved |
 | `email.sender_name` | The app's name, as the sender's name and in the text |
 | `email.credential` | The name of the credential with the mail server's user name and password |
-| `email.setup_url` | The page a setup link opens. It must be on an address in `passkey.origins` |
+| `email.setup_url` | The page a setup link opens. It must be an `https` address in `passkey.origins` |
 | `email.daily_limit` | Most emails in 24 hours, 1 to 99, default 50. OCI allows 100 a day for the whole tenancy. When it is reached, emails wait |
 
 A deploy fills them when `road.config` has `EMAIL=on`, and does not change a value that is already there. To switch email on for a schema:

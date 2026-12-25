@@ -23,6 +23,11 @@ create or replace package email_api as
   -- otherwise always the same 200: it does not say whether the address is known.
   procedure request_setup_link(p_body in clob, p_status out number, p_response out clob);
 
+  -- Public. A page that says which emails the app sends, and why. Every email names it in its
+  -- List-Unsubscribe header: without an https address there, OCI Email Delivery adds a link of its own
+  -- that stops all email to the person, setup links too. Works when email is off, and changes nothing.
+  function about_page return varchar2;
+
   -- Queues the notice, if email is on and the person has an address. Never raises an error.
   procedure queue_passkey_added(p_principal_id in number);
 

@@ -50,8 +50,9 @@ grant execute on dbms_cloud to ROAD_KIT_DEV;
 
 `DBMS_CLOUD` can also reach cloud storage and other cloud services, which the application does not need.
 Nothing else in road-kit uses it, so the grant can be taken back afterwards with
-`revoke execute on dbms_cloud from ROAD_KIT_DEV`, and given again to change the password. This grant has
-not been tried yet. After taking it back, send a test email to check that the credential still works.
+`revoke execute on dbms_cloud from ROAD_KIT_DEV`, and given again to change the password. This was
+done for `ROAD_KIT_DEV` on 25 December 2026: after the grant was taken back, the credential still worked
+and the mail server accepted a test email.
 
 Before dropping a schema that has the email grants, remove its network access. The end of
 `grant-email-privileges.sql` gives the statements. Dropping the schema does not remove it.

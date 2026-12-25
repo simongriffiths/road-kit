@@ -66,8 +66,8 @@ December. Part 2, email, is below.
 ## Spec-patch 20: passkey sign-in, part 2 (email)
 
 The database, API, scripts and pages are built, deployed and tested on `ROAD_KIT_DEV` (25 December
-2026). No real email has been sent, because the mail credential is not saved. The DNS records are in,
-and OCI shows the DKIM key as active.
+2026). Email is on there, and the mail server accepted a test email. The DKIM and SPF records are in, OCI
+shows the DKIM key as active, and a DMARC record (`p=none`) was added on 25 December.
 
 - **What exists:** `email_api`, `email_queue`, the scheduler job `ROAD_SEND_EMAIL`, the route
   `POST /jwt-auth/setup/email`, and `email` in the answer of `/jwt-auth/methods`.
@@ -76,16 +76,22 @@ and OCI shows the DKIM key as active.
   recover your account", to `/setup/email`, where a person asks for a link. A refused setup link offers
   the same page. When email is off, people are told to ask their administrator, as before. The browser
   tests answer for the API here, so they pass in both states and send nothing.
-- **The credential needs a decision.** `DBMS_CREDENTIAL.CREATE_CREDENTIAL` fails in the schema with
-  ORA-27486, although `grant create credential` reported success. `bin/set-mail-credential.sh` uses
-  `DBMS_CLOUD` instead, which needs `grant execute on dbms_cloud to ROAD_KIT_DEV` while it runs
-  (`admin/README.md`). Neither that grant nor a saved credential has been tried.
-- **What was checked with the mail server:** from the schema, it answers on port 587 and accepts an
-  encrypted connection. Signing in to it and sending have not been tried.
-- **First try, in order:** the grant; `bin/set-mail-credential.sh --env dev`;
-  `bin/send-test-email.sh --env dev --to <address>`; `bin/set-person-email.sh` for ADMIN; then ask for a
-  link.
-- **Tests:** `email_api_test` (9), and one more test in `test/endpoint/passkeys.test.mjs` (10). That one
+- **The credential** is saved in the schema, made with `DBMS_CLOUD.CREATE_CREDENTIAL`. It works with
+  `UTL_SMTP.SET_CREDENTIAL`. The grant this needs, `EXECUTE` on `DBMS_CLOUD`, was given and taken back on
+  25 December, and sending works without it. To change the password, give it again for as long as
+  `bin/set-mail-credential.sh` runs (`admin/README.md`). `DBMS_CREDENTIAL` did not work: it failed with
+  ORA-27486, although `grant create credential` reported success.
+- **Where emails arrive:** the first test email went to Gmail's spam folder. The result for iCloud is
+  not known yet.
+- **Unsubscribe:** OCI adds a one-click unsubscribe link to an email that has no `https` address of its own
+  in `List-Unsubscribe`. Anyone who presses it gets no more email from the whole tenancy, setup links
+  included. So each email names `/jwt-auth/emails`, a page that says there is no mailing list to leave.
+  Whether OCI leaves a real email alone now has not been checked: look at the headers of one that arrived.
+- **Still to run** since the unsubscribe change: `bin/run-endpoint-tests.sh` and
+  `bin/run-browser-smoke.sh`. They were left out because Simon was testing on dev, and they delete refused
+  passkey records and turn password sign-in off for a short time.
+- **Tests:** `email_api_test` (11), and two more tests in `test/endpoint/passkeys.test.mjs` (11). One checks
+  the page about emails, and has not been run yet; the page was checked by hand. The other
   checks the refusal while email is off, and the answers and limits when it is on. Both forms passed: for
   the second, `email_api` was compiled for a few minutes without its check for the credential.
 - **Tests send nothing.** `email_api_test` keeps messages in memory and rolls back. The test people of

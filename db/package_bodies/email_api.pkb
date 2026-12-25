@@ -37,6 +37,20 @@ create or replace package body email_api as
        and regexp_like(p_text, '^[A-Za-z0-9._%+''-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$');
   end is_address;
 
+  -- The address of the public page about these emails: on the origin of email.setup_url, beside the
+  -- other /jwt-auth/ routes. Null unless it is a plain https address, so it is safe in a header.
+  function about_url return varchar2 is
+    l_jwk_url jwt_scaffold_config.jwk_url%type;
+    l_url     varchar2(8000 char);
+  begin
+    select max(jwk_url) into l_jwk_url from jwt_scaffold_config where config_id = 1;
+    l_url := regexp_substr(setting('email.setup_url'), '^https://[^/]+')
+          || regexp_substr(l_jwk_url, '^https?://[^/]+(/.+/jwt-auth/)', 1, 1, null, 1) || 'emails';
+    return case when length(l_url) <= 900
+                 and not regexp_like(l_url, '[[:cntrl:][:space:]]')
+                 and regexp_like(l_url, '^https://[A-Za-z0-9.:-]+/[A-Za-z0-9/._~-]+/jwt-auth/emails$') then l_url end;
+  end about_url;
+
   function not_ready return varchar2 is
     l_url   varchar2(4000 char) := setting('email.setup_url');
     l_name  varchar2(4000 char) := upper(setting('email.credential'));
@@ -55,6 +69,8 @@ create or replace package body email_api as
     elsif l_url is null or regexp_like(l_url, '[#[:space:]]')
           or not passkey_api.origin_allowed(regexp_substr(l_url, '^https?://[^/]+')) then
       return 'email.setup_url is not on an address in passkey.origins';
+    elsif about_url is null then
+      return 'email.setup_url is not an https address';
     elsif l_name is null then
       return 'email.credential is not set';
     end if;
@@ -137,6 +153,9 @@ create or replace package body email_api as
         || 'Subject: ' || header_text(p_subject) || c_crlf
         || 'Message-ID: <' || lower(rawtohex(dbms_crypto.randombytes(16))) || substr(l_sender, instr(l_sender, '@')) || '>' || c_crlf
         || 'Auto-Submitted: auto-generated' || c_crlf
+        -- On one line, which may hold 998 characters. There is no List-Unsubscribe-Post header, because
+        -- that would promise that one click unsubscribes.
+        || 'List-Unsubscribe: <' || about_url || '>' || c_crlf
         || 'MIME-Version: 1.0' || c_crlf
         || 'Content-Type: multipart/alternative; boundary="' || l_boundary || '"' || c_crlf || c_crlf
         || part('text/plain', replace(p_text, chr(10), c_crlf))
@@ -392,6 +411,25 @@ create or replace package body email_api as
     p_status := 200;
     p_response := json_object('message' value 'If an account has this address, a link is on its way to it.');
   end request_setup_link;
+
+  function about_page return varchar2 is
+    l_app varchar2(32767) := dbms_xmlgen.convert(nvl(setting('email.sender_name'), 'This app'));
+  begin
+    return '<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emails from ' || l_app || '</title>
+</head>
+<body style="font-family:sans-serif;font-size:16px;line-height:1.5;max-width:36em;margin:2em auto;padding:0 1em">
+<h1>Emails from ' || l_app || '</h1>
+<p>' || l_app || ' sends an email only when someone asks for a link to set up or recover an account, or when a passkey is added to an account.</p>
+<p>There is no mailing list, so there is nothing to unsubscribe from.</p>
+<p>If you did not ask for a link, you can ignore the email.</p>
+</body>
+</html>';
+  end about_page;
 
   --------------------------------------------------------------------------------------------- tests
 
