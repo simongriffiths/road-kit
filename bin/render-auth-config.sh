@@ -146,7 +146,33 @@ if [[ "${AUTH_PROFILE}" == "ords_local_jwt_scaffold" ]]; then
     PASSKEY_DOMAIN_VALUE="$(printf '%s' "${PASSKEY_DOMAIN:-${HOST_BASE}}" | tr '[:upper:]' '[:lower:]' | sed -E 's#^https?://##; s#[:/].*$##')"
   fi
 
+  # Email (spec-patch-20 part 2): on when road.config has EMAIL=on, which needs passkeys. The setup page
+  # is on the first passkey origin, as in bin/make-setup-link.sh.
+  EMAIL_HOST_VALUE="" EMAIL_PORT_VALUE="" EMAIL_SENDER_VALUE="" EMAIL_NAME_VALUE=""
+  EMAIL_CREDENTIAL_VALUE="" EMAIL_SETUP_URL_VALUE="" EMAIL_DAILY_LIMIT_VALUE=""
+  if [[ "${EMAIL:-off}" == "on" ]]; then
+    if [[ -z "${PASSKEY_ORIGINS_VALUE}" || -z "${EMAIL_HOST:-}" || -z "${EMAIL_SENDER:-}" || -z "${EMAIL_SENDER_NAME:-}" || -z "${UI_BASE_PATH:-}" ]]; then
+      echo "[ERROR] EMAIL=on in road.config also needs PASSKEYS=on, EMAIL_HOST, EMAIL_SENDER, EMAIL_SENDER_NAME and UI_BASE_PATH" >&2
+      exit 2
+    fi
+    EMAIL_HOST_VALUE="${EMAIL_HOST}"
+    EMAIL_PORT_VALUE="${EMAIL_PORT:-587}"
+    EMAIL_SENDER_VALUE="${EMAIL_SENDER}"
+    EMAIL_NAME_VALUE="${EMAIL_SENDER_NAME}"
+    EMAIL_CREDENTIAL_VALUE="${EMAIL_CREDENTIAL:-ROAD_SMTP}"
+    EMAIL_DAILY_LIMIT_VALUE="${EMAIL_DAILY_LIMIT:-50}"
+    EMAIL_ORIGIN="${PASSKEY_ORIGINS_VALUE%%,*}"
+    EMAIL_SETUP_URL_VALUE="${EMAIL_ORIGIN%/}/ords/${UI_BASE_PATH}/ui/${APP_NAME}/setup"
+  fi
+
   CONTENT="$(cat "${SCAFFOLD_TEMPLATE}")"
+  CONTENT="${CONTENT//@@ROAD_EMAIL_HOST@@/$(sql_escape "${EMAIL_HOST_VALUE}")}"
+  CONTENT="${CONTENT//@@ROAD_EMAIL_PORT@@/$(sql_escape "${EMAIL_PORT_VALUE}")}"
+  CONTENT="${CONTENT//@@ROAD_EMAIL_SENDER@@/$(sql_escape "${EMAIL_SENDER_VALUE}")}"
+  CONTENT="${CONTENT//@@ROAD_EMAIL_NAME@@/$(sql_escape "${EMAIL_NAME_VALUE}")}"
+  CONTENT="${CONTENT//@@ROAD_EMAIL_CREDENTIAL@@/$(sql_escape "${EMAIL_CREDENTIAL_VALUE}")}"
+  CONTENT="${CONTENT//@@ROAD_EMAIL_SETUP_URL@@/$(sql_escape "${EMAIL_SETUP_URL_VALUE}")}"
+  CONTENT="${CONTENT//@@ROAD_EMAIL_DAILY_LIMIT@@/$(sql_escape "${EMAIL_DAILY_LIMIT_VALUE}")}"
   CONTENT="${CONTENT//@@ROAD_PASSKEY_DOMAIN@@/$(sql_escape "${PASSKEY_DOMAIN_VALUE}")}"
   CONTENT="${CONTENT//@@ROAD_PASSKEY_ORIGINS@@/$(sql_escape "${PASSKEY_ORIGINS_VALUE}")}"
   CONTENT="${CONTENT//@@ROAD_ISSUER@@/${ISSUER_SQL}}"
@@ -179,6 +205,7 @@ FRAGMENT
   echo "[INFO] ISSUER=${ISSUER}"
   echo "[INFO] JWK_URL=${JWK_URL}"
   echo "[INFO] PASSKEY_DOMAIN=${PASSKEY_DOMAIN_VALUE:-(passkeys not set here)}"
+  echo "[INFO] EMAIL_SENDER=${EMAIL_SENDER_VALUE:-(email not set here)}"
 
 else
   # external_oidc

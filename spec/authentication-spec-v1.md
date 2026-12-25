@@ -414,6 +414,7 @@ The public routes are in the scaffold's own ORDS module, so `external_oidc` remo
 | `POST /jwt-auth/passkey/login` | Sign in with a passkey |
 | `POST /jwt-auth/setup/challenge` | A challenge to create a passkey, for a setup link |
 | `POST /jwt-auth/setup/passkey` | Add a passkey with a setup link, and sign in |
+| `POST /jwt-auth/setup/email` | Ask for an email with a setup link |
 
 A signed-in person manages their own passkeys under `/api/v1/passkeys/`, with the permission `road.passkey.self_serve`. Never grant that permission to an agent role.
 
@@ -437,6 +438,41 @@ bin/make-setup-link.sh --env dev --subject person@example.com
 ```
 
 The second command prints a link that lasts 1 hour and works once. Whoever has the link can sign in as that person, so give it only to them. Making a new link cancels the person's unused ones. Use the same command when someone has lost their device; they then remove the old passkey in the app.
+
+**Email.** `email_api` emails a setup link to a person who asks for one, and tells a person when a passkey is added to their account. A request only adds a row to `email_queue`. The scheduler job `ROAD_SEND_EMAIL` runs every 15 seconds and sends it.
+
+- Asking for a link gets the same answer whether or not the address is known. Only one active person with that address, who is not an agent, gets an email, and at most 3 links an hour.
+- The job makes the link as it sends the email and stores only its hash. If sending fails, the link is taken back, and the next attempt makes a new one. There are 4 attempts, with waits of 1, 5 and 30 minutes, and none after 24 hours.
+- An emailed link does not cancel the person's other links, because anyone can ask for one.
+- Rows are deleted after 7 days. They never hold an address, a link or any text of the email.
+- No email goes to a domain reserved for tests, such as `.test` or `example.com`. Test people have such addresses.
+
+`GET /jwt-auth/methods` gives `email: true` when passkeys are on, these settings are there and the credential exists:
+
+| Setting | Meaning |
+|---|---|
+| `email.host`, `email.port` | The mail server. It must offer STARTTLS |
+| `email.sender` | The address the emails come from, which the mail provider has approved |
+| `email.sender_name` | The app's name, as the sender's name and in the text |
+| `email.credential` | The name of the credential with the mail server's user name and password |
+| `email.setup_url` | The page a setup link opens. It must be on an address in `passkey.origins` |
+| `email.daily_limit` | Most emails in 24 hours, 1 to 99, default 50. OCI allows 100 a day for the whole tenancy. When it is reached, emails wait |
+
+A deploy fills them when `road.config` has `EMAIL=on`, and does not change a value that is already there. To switch email on for a schema:
+
+```sh
+bin/grant-email-privileges.sh --env admin --schema ROAD_KIT_DEV    # as ADMIN, once; see admin/README.md
+bin/set-mail-credential.sh --env dev                               # asks for the user name and password
+bin/send-test-email.sh --env dev --to person@example.com           # prints the mail server's answer
+bin/set-person-email.sh --env dev --subject ADMIN --email person@example.com
+```
+
+To see what happened to recent emails:
+
+```sql
+select email_id, kind, principal_id, state, attempts, next_attempt_at, sent_at, last_error
+  from email_queue order by email_id desc;
+```
 
 Every refused passkey sign-in gets the same 401. To see the reasons:
 

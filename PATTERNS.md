@@ -105,7 +105,14 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** A script makes a random value, prints it in a link, and sends only its SHA-256 to the database, so no log, run history or table holds a working link. The value is after the `#` in the URL, which browsers do not send to a server; the page sends it in a request body. The link lasts 1 hour, works once, and only lets one person add a passkey.
 - **Location:** `bin/make-setup-link.sh`, `bin/add-person.sh`, `db/tables/signin_links.create.sql`, `db/package_bodies/passkey_api.pkb`, `hello_world/src/hooks/useSetupLink.ts`, `hello_world/src/pages/SetupPage.tsx`
 - **Status:** experimental
-- **Notes:** Opening the link does not use it up; adding a passkey does. The page removes the value from the address bar and keeps it in memory only. Sending links by email is part 2 of spec-patch-20 and is not built.
+- **Notes:** Opening the link does not use it up; adding a passkey does. The page removes the value from the address bar and keeps it in memory only. `queued-email-without-its-text` sends the same kind of link by email.
+
+### Queued email that stores no address, link or text
+- **Slug:** queued-email-without-its-text
+- **Summary:** A request adds a row that names only the kind of email and the person, so it takes the same time and gives the same answer for a known and an unknown address. A scheduler job writes the email as it sends it with `UTL_SMTP`, and makes any link then, storing only its hash. If sending fails, a rollback takes the link back.
+- **Location:** `db/package_specs/email_api.pks`, `db/package_bodies/email_api.pkb`, `db/package_bodies/email_api_test.pkb`, `db/tables/email_queue.create.sql`, `db/jobs/road_send_email.create.sql`, `api/modules/auth/module.create.sql`, `bin/grant-email-privileges.sh`, `bin/set-mail-credential.sh`, `bin/send-test-email.sh`, `bin/set-person-email.sh`, `spec/authentication-spec-v1.md`
+- **Status:** experimental
+- **Notes:** Adapted from road-blogger's `sub_email`. No real email has been sent yet. Bodies are base64, so a link is not changed on the way, and header text that is not plain is encoded, so a name cannot add a header. Email never goes to a reserved domain such as `.test`; test people have addresses there. The job uses the class `DBMS_JOB$`, because the other classes on Autonomous Database log every run whatever the job's own logging level says.
 
 ### PBKDF2 in PL/SQL
 - **Slug:** plsql-pbkdf2

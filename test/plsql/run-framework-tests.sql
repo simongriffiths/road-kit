@@ -43,6 +43,9 @@ commit;
 begin passkey_api_test.run_all; end;
 /
 commit;
+begin email_api_test.run_all; end;
+/
+commit;
 begin jwt_scaffold_crypto_test.run_all; end;
 /
 commit;

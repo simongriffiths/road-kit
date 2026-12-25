@@ -18,6 +18,8 @@ run_query() { "${PROJECT_ROOT}/bin/run-sql.sh" --query --env "${ROAD_ENV_NAME}" 
 # shellcheck source=bin/test-principals.sh
 source "${PROJECT_ROOT}/bin/test-principals.sh"
 
+# Their addresses end in .test, a domain reserved for tests, and email_api never sends to one. So the
+# emails these tests ask for are queued and tried by the real job, and none leaves the database.
 PEOPLE=(TEST_PASSKEY_ONE TEST_PASSKEY_TWO)
 STATE="$(run_query <<'SQL' | tr -d ' \r' | sed -n 's/^STATE=//p'
 set heading off feedback off pagesize 0
@@ -55,8 +57,8 @@ begin
   select issuer into l_issuer from user_ords_jwt_profile;
   select config_value into l_role from road_config where config_key = 'default_principal_role';
   for s in (select column_value subject from table(sys.odcivarchar2list('TEST_PASSKEY_ONE', 'TEST_PASSKEY_TWO'))) loop
-    insert into road_principals (issuer, subject, display_name, status)
-    values (l_issuer, s.subject, 'Test user: passkeys', 'ACTIVE') returning principal_id into l_id;
+    insert into road_principals (issuer, subject, email, display_name, status)
+    values (l_issuer, s.subject, lower(s.subject) || '@road-kit.test', 'Test user: passkeys', 'ACTIVE') returning principal_id into l_id;
     insert into road_principal_roles (principal_id, role_name) values (l_id, l_role);
   end loop;
   commit;

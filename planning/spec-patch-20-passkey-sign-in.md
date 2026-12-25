@@ -3,7 +3,7 @@
 **Applies to:** the `ords_local_jwt_scaffold` profile (`spec/authentication-spec-v1.md` section 11),
 the sign-in page and account menu of `hello_world`, and the contract.
 **Status:** agreed by Simon, 25 December 2026. Part 1 of section 9 (passkeys and script-made links) is
-approved for building. Part 2 (email) is not started.
+built. Part 2 (email) is built except for its page, and has not yet sent a real email.
 **Based on:** the road-auth spike, `../road-auth/docs/RESULTS.md`. An Oracle database checked a real
 passkey from an iPhone, in PL/SQL.
 
@@ -73,7 +73,7 @@ therefore reuse the package later.
 | `passkey.domain` | The domain that passkeys are created for (the WebAuthn relying party ID) |
 | `passkey.origins` | The exact web addresses that may use them |
 | `signin.password` | Whether password sign-in works. Off wherever real people sign in. On for development, where the tests use it |
-| Email settings | The mail server, the sender's address and name, and the name of the stored credential |
+| `email.*` | The mail server, the sender's address and name, the name of the stored credential, the setup page's address, and a daily limit |
 
 If `passkey.domain` is not set, the app does not show passkeys and works as it does today. The domain
 must be right before real people add passkeys, because changing it means that everyone adds new ones.
@@ -140,14 +140,18 @@ would need a passkey route as well as its password route.
 
 **What exists already**, checked on 25 December 2026: the tenancy `simonjgriffiths`, region UK West
 (`uk-cardiff-1`), root compartment, has four approved senders and one active SMTP credential,
-made on 1 and 2 June 2026. `signin@simongriffiths.io` is not among the senders. There is no email
-domain, so no DKIM. On 2 June, road-blogger's queue on QuorateDB recorded an email as sent. Nothing
-has been sent since as part of this work.
+made on 1 and 2 June 2026. On 2 June, road-blogger's queue on QuorateDB recorded an email as sent.
+Nothing has been sent since as part of this work.
+
+**Done on 25 December 2026:** `signin@simongriffiths.io` is an approved sender. The email domain
+`simongriffiths.io` and its DKIM key `road-cwl-202612` exist in OCI. Simon added the DKIM
+record and added OCI to the SPF record, and OCI shows the key as active.
+`ROAD_KIT_DEV` has `CREATE JOB` and network access to the mail server. From that schema, the mail server
+answers and accepts an encrypted connection.
 
 **What is needed from Simon**
 
-- Approve `signin@simongriffiths.io` as a sender, in the same region.
-- Add `simongriffiths.io` as an email domain, with its DKIM record, and add OCI to the domain's SPF
-  record, which on 25 December allowed only Cloudflare's mail service.
-- Save the SMTP user name and password as a credential in the app's schema. OCI shows the password only
+- Decide on the grant that saving the credential needs: `EXECUTE` on `DBMS_CLOUD`, for as long as
+  `bin/set-mail-credential.sh` runs (`admin/README.md`).
+- Save the SMTP user name and password with `bin/set-mail-credential.sh`. OCI shows the password only
   when it is made, so a new one is needed if the June password was not kept.

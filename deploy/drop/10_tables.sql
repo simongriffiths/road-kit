@@ -24,6 +24,9 @@ prompt === drop tables ===
 @bin/sql/log BEGIN db/tables/road_agents.drop.sql
 @db/tables/road_agents.drop.sql
 @bin/sql/log END db/tables/road_agents.drop.sql
+@bin/sql/log BEGIN db/tables/email_queue.drop.sql
+@db/tables/email_queue.drop.sql
+@bin/sql/log END db/tables/email_queue.drop.sql
 @bin/sql/log BEGIN db/tables/signin_links.drop.sql
 @db/tables/signin_links.drop.sql
 @bin/sql/log END db/tables/signin_links.drop.sql

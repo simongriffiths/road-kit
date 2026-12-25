@@ -20,3 +20,6 @@ prompt === deploy indexes ===
 @bin/sql/log BEGIN db/indexes/passkey_credentials_principal.create.sql
 @db/indexes/passkey_credentials_principal.create.sql
 @bin/sql/log END db/indexes/passkey_credentials_principal.create.sql
+@bin/sql/log BEGIN db/indexes/email_queue_principal.create.sql
+@db/indexes/email_queue_principal.create.sql
+@bin/sql/log END db/indexes/email_queue_principal.create.sql

@@ -11,6 +11,8 @@ Current scripts:
 - `create-schema-user.sql`
 - `drop-schema-user.sql`
 - `grant-schema-privileges.sql`
+- `grant-email-privileges.sql`, only for a schema that sends email: `CREATE JOB`, and access to one mail
+  server on one port. Run it with `bin/grant-email-privileges.sh` (see below)
 
 ## How To Run
 
@@ -24,9 +26,39 @@ sql admin@myadb_high
 @admin/grant-schema-privileges.sql
 ```
 
+Each of these scripts ends its SQLcl session, so connect again before the next one. The grant scripts
+can be run again safely.
+
+## Email
+
+For an application that sends email, run this after the scripts above. `admin` is the name of an ADMIN
+connection in `config/connections.conf`:
+
+```bash
+bin/grant-email-privileges.sh --env admin --schema ROAD_KIT_DEV
+```
+
+It uses `bin/run-sql.sh`, so the run is guarded and logged. It is the one exception to the rule below.
+
+Then the mail server's user name and password are saved in the schema with
+`bin/set-mail-credential.sh`. That script calls `DBMS_CLOUD.CREATE_CREDENTIAL`, so the schema needs this
+grant from ADMIN while the script runs:
+
+```sql
+grant execute on dbms_cloud to ROAD_KIT_DEV;
+```
+
+`DBMS_CLOUD` can also reach cloud storage and other cloud services, which the application does not need.
+Nothing else in road-kit uses it, so the grant can be taken back afterwards with
+`revoke execute on dbms_cloud from ROAD_KIT_DEV`, and given again to change the password. This grant has
+not been tried yet. After taking it back, send a test email to check that the credential still works.
+
+Before dropping a schema that has the email grants, remove its network access. The end of
+`grant-email-privileges.sql` gives the statements. Dropping the schema does not remove it.
+
 ## Important Rule
 
-Do **not** run these scripts through `bin/run-sql.sh`.
+Do **not** run these scripts through `bin/run-sql.sh`, except the email one above.
 
 `bin/run-sql.sh` is reserved for normal application-schema deployment and test execution through named app connections such as:
 

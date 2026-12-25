@@ -96,7 +96,6 @@ create or replace package body passkey_api as
     return utl_i18n.string_to_raw(p_text, 'AL32UTF8');
   end text_bytes;
 
-  -- True when p_origin is exactly one of the addresses in passkey.origins.
   function origin_allowed(p_origin in varchar2) return boolean is
     l_origins varchar2(4000 char) := setting('passkey.origins');
   begin
@@ -251,6 +250,7 @@ create or replace package body passkey_api as
       when dup_val_on_index then
         refuse('already_added');
     end;
+    email_api.queue_passkey_added(p_principal_id);
     return l_passkey_id;
   end store_passkey;
 
@@ -507,6 +507,21 @@ create or replace package body passkey_api as
     insert into signin_links (link_hash, principal_id, expires_at)
     values (p_link_hash, l_principal_id, systimestamp + interval '1' hour);
   end create_link;
+
+  function new_email_link(p_principal_id in number) return varchar2 is
+    l_value varchar2(43) := to_b64url(dbms_crypto.randombytes(32));
+    l_hash  raw(32) := sha256(text_bytes(l_value));
+  begin
+    delete from signin_links where expires_at < systimestamp;
+    insert into signin_links (link_hash, principal_id, expires_at)
+    select l_hash, principal_id, systimestamp + interval '1' hour
+      from road_principals
+     where principal_id = p_principal_id and status = 'ACTIVE';
+    if sql%rowcount = 0 then
+      raise_application_error(c_not_found, 'The person is not active');
+    end if;
+    return l_value;
+  end new_email_link;
 
 end passkey_api;
 /

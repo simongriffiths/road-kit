@@ -27,6 +27,9 @@ prompt === full teardown ===
 @bin/sql/log BEGIN deploy/drop/90_rest.sql
 @deploy/drop/90_rest.sql
 @bin/sql/log END deploy/drop/90_rest.sql
+@bin/sql/log BEGIN deploy/drop/85_jobs.sql
+@deploy/drop/85_jobs.sql
+@bin/sql/log END deploy/drop/85_jobs.sql
 @bin/sql/log BEGIN deploy/drop/80_standalone.sql
 @deploy/drop/80_standalone.sql
 @bin/sql/log END deploy/drop/80_standalone.sql

@@ -77,6 +77,24 @@ exception
 end;
 /
 begin
+  execute immediate 'drop package email_api_test';
+exception
+  when others then
+    if sqlcode != -4043 then
+      raise;
+    end if;
+end;
+/
+begin
+  execute immediate 'drop package email_api';
+exception
+  when others then
+    if sqlcode != -4043 then
+      raise;
+    end if;
+end;
+/
+begin
   execute immediate 'drop package passkey_api_test';
 exception
   when others then

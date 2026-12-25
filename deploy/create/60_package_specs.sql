@@ -63,6 +63,12 @@ prompt === deploy package specs ===
 @bin/sql/log BEGIN db/package_specs/passkey_api_test.pks
 @db/package_specs/passkey_api_test.pks
 @bin/sql/log END db/package_specs/passkey_api_test.pks
+@bin/sql/log BEGIN db/package_specs/email_api.pks
+@db/package_specs/email_api.pks
+@bin/sql/log END db/package_specs/email_api.pks
+@bin/sql/log BEGIN db/package_specs/email_api_test.pks
+@db/package_specs/email_api_test.pks
+@bin/sql/log END db/package_specs/email_api_test.pks
 @bin/sql/log BEGIN db/package_specs/road_admin_api_test.pks
 @db/package_specs/road_admin_api_test.pks
 @bin/sql/log END db/package_specs/road_admin_api_test.pks

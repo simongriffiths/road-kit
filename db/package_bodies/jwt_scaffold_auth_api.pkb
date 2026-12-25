@@ -531,6 +531,7 @@ create or replace package body jwt_scaffold_auth_api as
     l_out.put('password', password_enabled);
     l_out.put('passkey', passkey_api.domain is not null);
     l_out.put('passkey_domain', passkey_api.domain);
+    l_out.put('email', email_api.is_on);
     return l_out.to_clob;
   end sign_in_methods;
 end jwt_scaffold_auth_api;

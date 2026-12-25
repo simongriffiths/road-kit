@@ -128,6 +128,32 @@ commit;
 select config_key || ' = ' || nvl(config_value, '(unset)') as passkey_settings
   from road_config where config_key in ('passkey.domain', 'passkey.origins') order by 1;
 
+prompt === email settings (spec-patch-20 part 2) ===
+
+-- As above: filled only while they have no value. All unset: this app sends no email.
+insert into road_config (config_key, config_value, description)
+select c.k, null, c.d from (
+  select 'email.host' as k, 'Mail server that sends the emails. Unset: this app sends no email. The schema needs a network ACE for it (admin/grant-email-privileges.sql).' as d from dual union all
+  select 'email.port', 'Port of the mail server. It must offer STARTTLS.' from dual union all
+  select 'email.sender', 'Address the emails come from. The mail provider must have approved it.' from dual union all
+  select 'email.sender_name', 'Name of the app, as the sender''s name and in the text of the emails.' from dual union all
+  select 'email.credential', 'Name of the credential that holds the mail server''s user name and password, saved by bin/set-mail-credential.sh.' from dual union all
+  select 'email.setup_url', 'Address of the page that a setup link in an email opens. It must be on an address in passkey.origins.' from dual union all
+  select 'email.daily_limit', 'Most emails this app sends in 24 hours, 1 to 99. OCI allows 100 a day for the whole tenancy, so apps share it.' from dual
+) c
+ where not exists (select 1 from road_config where config_key = c.k);
+update road_config set config_value = '@@ROAD_EMAIL_HOST@@' where config_key = 'email.host' and config_value is null;
+update road_config set config_value = '@@ROAD_EMAIL_PORT@@' where config_key = 'email.port' and config_value is null;
+update road_config set config_value = '@@ROAD_EMAIL_SENDER@@' where config_key = 'email.sender' and config_value is null;
+update road_config set config_value = '@@ROAD_EMAIL_NAME@@' where config_key = 'email.sender_name' and config_value is null;
+update road_config set config_value = '@@ROAD_EMAIL_CREDENTIAL@@' where config_key = 'email.credential' and config_value is null;
+update road_config set config_value = '@@ROAD_EMAIL_SETUP_URL@@' where config_key = 'email.setup_url' and config_value is null;
+update road_config set config_value = '@@ROAD_EMAIL_DAILY_LIMIT@@' where config_key = 'email.daily_limit' and config_value is null;
+commit;
+
+select config_key || ' = ' || nvl(config_value, '(unset)') as email_settings
+  from road_config where config_key like 'email.%' order by 1;
+
 prompt === register ORDS JWT profile from the seeded config ===
 
 begin

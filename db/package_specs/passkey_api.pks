@@ -22,6 +22,8 @@ create or replace package passkey_api as
 
   -- The passkey domain in lower case, or null when passkeys are off.
   function domain return varchar2;
+  -- True when p_origin is exactly one of the addresses in passkey.origins.
+  function origin_allowed(p_origin in varchar2) return boolean;
 
   -- Public. HTTP status and body out.
   --
@@ -54,5 +56,10 @@ create or replace package passkey_api as
   -- call it from a handler. Stores a link for an active person and cancels their unused ones.
   -- p_origin is the web address the link opens, which must be one that passkeys may use.
   procedure create_link(p_subject in varchar2, p_link_hash in raw, p_origin in varchar2);
+
+  -- For email_api only, as it sends a setup email. Makes a link for an active person and returns its
+  -- value, which is stored nowhere: put it in the email and forget it. Unlike create_link it leaves
+  -- their other links alone, because anyone can ask for an email and could keep cancelling them.
+  function new_email_link(p_principal_id in number) return varchar2;
 end passkey_api;
 /

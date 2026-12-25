@@ -319,6 +319,36 @@ begin
       end;
     ]');
 
+  ords.define_template(p_module_name => 'hello_api.auth', p_pattern => 'setup/email');
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'setup/email',
+    p_method        => 'POST',
+    p_mimes_allowed => 'application/json',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'Asks for an email with a setup link',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        email_api.request_setup_link(:body_text, l_status, l_body);
+        owa_util.mime_header('application/json', false);
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.setup_email', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
   commit;
 end;
 /

@@ -14,3 +14,6 @@ prompt === drop indexes ===
 @bin/sql/log BEGIN db/indexes/passkey_credentials_principal.drop.sql
 @db/indexes/passkey_credentials_principal.drop.sql
 @bin/sql/log END db/indexes/passkey_credentials_principal.drop.sql
+@bin/sql/log BEGIN db/indexes/email_queue_principal.drop.sql
+@db/indexes/email_queue_principal.drop.sql
+@bin/sql/log END db/indexes/email_queue_principal.drop.sql

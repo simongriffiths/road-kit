@@ -61,6 +61,9 @@ prompt === deploy identity tables (spec patch 06) ===
 @bin/sql/log BEGIN db/tables/signin_links.create.sql
 @db/tables/signin_links.create.sql
 @bin/sql/log END db/tables/signin_links.create.sql
+@bin/sql/log BEGIN db/tables/email_queue.create.sql
+@db/tables/email_queue.create.sql
+@bin/sql/log END db/tables/email_queue.create.sql
 @bin/sql/log BEGIN db/tables/road_roles.create.sql
 @db/tables/road_roles.create.sql
 @bin/sql/log END db/tables/road_roles.create.sql

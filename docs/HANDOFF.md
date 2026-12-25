@@ -39,7 +39,7 @@ Read this after `AGENTS.md`. It records where road-kit stands and where the next
 Part 1 is built, deployed and tested on `ROAD_KIT_DEV` (25 December 2026): the database, the API, the
 scripts and the pages in `hello_world`. The browser tests use Chromium's software passkey. Simon
 set up a passkey for ADMIN on his iPhone from a setup link, and signed in with it on his iPad, on 25
-December. Part 2, email, is in progress.
+December. Part 2, email, is below.
 
 - **What exists:** `passkey_api`, three tables, the public routes under `/jwt-auth/`, the signed-in
   routes under `/api/v1/passkeys/` with the fragment `road-passkeys`, `bin/add-person.sh` and
@@ -62,6 +62,32 @@ December. Part 2, email, is in progress.
 - **Existing sessions:** a token issued before this deploy does not reach `/passkeys/`. Sign in again.
 - **Open:** each refused public passkey call adds a row to `road_decisions`, which is never purged.
   There is no limit on how many an anonymous caller can cause.
+
+## Spec-patch 20: passkey sign-in, part 2 (email)
+
+The database, API and scripts are built, deployed and tested on `ROAD_KIT_DEV` (25 December 2026). The
+page where a person asks for a link is not built. No real email has been sent, because the mail
+credential is not saved. The DNS records are in, and OCI shows the DKIM key as active.
+
+- **What exists:** `email_api`, `email_queue`, the scheduler job `ROAD_SEND_EMAIL`, the route
+  `POST /jwt-auth/setup/email`, and `email` in the answer of `/jwt-auth/methods`.
+  `spec/authentication-spec-v1.md` 11.5.2 says how it works and how to switch it on.
+- **The credential needs a decision.** `DBMS_CREDENTIAL.CREATE_CREDENTIAL` fails in the schema with
+  ORA-27486, although `grant create credential` reported success. `bin/set-mail-credential.sh` uses
+  `DBMS_CLOUD` instead, which needs `grant execute on dbms_cloud to ROAD_KIT_DEV` while it runs
+  (`admin/README.md`). Neither that grant nor a saved credential has been tried.
+- **What was checked with the mail server:** from the schema, it answers on port 587 and accepts an
+  encrypted connection. Signing in to it and sending have not been tried.
+- **First try, in order:** the grant; `bin/set-mail-credential.sh --env dev`;
+  `bin/send-test-email.sh --env dev --to <address>`; `bin/set-person-email.sh` for ADMIN; then ask for a
+  link.
+- **Tests:** `email_api_test` (9), and one more test in `test/endpoint/passkeys.test.mjs` (10). That one
+  checks the refusal while email is off, and the answers and limits when it is on. Both forms passed: for
+  the second, `email_api` was compiled for a few minutes without its check for the credential.
+- **Tests send nothing.** `email_api_test` keeps messages in memory and rolls back. The test people of
+  the endpoint tests have `.test` addresses, which `email_api` refuses to send to.
+- **The daily limit can be used up by a stranger** who knows a few people's addresses: 3 links an hour
+  for each. Later emails, including passkey notices, then wait, for up to 24 hours.
 
 ## Spec-patch 14: identity path built, batches deferred
 

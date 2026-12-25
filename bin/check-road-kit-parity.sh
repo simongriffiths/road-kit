@@ -122,6 +122,13 @@ SHARED_FILES=(
   # db/indexes/passkey_credentials_principal.create.sql  db/indexes/passkey_credentials_principal.drop.sql
   # db/package_specs/passkey_api.pks            db/package_bodies/passkey_api.pkb
   # db/package_specs/passkey_api_test.pks       db/package_bodies/passkey_api_test.pkb
+  # db/tables/email_queue.create.sql            db/tables/email_queue.drop.sql
+  # db/indexes/email_queue_principal.create.sql db/indexes/email_queue_principal.drop.sql
+  # db/package_specs/email_api.pks              db/package_bodies/email_api.pkb
+  # db/package_specs/email_api_test.pks         db/package_bodies/email_api_test.pkb
+  # db/jobs/road_send_email.create.sql          db/jobs/road_send_email.drop.sql
+  # bin/set-mail-credential.sh                  bin/send-test-email.sh
+  # bin/grant-email-privileges.sh               bin/set-person-email.sh
   # bin/add-person.sh                           bin/make-setup-link.sh
   # test/endpoint/passkeys.endpoint.sh          test/endpoint/passkeys.test.mjs
 

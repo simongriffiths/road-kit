@@ -51,6 +51,9 @@ prompt === full deploy ===
 @bin/sql/log BEGIN deploy/create/80_standalone.generated.sql
 @deploy/create/80_standalone.generated.sql
 @bin/sql/log END deploy/create/80_standalone.generated.sql
+@bin/sql/log BEGIN deploy/create/85_jobs.sql
+@deploy/create/85_jobs.sql
+@bin/sql/log END deploy/create/85_jobs.sql
 @bin/sql/log BEGIN deploy/create/90_rest.sql
 @deploy/create/90_rest.sql
 @bin/sql/log END deploy/create/90_rest.sql

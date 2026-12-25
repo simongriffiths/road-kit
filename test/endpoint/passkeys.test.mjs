@@ -108,12 +108,18 @@ ${insertLink(linkTwo, 'TEST_PASSKEY_TWO', 60)}
 ${insertLink(linkOld, 'TEST_PASSKEY_ONE', -1)}
 commit;`);
 
+const EMAIL_ON = (await call('GET', `${AUTH_BASE_URL}/jwt-auth/methods`)).json.email;
+assert.equal(typeof EMAIL_ON, 'boolean');
+// How many emails of a kind the database holds for a person, in any state.
+const queued = (kind, subject) => Number(/^COUNT=(\d+)/m.exec(sql(`select 'COUNT=' || count(*) from email_queue q
+  join road_principals p on p.principal_id = q.principal_id where q.kind = '${kind}' and p.subject = '${subject}';`))[1]);
+
 let one; let two; let tokenOne; let tokenTwo; let extraId;
 
 await test('a setup link adds a passkey and signs the person in', async () => {
   const options = await pub('setup/challenge', { link: linkOne });
   assert.equal(options.status, 200, options.text);
-  assert.equal(options.json.user.name, 'TEST_PASSKEY_ONE');
+  assert.equal(options.json.user.name, 'test_passkey_one@road-kit.test');
   one = newPasskey(options.json, { link: linkOne, name: 'First' });
   tokenOne = isToken(await pub('setup/passkey', one.body));
   const mine = await as(tokenOne)('GET', '');
@@ -195,7 +201,7 @@ commit;`);
 
 await test('with passwords off, the right password gets the answer for a wrong one', async () => {
   const methods = await call('GET', `${AUTH_BASE_URL}/jwt-auth/methods`);
-  assert.deepEqual(methods.json, { password: false, passkey: true, passkey_domain: new URL(ORIGIN).hostname });
+  assert.deepEqual(methods.json, { password: false, passkey: true, passkey_domain: new URL(ORIGIN).hostname, email: EMAIL_ON });
   const right = await pub('login', { username: 'TEST_PASSKEY_ONE', password: PASSKEY_TEST_PASSWORD });
   const wrong = await pub('login', { username: 'TEST_PASSKEY_ONE', password: 'not-the-password' });
   assert.equal(right.status, 401);
@@ -208,6 +214,31 @@ await test('a suspended person is refused', async () => {
   refused(await pub('passkey/login', signIn(two, await signinOptions())), 'NOT_ACTIVE');
   assert.equal((await as(tokenTwo)('GET', '')).status, 401);
 });
+
+if (EMAIL_ON) {
+  // TEST_PASSKEY_TWO is suspended by now.
+  await test('asking for an email link says the same to everyone, and queues at most 3 an hour', async () => {
+    const answers = [];
+    for (const email of ['TEST_PASSKEY_ONE@road-kit.test', 'nobody@road-kit.test', 'test_passkey_two@road-kit.test', 'x',
+      ...Array(3).fill('test_passkey_one@road-kit.test')]) {
+      const res = await pub('setup/email', { email });
+      assert.equal(res.status, 200, res.text);
+      answers.push(res.text);
+    }
+    assert.equal(new Set(answers).size, 1);
+    assert.equal(queued('setup_link', 'TEST_PASSKEY_ONE'), 3);
+    assert.equal(queued('setup_link', 'TEST_PASSKEY_TWO'), 0);
+    assert.equal(queued('passkey_added', 'TEST_PASSKEY_ONE'), 2); // one from the link, one while signed in
+    assert.equal((await pub('setup/email', {})).status, 400);
+  });
+} else {
+  await test('with email off, asking for an email link is refused', async () => {
+    const res = await pub('setup/email', { email: 'test_passkey_one@road-kit.test' });
+    assert.equal(res.status, 403, res.text);
+    assert.equal(res.json.error, 'email_off');
+    assert.equal(queued('setup_link', 'TEST_PASSKEY_ONE') + queued('passkey_added', 'TEST_PASSKEY_ONE'), 0);
+  });
+}
 
 await test('the database holds the reason for each refusal', async () => {
   const out = sql(`select 'REASON=' || json_value(rejections, '$[0].rule_id') from road_decisions
