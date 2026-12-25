@@ -152,5 +152,5 @@ back. The mail server accepted a test email after that.
 
 **What is needed from Simon**
 
-- The test in section 6: receive a setup link, and use it on his iPhone and his Mac. The first test email
-  arrived in Gmail's spam folder. The result for iCloud is not known yet.
+- The test in section 6: receive a setup link, and use it on his iPhone and his Mac. The first emails
+  arrived in the junk folders of Gmail and iCloud, although SPF, DKIM and DMARC passed at iCloud.

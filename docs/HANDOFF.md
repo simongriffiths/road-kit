@@ -81,12 +81,14 @@ shows the DKIM key as active, and a DMARC record (`p=none`) was added on 25 Dece
   25 December, and sending works without it. To change the password, give it again for as long as
   `bin/set-mail-credential.sh` runs (`admin/README.md`). `DBMS_CREDENTIAL` did not work: it failed with
   ORA-27486, although `grant create credential` reported success.
-- **Where emails arrive:** the first test email went to Gmail's spam folder. The result for iCloud is
-  not known yet.
+- **Emails arrive in junk, so this is not ready for real people.** On 25 December, test emails with no
+  link in the text went to junk at Gmail and iCloud, and so did a setup email at iCloud. The setup email's
+  headers show that SPF, DKIM and DMARC all passed at iCloud. The cause is not known. To try: a real app
+  name, links on `simongriffiths.io`, and another mail service (host, sender and credential are settings).
 - **Unsubscribe:** OCI adds a one-click unsubscribe link to an email that has no `https` address of its own
   in `List-Unsubscribe`. Anyone who presses it gets no more email from the whole tenancy, setup links
   included. So each email names `/jwt-auth/emails`, a page that says there is no mailing list to leave.
-  Whether OCI leaves a real email alone now has not been checked: look at the headers of one that arrived.
+  The headers of a setup email received at iCloud on 25 December had only our address, so OCI left it alone.
 - **Still to run** since the unsubscribe change: `bin/run-endpoint-tests.sh` and
   `bin/run-browser-smoke.sh`. They were left out because Simon was testing on dev, and they delete refused
   passkey records and turn password sign-in off for a short time.
