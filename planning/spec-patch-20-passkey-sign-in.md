@@ -2,7 +2,8 @@
 
 **Applies to:** the `ords_local_jwt_scaffold` profile (`spec/authentication-spec-v1.md` section 11),
 the sign-in page and account menu of `hello_world`, and the contract.
-**Status:** draft for Simon to read, 25 December 2026. Not agreed, and nothing is built.
+**Status:** agreed by Simon, 25 December 2026. Part 1 of section 9 (passkeys and script-made links) is
+approved for building. Part 2 (email) is not started.
 **Based on:** the road-auth spike, `../road-auth/docs/RESULTS.md`. An Oracle database checked a real
 passkey from an iPhone, in PL/SQL.
 
