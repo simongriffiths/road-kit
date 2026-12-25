@@ -89,7 +89,7 @@ cleanup_browser_principal() {
 whenever sqlerror exit failure rollback
 delete from road_decisions
  where decision_id > ${PASSKEY_FIRST_DECISION} and principal_id is null
-   and action_id in ('passkeys.signin', 'passkeys.setup');
+   and action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit');
 commit;
 SQL
   fi

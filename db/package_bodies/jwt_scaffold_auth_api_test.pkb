@@ -83,9 +83,8 @@ create or replace package body jwt_scaffold_auth_api_test as
     return l_body;
   end login_body;
 
-  procedure attempt(
-    p_username    in  varchar2,
-    p_password    in  varchar2,
+  procedure attempt_body(
+    p_body        in  clob,
     p_status      out number,
     p_error       out varchar2,
     p_token       out varchar2
@@ -96,7 +95,7 @@ create or replace package body jwt_scaffold_auth_api_test as
     l_error_desc varchar2(4000);
   begin
     jwt_scaffold_auth_api.authenticate_json(
-      p_body              => login_body(p_username, p_password),
+      p_body              => p_body,
       p_access_token      => p_token,
       p_token_type        => l_token_type,
       p_expires_in        => l_expires_in,
@@ -105,6 +104,17 @@ create or replace package body jwt_scaffold_auth_api_test as
       p_error_description => l_error_desc,
       p_http_status       => p_status
     );
+  end attempt_body;
+
+  procedure attempt(
+    p_username    in  varchar2,
+    p_password    in  varchar2,
+    p_status      out number,
+    p_error       out varchar2,
+    p_token       out varchar2
+  ) is
+  begin
+    attempt_body(login_body(p_username, p_password), p_status, p_error, p_token);
   end attempt;
 
   -- Decodes the sub claim, so the test asserts what the token SAYS rather than what the code was
@@ -496,6 +506,38 @@ create or replace package body jwt_scaffold_auth_api_test as
     assert_eq('long username status', '400', to_char(l_status));
   end test_overlong_values_are_400;
 
+  -- Anyone can send these, so none may reach ERROR_LOG: a 500 is what writes a row there.
+  procedure test_bad_bodies_are_400 is
+    type t_bodies is table of clob;
+    l_bodies t_bodies := t_bodies(null, empty_clob(), 'x', '[]', '1', '{"username":1,"password":[]}');
+    l_big    clob := '{"password":"x","username":"';
+    l_status number;
+    l_error  varchar2(4000);
+    l_token  varchar2(32767);
+  begin
+    for i in 1 .. 2 loop
+      l_big := l_big || rpad('x', 30000, 'x');
+    end loop;
+    l_bodies.extend;
+    l_bodies(l_bodies.count) := l_big || '"}';
+    for i in 1 .. l_bodies.count loop
+      attempt_body(l_bodies(i), l_status, l_error, l_token);
+      assert_eq('body ' || i, '400 invalid_request', l_status || ' ' || l_error);
+    end loop;
+  end test_bad_bodies_are_400;
+
+  procedure test_old_counts_go is
+    l_count number;
+  begin
+    from_source('203.0.113.1');
+    fail_times('ZZ_NO_SUCH_PRINCIPAL', 1);
+    update jwt_scaffold_login_failures set updated_at = systimestamp - interval '61' minute
+     where username = 'ZZ_NO_SUCH_PRINCIPAL';
+    fail_times('ZZ_ALSO_NO_SUCH_PRINCIPAL', 1);
+    select count(*) into l_count from jwt_scaffold_login_failures where username = 'ZZ_NO_SUCH_PRINCIPAL';
+    assert_eq('gone after an hour', '0', to_char(l_count));
+  end test_old_counts_go;
+
   -- spec-patch-20. The right password gets exactly what a wrong one gets.
   procedure test_password_sign_in_switched_off is
     l_status number;
@@ -555,6 +597,8 @@ create or replace package body jwt_scaffold_auth_api_test as
         when 'lock_unknown' then test_unknown_username_locks_the_same_way;
         when 'dummy_hash'   then test_unknown_username_is_hashed;
         when 'overlong'     then test_overlong_values_are_400;
+        when 'bad_bodies'   then test_bad_bodies_are_400;
+        when 'old_counts'   then test_old_counts_go;
         when 'pw_off'       then test_password_sign_in_switched_off;
         when 'pw_unset'     then test_password_works_without_the_setting;
       end case;
@@ -589,6 +633,8 @@ create or replace package body jwt_scaffold_auth_api_test as
     run('test_unknown_username_locks_the_same_way', 'lock_unknown');
     run('test_unknown_username_is_hashed', 'dummy_hash');
     run('test_overlong_values_are_400', 'overlong');
+    run('test_bad_bodies_are_400', 'bad_bodies');
+    run('test_old_counts_go', 'old_counts');
     run('test_password_sign_in_switched_off', 'pw_off');
     run('test_password_works_without_the_setting', 'pw_unset');
 

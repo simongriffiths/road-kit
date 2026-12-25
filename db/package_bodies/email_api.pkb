@@ -4,6 +4,8 @@ create or replace package body email_api as
   c_setup_link    constant varchar2(20) := 'setup_link';
   c_passkey_added constant varchar2(20) := 'passkey_added';
   c_links_an_hour constant pls_integer := 3;
+  c_links_a_day   constant pls_integer := 5;
+  c_links_share   constant number := 0.8;
   c_max_attempts  constant pls_integer := 4;
   c_batch         constant pls_integer := 10;
   c_timeout_secs  constant pls_integer := 20;
@@ -280,12 +282,15 @@ create or replace package body email_api as
     end if;
   end save;
 
-  -- Claims the email that has waited longest, or returns null. The attempt is counted and saved before
-  -- sending starts, so a session that dies while sending cannot try for ever.
-  function claim return number is
+  -- Claims the email that has waited longest, or returns null. Without p_links it passes over setup
+  -- links. The attempt is counted and saved before sending starts, so a session that dies while sending
+  -- cannot try for ever.
+  function claim(p_links in boolean) return number is
+    l_links varchar2(1) := case when p_links then 'Y' else 'N' end;
     cursor c_due is
       select email_id, attempts from email_queue
        where state = 'QUEUED' and next_attempt_at <= systimestamp
+         and (l_links = 'Y' or kind != c_setup_link)
        order by next_attempt_at, email_id
          for update skip locked;
     l_due c_due%rowtype;
@@ -307,6 +312,7 @@ create or replace package body email_api as
   procedure send_queue is
     l_id    number;
     l_sent  number;
+    l_links number;
     l_error varchar2(500 char);
   begin
     if not g_testing then
@@ -314,17 +320,21 @@ create or replace package body email_api as
     end if;
     delete from email_queue where created_at < systimestamp - interval '7' day;
     update email_queue
-       set state = 'FAILED', last_error = nvl(last_error, 'Not sent within 24 hours')
-     where state = 'QUEUED' and created_at < systimestamp - interval '24' hour;
+       set state = 'FAILED',
+           last_error = nvl(last_error, 'Not sent within ' || case kind when c_setup_link then '1 hour' else '24 hours' end
+                                        || ': the daily limit was reached, or email was off')
+     where state = 'QUEUED'
+       and created_at < systimestamp - case kind when c_setup_link then interval '1' hour else interval '24' hour end;
     save;
     if not is_on then
-      return;   -- the emails wait, up to 24 hours
+      return;   -- the emails wait: a setup link for 1 hour, a notice for 24
     end if;
 
     for i in 1 .. c_batch loop
-      select count(*) into l_sent from email_queue where sent_at > systimestamp - interval '24' hour;
+      select count(*), count(case when kind = c_setup_link then 1 end) into l_sent, l_links
+        from email_queue where sent_at > systimestamp - interval '24' hour;
       exit when l_sent >= daily_limit;
-      l_id := claim;
+      l_id := claim(p_links => l_links < greatest(1, floor(daily_limit * c_links_share)));
       exit when l_id is null;
       savepoint email_send_one;
       begin
@@ -364,6 +374,7 @@ create or replace package body email_api as
     l_email  varchar2(4000);
     l_id     number;
     l_count  number;
+    l_hour   number;
   begin
     if passkey_api.domain is null then
       p_status := 403;
@@ -402,9 +413,10 @@ create or replace package body email_api as
     if l_count = 1 then
       -- Requests for one person take turns, so that two at once cannot both be the third.
       select principal_id into l_id from road_principals where principal_id = l_id for update;
-      select count(*) into l_count from email_queue
-       where principal_id = l_id and kind = c_setup_link and created_at > systimestamp - interval '1' hour;
-      if l_count < c_links_an_hour then
+      select count(*), count(case when created_at > systimestamp - interval '1' hour then 1 end) into l_count, l_hour
+        from email_queue
+       where principal_id = l_id and kind = c_setup_link and created_at > systimestamp - interval '24' hour;
+      if l_hour < c_links_an_hour and l_count < c_links_a_day then
         insert into email_queue (kind, principal_id) values (c_setup_link, l_id);
       end if;
     end if;

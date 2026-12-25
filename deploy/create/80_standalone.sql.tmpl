@@ -139,7 +139,7 @@ select c.k, null, c.d from (
   select 'email.sender_name', 'Name of the app, as the sender''s name and in the text of the emails.' from dual union all
   select 'email.credential', 'Name of the credential that holds the mail server''s user name and password, saved by bin/set-mail-credential.sh.' from dual union all
   select 'email.setup_url', 'Address of the page that a setup link in an email opens. It must be on an address in passkey.origins.' from dual union all
-  select 'email.daily_limit', 'Most emails this app sends in 24 hours, 1 to 99. OCI allows 100 a day for the whole tenancy, so apps share it.' from dual
+  select 'email.daily_limit', 'Most emails this app sends in 24 hours, 1 to 99. Setup links may use 80 percent of it. OCI allows 100 a day for the whole tenancy, so apps share it.' from dual
 ) c
  where not exists (select 1 from road_config where config_key = c.k);
 update road_config set config_value = '@@ROAD_EMAIL_HOST@@' where config_key = 'email.host' and config_value is null;

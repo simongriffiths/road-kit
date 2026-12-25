@@ -44,7 +44,7 @@ before the person can ask for a link. People cannot register themselves.
 1. The database makes a random value for the link and stores only its hash.
 2. The link lasts 1 hour, works once, and allows only one thing: adding a passkey for that person.
    Opening the page does not use it up, because some mail systems open links to check them.
-3. A person can be sent 3 links an hour.
+3. A person can be sent 3 links an hour and 5 in 24 hours. Links may use 80% of the day's emails.
 4. The person gets a second email whenever a passkey is added, so they notice one they did not add.
 
 **Sending email:** road-blogger already has PL/SQL that sends through OCI Email Delivery

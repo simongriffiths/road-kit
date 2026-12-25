@@ -175,6 +175,14 @@ create or replace package body email_api_test as
     update email_queue set created_at = systimestamp - interval '61' minute;
     queue_link('one@road-kit.test');
     assert_eq('an hour later', '4', emails);
+    assert_eq('fifth today', l_known, ask_for('one@road-kit.test'));
+    assert_eq('sixth today', l_known, ask_for('one@road-kit.test'));
+    assert_eq('5 a day', '5', emails);
+    queue_link('two@road-kit.test');
+    assert_eq('others are not affected', '6', emails);
+    update email_queue set created_at = systimestamp - interval '25' hour;
+    queue_link('one@road-kit.test');
+    assert_eq('a day later', '7', emails);
     for s in (select column_value body from table(sys.odcivarchar2list('{}', 'x', '[]', '{"email":" "}'))) loop
       assert_true('bad body ' || s.body, ask(s.body) like '400 %');
     end loop;
@@ -247,6 +255,46 @@ create or replace package body email_api_test as
     email_api.send_queue;
     assert_eq('a day later', 'SENT 1', queued('ZZ_EM_TWO'));
   end test_daily_limit;
+
+  -- Of a limit of 5, setup links may use 4.
+  procedure test_links_leave_room_for_notices is
+    l_one   number := principal_of('ZZ_EM_ONE');
+    l_two   number := principal_of('ZZ_EM_TWO');
+    l_error email_queue.last_error%type;
+
+    function state_of(p_kind in varchar2) return varchar2 is
+      l_out varchar2(100);
+    begin
+      select state || ' ' || attempts into l_out from email_queue where principal_id = l_two and kind = p_kind;
+      return l_out;
+    end state_of;
+  begin
+    set_config('email.daily_limit', '5');
+    insert into email_queue (kind, principal_id, state, sent_at)
+    select 'setup_link', l_one, 'SENT', systimestamp from dual connect by level <= 4;
+    queue_link('two@road-kit.test');
+    update email_queue set next_attempt_at = systimestamp - interval '1' minute where principal_id = l_two;
+    email_api.queue_passkey_added(l_two);
+    email_api.send_queue;
+    assert_eq('the link waits', 'QUEUED 0', state_of('setup_link'));
+    assert_eq('the notice behind it is sent', 'SENT 1', state_of('passkey_added'));
+    email_api.queue_passkey_added(l_one);
+    email_api.send_queue;
+    select max(state) into l_error from email_queue where principal_id = l_one and kind = 'passkey_added';
+    assert_eq('the whole limit is used', 'QUEUED', l_error);
+    update email_queue set created_at = systimestamp - interval '61' minute where state = 'QUEUED';
+    email_api.send_queue;
+    assert_eq('the link is given up after an hour', 'FAILED 0', state_of('setup_link'));
+    select last_error into l_error from email_queue where principal_id = l_two and kind = 'setup_link';
+    assert_true('says why', l_error like 'Not sent within 1 hour%daily limit%');
+    assert_eq('with no link made', '0', links_of('ZZ_EM_TWO'));
+    select max(state) into l_error from email_queue where principal_id = l_one and kind = 'passkey_added';
+    assert_eq('the notice still waits', 'QUEUED', l_error);
+    update email_queue set created_at = systimestamp - interval '25' hour where state = 'QUEUED';
+    email_api.send_queue;
+    select max(state || ' ' || last_error) into l_error from email_queue where principal_id = l_one and kind = 'passkey_added';
+    assert_true('until a day has passed', l_error like 'FAILED Not sent within 24 hours%');
+  end test_links_leave_room_for_notices;
 
   -- Adds a passkey with a link, as the browser does.
   procedure add_passkey(p_subject in varchar2) is
@@ -395,6 +443,7 @@ create or replace package body email_api_test as
       when 'test_setup_email'                then test_setup_email;
       when 'test_retry_then_failed'          then test_retry_then_failed;
       when 'test_daily_limit'                then test_daily_limit;
+      when 'test_links_leave_room_for_notices' then test_links_leave_room_for_notices;
       when 'test_passkey_added'              then test_passkey_added;
       when 'test_headers_cannot_be_added'    then test_headers_cannot_be_added;
       when 'test_unsubscribe_header'         then test_unsubscribe_header;
@@ -422,7 +471,8 @@ create or replace package body email_api_test as
     g_fail := 0;
     for t in (select column_value name from table(sys.odcivarchar2list(
                 'test_on_only_when_ready', 'test_same_answer_for_everyone', 'test_setup_email',
-                'test_retry_then_failed', 'test_daily_limit', 'test_passkey_added',
+                'test_retry_then_failed', 'test_daily_limit',
+                'test_links_leave_room_for_notices', 'test_passkey_added',
                 'test_headers_cannot_be_added', 'test_unsubscribe_header', 'test_about_page', 'test_old_rows_go', 'test_test_addresses_get_nothing'))) loop
       run(t.name);
     end loop;

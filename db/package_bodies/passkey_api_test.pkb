@@ -64,6 +64,13 @@ create or replace package body passkey_api_test as
     end if;
   end set_config;
 
+  -- Makes every recorded public refusal older, until the rollback.
+  procedure age_refusals(p_by in interval day to second) is
+  begin
+    update road_decisions set decided_at = decided_at - p_by
+     where principal_id is null and action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit');
+  end age_refusals;
+
   -- ONE and TWO may manage their passkeys. PLAIN has no permission. AGENT belongs to ONE.
   procedure fixtures is
     l_owner number;
@@ -72,6 +79,9 @@ create or replace package body passkey_api_test as
     select issuer into g_issuer from user_ords_jwt_profile;
     set_config('passkey.domain', c_domain);
     set_config('passkey.origins', 'https://other.test, ' || c_origin);
+    -- Refusals that really happened, and those of the test before, must not count towards the limits.
+    -- Only this session sees the change, and it is rolled back.
+    age_refusals(interval '2' day);
     for s in (select column_value subject from table(sys.odcivarchar2list('ZZ_PK_ONE', 'ZZ_PK_TWO', 'ZZ_PK_PLAIN', 'ZZ_PK_AGENT'))) loop
       insert into road_principals (issuer, subject, display_name, status)
       values (g_issuer, s.subject, 'Passkey test ' || s.subject, 'ACTIVE');
@@ -302,6 +312,85 @@ create or replace package body passkey_api_test as
     refused_signin('SIGNATURE', response(signin_challenge, 'webauthn.get', p_id => 'QUJD'));
   end test_keys_and_signature;
 
+  -- 20 an hour and 100 in 24 hours are recorded. The rest are refused in the same way.
+  procedure test_limit_on_recorded_refusals is
+    l_link  varchar2(43) := make_link('ZZ_PK_ONE');
+    l_owner number := principal_of('ZZ_PK_ONE');
+    l_first number;
+    l_who   number := passkey_api.use_link(response(link_challenge(l_link), p_link => l_link, p_id => 'QUJD'));
+
+    -- These name ONE in record_ids, so a real refusal at the same moment is not counted or deleted.
+    procedure refuse_some(p_times in number) is
+    begin
+      for i in 1 .. p_times loop
+        assert_eq('refused', null, passkey_api.sign_in(response(signin_challenge, 'webauthn.get', p_id => 'QUJD')));
+      end loop;
+    end refuse_some;
+
+    function recorded return number is
+      l_count number;
+    begin
+      select count(*) into l_count from road_decisions
+       where decision_id > l_first and action_id = 'passkeys.signin' and principal_id is null
+         and json_value(record_ids, '$[0]' returning number) = l_owner;
+      return l_count;
+    end recorded;
+
+    function limit_rows return number is
+      l_count number;
+    begin
+      select count(*) into l_count from road_decisions
+       where decision_id > l_first and action_id = 'passkeys.limit';
+      return l_count;
+    end limit_rows;
+
+    procedure own_rows_to_delete is
+    begin
+      for r in (select decision_id from road_decisions
+                 where decision_id > l_first and principal_id is null
+                   and (action_id = 'passkeys.limit'
+                        or json_value(record_ids, '$[0]' returning number) = l_owner)) loop
+        g_refusals.extend;
+        g_refusals(g_refusals.count) := r.decision_id;
+      end loop;
+    end own_rows_to_delete;
+  begin
+    select nvl(max(decision_id), 0) into l_first from road_decisions;
+    refuse_some(20);
+    assert_eq('all recorded', '20 0', recorded || ' ' || limit_rows);
+    refuse_some(5);
+    assert_eq('no more in this hour', '20 1', recorded || ' ' || limit_rows);
+    be('ZZ_PK_ONE');
+    assert_eq('a signed-in person', 'PASSKEY_REFUSED', rule(add(response(b64url(dbms_crypto.randombytes(32))))));
+    road_ctx_pkg.end_request;
+    for i in 1 .. 4 loop
+      age_refusals(interval '61' minute);
+      refuse_some(20);
+    end loop;
+    assert_eq('hours later', '100 1', recorded || ' ' || limit_rows);
+    age_refusals(interval '61' minute);
+    refuse_some(3);
+    assert_eq('no more in this day', '100 2', recorded || ' ' || limit_rows);
+    age_refusals(interval '24' hour);
+    refuse_some(1);
+    assert_eq('a day later', '101 2', recorded || ' ' || limit_rows);
+    own_rows_to_delete;
+  exception
+    when others then
+      own_rows_to_delete;
+      raise;
+  end test_limit_on_recorded_refusals;
+
+  procedure test_expired_challenges_go is
+    l_text  varchar2(100) := signin_challenge;
+    l_count number;
+  begin
+    update passkey_challenges set expires_at = systimestamp - interval '1' second;
+    l_text := signin_challenge;
+    select count(*) into l_count from passkey_challenges;
+    assert_eq('only the new one is left', '1', l_count);
+  end test_expired_challenges_go;
+
   procedure test_own_passkeys_only is
     l_key  varchar2(60) := new_text('k');
     l_body clob;
@@ -357,6 +446,8 @@ create or replace package body passkey_api_test as
       when 'test_challenge_rules'            then test_challenge_rules;
       when 'test_response_checks'            then test_response_checks;
       when 'test_keys_and_signature'         then test_keys_and_signature;
+      when 'test_limit_on_recorded_refusals' then test_limit_on_recorded_refusals;
+      when 'test_expired_challenges_go'      then test_expired_challenges_go;
       when 'test_own_passkeys_only'          then test_own_passkeys_only;
       when 'test_permission_and_wrong_calls' then test_permission_and_wrong_calls;
     end case;
@@ -381,7 +472,8 @@ create or replace package body passkey_api_test as
     for t in (select column_value name from table(sys.odcivarchar2list(
                 'test_off_without_a_domain', 'test_link_adds_one_passkey', 'test_bad_links_are_refused',
                 'test_links_are_for_active_people', 'test_challenge_rules', 'test_response_checks',
-                'test_keys_and_signature', 'test_own_passkeys_only', 'test_permission_and_wrong_calls'))) loop
+                'test_keys_and_signature', 'test_limit_on_recorded_refusals', 'test_expired_challenges_go',
+                'test_own_passkeys_only', 'test_permission_and_wrong_calls'))) loop
       run(t.name);
     end loop;
     delete from road_decisions where decision_id in (select column_value from table(g_refusals));

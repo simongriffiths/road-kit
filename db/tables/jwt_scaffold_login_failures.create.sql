@@ -36,4 +36,4 @@ comment on column jwt_scaffold_login_failures.failed_count is
 comment on column jwt_scaffold_login_failures.locked_until is
   'Logins for this pair are refused, without checking the password, until this time. Null, or a time in the past, means the pair is not locked.';
 comment on column jwt_scaffold_login_failures.updated_at is
-  'When the row was last written. A row not written for a day and not locked is deleted at the next login attempt. A successful login deletes its pair''s row.';
+  'When the row was last written. A row not written for an hour and not locked is deleted at the next login attempt. A successful login deletes its pair''s row.';

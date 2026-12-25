@@ -36,13 +36,13 @@ comment on column email_queue.kind is
 comment on column email_queue.principal_id is
   'The person it is for. Their address is read from road_principals when it is sent. Deleting the principal deletes the row.';
 comment on column email_queue.state is
-  'QUEUED: waiting for its first or next attempt. SENT: the mail server accepted it. FAILED: given up, after 4 attempts or 24 hours.';
+  'QUEUED: waiting for its first or next attempt. SENT: the mail server accepted it. FAILED: given up, after 4 attempts, or after 1 hour for a setup link and 24 hours for a notice.';
 comment on column email_queue.attempts is
   'How many times sending has been started.';
 comment on column email_queue.next_attempt_at is
   'Earliest time of the next attempt, while QUEUED.';
 comment on column email_queue.created_at is
-  'When the email was asked for. The limit of 3 setup links an hour counts from this.';
+  'When the email was asked for. The limits of 3 setup links an hour and 5 in 24 hours count from this.';
 comment on column email_queue.sent_at is
   'When the mail server accepted it. The daily limit counts these.';
 comment on column email_queue.last_error is

@@ -11,6 +11,9 @@ prompt === deploy indexes ===
 @bin/sql/log BEGIN db/indexes/road_decisions_idempotency.create.sql
 @db/indexes/road_decisions_idempotency.create.sql
 @bin/sql/log END db/indexes/road_decisions_idempotency.create.sql
+@bin/sql/log BEGIN db/indexes/road_decisions_passkey_refused.create.sql
+@db/indexes/road_decisions_passkey_refused.create.sql
+@bin/sql/log END db/indexes/road_decisions_passkey_refused.create.sql
 @bin/sql/log BEGIN db/indexes/road_agents_owner.create.sql
 @db/indexes/road_agents_owner.create.sql
 @bin/sql/log END db/indexes/road_agents_owner.create.sql

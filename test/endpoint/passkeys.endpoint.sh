@@ -20,16 +20,25 @@ source "${PROJECT_ROOT}/bin/test-principals.sh"
 
 # Their addresses end in .test, a domain reserved for tests, and email_api never sends to one. So the
 # emails these tests ask for are queued and tried by the real job, and none leaves the database.
+# The database records at most 20 public refusals an hour and 100 in 24 hours (passkey_api). ROOM is how
+# many it will still record, after the ones that really happened, and the test expects no more than that.
+# The cleanup takes this run's refusals out again, so runs do not use up the room.
 PEOPLE=(TEST_PASSKEY_ONE TEST_PASSKEY_TWO)
 STATE="$(run_query <<'SQL' | tr -d ' \r' | sed -n 's/^STATE=//p'
 set heading off feedback off pagesize 0
 select 'STATE=' || (select nvl(max(decision_id), 0) from road_decisions) || '|'
-       || (select config_value from road_config where config_key = 'signin.password') from dual;
+       || (select config_value from road_config where config_key = 'signin.password') || '|'
+       || (select greatest(0, least(20 - count(case when decided_at > systimestamp - interval '1' hour then 1 end),
+                                    100 - count(*)))
+             from road_decisions
+            where principal_id is null and action_id in ('passkeys.signin', 'passkeys.setup')
+              and decided_at > systimestamp - interval '24' hour) from dual;
 SQL
 )"
-[[ "${STATE}" =~ ^[0-9]+\|(on|off)?$ ]] || { echo "[FAIL] could not read signin.password" >&2; exit 1; }
+[[ "${STATE}" =~ ^[0-9]+\|(on|off)?\|[0-9]+$ ]] || { echo "[FAIL] could not read signin.password and road_decisions" >&2; exit 1; }
 export PASSKEY_FIRST_DECISION="${STATE%%|*}"
-PASSWORD_SETTING="${STATE#*|}"
+export PASSKEY_REFUSALS_ROOM="${STATE##*|}"
+PASSWORD_SETTING="${STATE#*|}"; PASSWORD_SETTING="${PASSWORD_SETTING%|*}"
 
 cleanup() {
   test_principals_run_sql >/dev/null 2>&1 <<SQL || echo "[FAIL] signin.password may still be off: it was '${PASSWORD_SETTING}'" >&2
@@ -38,7 +47,7 @@ update road_config set config_value = '${PASSWORD_SETTING}' where config_key = '
 -- Refusals of public calls name no principal, so the cleanup of the test people does not find them.
 delete from road_decisions
  where decision_id > ${PASSKEY_FIRST_DECISION} and principal_id is null
-   and action_id in ('passkeys.signin', 'passkeys.setup');
+   and action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit');
 commit;
 SQL
   test_principals_cleanup "${PEOPLE[@]}"

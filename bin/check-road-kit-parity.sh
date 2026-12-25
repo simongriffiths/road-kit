@@ -123,6 +123,7 @@ SHARED_FILES=(
   # db/package_specs/passkey_api.pks            db/package_bodies/passkey_api.pkb
   # db/package_specs/passkey_api_test.pks       db/package_bodies/passkey_api_test.pkb
   # db/tables/email_queue.create.sql            db/tables/email_queue.drop.sql
+  # db/indexes/road_decisions_passkey_refused.create.sql  db/indexes/road_decisions_passkey_refused.drop.sql
   # db/indexes/email_queue_principal.create.sql db/indexes/email_queue_principal.drop.sql
   # db/package_specs/email_api.pks              db/package_bodies/email_api.pkb
   # db/package_specs/email_api_test.pks         db/package_bodies/email_api_test.pkb

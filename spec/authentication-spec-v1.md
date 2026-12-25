@@ -399,7 +399,7 @@ delete from jwt_scaffold_login_failures where username = 'ADMIN';
 commit;
 ```
 
-A caller that changes its source address gets a new count, so the lockout slows guessing but does not replace a strong password.
+A caller that changes its source address gets a new count, so the lockout slows guessing but does not replace a strong password. A count that has not changed for an hour is deleted at the next sign-in attempt.
 
 ### 11.5.2 Passkeys and Setup Links (spec-patch-20)
 
@@ -442,8 +442,10 @@ The second command prints a link that lasts 1 hour and works once. Whoever has t
 
 **Email.** `email_api` emails a setup link to a person who asks for one, and tells a person when a passkey is added to their account. A request only adds a row to `email_queue`. The scheduler job `ROAD_SEND_EMAIL` runs every 15 seconds and sends it.
 
-- Asking for a link gets the same answer whether or not the address is known. Only one active person with that address, who is not an agent, gets an email, and at most 3 links an hour.
-- The job makes the link as it sends the email and stores only its hash. If sending fails, the link is taken back, and the next attempt makes a new one. There are 4 attempts, with waits of 1, 5 and 30 minutes, and none after 24 hours.
+- Asking for a link gets the same answer whether or not the address is known. Only one active person with that address, who is not an agent, gets an email. One person can be sent 3 links an hour and 5 in 24 hours.
+- The job makes the link as it sends the email and stores only its hash. If sending fails, the link is taken back, and the next attempt makes a new one. There are 4 attempts, with waits of 1, 5 and 30 minutes. A link that has not been sent 1 hour after it was asked for is given up, because by then the person has stopped waiting or asked again. A notice is given up after 24 hours. `last_error` says why.
+- Setup links may use 80% of `email.daily_limit`. The rest is kept for the notices about added passkeys, and a link that waits does not hold up a notice behind it.
+- **What remains possible:** someone who knows many people's addresses can ask for a link for each of them, and use up the links' share. With the default limit of 50 the share is 40 links, which is 8 people at 5 links each. Until older emails pass 24 hours, nobody else can get a link by email, and an administrator has to make one with `bin/make-setup-link.sh`. Notices are still sent. Someone who knows one person's address can also ask 5 times for that person, who then gets 5 emails and cannot ask for another until the oldest request is 24 hours old. There is no limit by IP address, because the app would have to store addresses, and behind Oracle's load balancer they may not be reliable.
 - An emailed link does not cancel the person's other links, because anyone can ask for one.
 - Rows are deleted after 7 days. They never hold an address, a link or any text of the email.
 - Every email has a `List-Unsubscribe` header with the address of `/jwt-auth/emails`. Without an `https` address there, OCI Email Delivery adds its own one-click unsubscribe link, and anyone who presses it gets no more email from the whole tenancy, setup links included. There is no mailing list, so the page only explains the emails. The address names no person, and there is no `List-Unsubscribe-Post` header.
@@ -458,7 +460,7 @@ The second command prints a link that lasts 1 hour and works once. Whoever has t
 | `email.sender_name` | The app's name, as the sender's name and in the text |
 | `email.credential` | The name of the credential with the mail server's user name and password |
 | `email.setup_url` | The page a setup link opens. It must be an `https` address in `passkey.origins` |
-| `email.daily_limit` | Most emails in 24 hours, 1 to 99, default 50. OCI allows 100 a day for the whole tenancy. When it is reached, emails wait |
+| `email.daily_limit` | Most emails in 24 hours, 1 to 99, default 50. OCI allows 100 a day for the whole tenancy. Setup links may use 80% of it. When it is reached, emails wait: links for up to 1 hour, notices for up to 24 |
 
 A deploy fills them when `road.config` has `EMAIL=on`, and does not change a value that is already there. To switch email on for a schema:
 
@@ -481,9 +483,11 @@ Every refused passkey sign-in gets the same 401. To see the reasons:
 ```sql
 select decided_at, action_id, json_value(rejections, '$[0].rule_id') as reason, record_ids
   from road_decisions
- where action_id in ('passkeys.signin', 'passkeys.setup')
+ where action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit')
  order by decision_id desc;
 ```
+
+Anyone can cause these rows, and `road_decisions` is never cleared, so at most 20 refusals an hour and 100 in 24 hours are recorded, for all callers together. Calls at the same moment can go a few rows over. Above the limit, calls are refused with the same answer and add no row, except one row an hour with the action `passkeys.limit`. While someone is causing many refusals, the reason for another person's refusal may therefore be missing. Refusals for a person who is signed in are always recorded.
 
 ### 11.6 Agents and API Keys (spec-patch-15)
 

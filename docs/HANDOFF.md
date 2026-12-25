@@ -52,7 +52,7 @@ December. Part 2, email, is below.
 - **To try it on a phone:** run `bin/add-person.sh` and `bin/make-setup-link.sh`, and open the link.
 - **The contract is now 0.2.0**, because passkeys add two actions and two views.
 - **Settings on dev:** the domain is the ORDS host in lower case. Password sign-in is on.
-- **Tests:** `passkey_api_test` (9), two new tests in `jwt_scaffold_auth_api_test` (23), and
+- **Tests:** `passkey_api_test` (11), two new tests in `jwt_scaffold_auth_api_test` (25), and
   `test/endpoint/passkeys.test.mjs` (9), which makes real P-256 signatures, and
   `hello_world/e2e/passkeys.smoke.spec.ts` (6), run by `bin/run-browser-smoke.sh`. The endpoint test
   turns password sign-in off for a short time, so do not run it at the same time as
@@ -60,8 +60,11 @@ December. Part 2, email, is below.
 - **Deployed with** `00_full.sql`, `97_demo.sql` and `generated/96_contract.sql`, over the existing
   schema. The signing key did not change. The drop scripts are updated but have not been run.
 - **Existing sessions:** a token issued before this deploy does not reach `/passkeys/`. Sign in again.
-- **Open:** each refused public passkey call adds a row to `road_decisions`, which is never purged.
-  There is no limit on how many an anonymous caller can cause.
+- **Limit on recorded refusals:** refused public passkey calls add at most 20 rows an hour and 100 in 24
+  hours to `road_decisions`, which is never purged. Later calls get the same answer and add no row.
+- **Other tables that anyone can add to:** challenges are deleted after 5 minutes, when the next one is
+  made, and counts of wrong passwords after an hour. There is no limit on how many can be made in that
+  time. A malformed password sign-in now gets a 400 and no longer adds a row to `error_log`.
 
 ## Spec-patch 20: passkey sign-in, part 2 (email)
 
@@ -95,14 +98,15 @@ shows the DKIM key as active, and a DMARC record (`p=none`) was added on 25 Dece
 - **Not tested with a real email:** making a passkey from an emailed link, and the "passkey added" email.
   Simon opened the emailed link on his iPhone, which already had a passkey for the account and refused a
   second one, as it should. He chose to skip the test with the old passkey deleted.
-- **Tests:** `email_api_test` (11), and two more tests in `test/endpoint/passkeys.test.mjs` (11). One checks
+- **Tests:** `email_api_test` (12), and two more tests in `test/endpoint/passkeys.test.mjs` (11). One checks
   the page about emails. The other
   checks the refusal while email is off, and the answers and limits when it is on. Both forms passed: for
   the second, `email_api` was compiled for a few minutes without its check for the credential.
 - **Tests send nothing.** `email_api_test` keeps messages in memory and rolls back. The test people of
   the endpoint tests have `.test` addresses, which `email_api` refuses to send to.
-- **The daily limit can be used up by a stranger** who knows a few people's addresses: 3 links an hour
-  for each. Later emails, including passkey notices, then wait, for up to 24 hours.
+- **Limits on setup links:** 3 an hour and 5 in 24 hours for one person, and 80% of the daily limit for all
+  of them, so passkey notices are still sent. A link not sent within 1 hour is given up. Someone who knows
+  many addresses can still use up the links' share for a day.
 
 ## Spec-patch 14: identity path built, batches deferred
 

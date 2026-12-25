@@ -223,8 +223,10 @@ create or replace package body jwt_scaffold_auth_api as
     l_locked_until jwt_scaffold_login_failures.locked_until%type;
     l_principal_id number;
   begin
+    -- An hour, because anyone can add rows. It does not make guessing faster: the lock alone allows five
+    -- tries every c_lock_minutes, and waiting an hour for a new count allows four.
     delete from jwt_scaffold_login_failures
-     where updated_at < systimestamp - interval '1' day
+     where updated_at < systimestamp - interval '1' hour
        and (locked_until is null or locked_until < systimestamp);
 
     begin
@@ -424,9 +426,19 @@ create or replace package body jwt_scaffold_auth_api as
     p_error_description := null;
     p_http_status := 200;
 
-    l_payload := json_object_t.parse(p_body);
-    l_username := upper(trim(l_payload.get_string('username')));
-    l_password := l_payload.get_string('password');
+    -- Whatever is wrong with the body, it is the caller's mistake: a 400, and no row in ERROR_LOG,
+    -- which is never cleared.
+    begin
+      l_payload := json_object_t.parse(p_body);
+      l_username := upper(trim(l_payload.get_string('username')));
+      l_password := l_payload.get_string('password');
+    exception
+      when others then
+        p_error := 'invalid_request';
+        p_error_description := 'request body must be valid JSON';
+        p_http_status := 400;
+        return;
+    end;
 
     if l_username is null or l_password is null then
       p_error := 'invalid_request';
@@ -458,25 +470,19 @@ create or replace package body jwt_scaffold_auth_api as
     p_http_status := 200;
   exception
     when others then
-      if sqlcode in (-40441, -40587) then
-        p_error := 'invalid_request';
-        p_error_description := 'request body must be valid JSON';
-        p_http_status := 400;
-      else
-        -- A fixed message: the caller is not signed in, and database error text names objects.
-        -- The detail goes to ERROR_LOG.
-        error_api.handle_unknown(
-          p_sqlerrm     => sqlerrm,
-          p_backtrace   => dbms_utility.format_error_backtrace,
-          p_context     => 'jwt_scaffold_auth_api.authenticate_json',
-          p_status_code => l_log_status,
-          p_response    => l_log_body,
-          p_sqlcode     => sqlcode
-        );
-        p_error := 'server_error';
-        p_error_description := 'An unexpected error occurred';
-        p_http_status := 500;
-      end if;
+      -- A fixed message: the caller is not signed in, and database error text names objects.
+      -- The detail goes to ERROR_LOG.
+      error_api.handle_unknown(
+        p_sqlerrm     => sqlerrm,
+        p_backtrace   => dbms_utility.format_error_backtrace,
+        p_context     => 'jwt_scaffold_auth_api.authenticate_json',
+        p_status_code => l_log_status,
+        p_response    => l_log_body,
+        p_sqlcode     => sqlcode
+      );
+      p_error := 'server_error';
+      p_error_description := 'An unexpected error occurred';
+      p_http_status := 500;
   end authenticate_json;
 
   -- The answer to a passkey sign-in or setup. No principal means refused.

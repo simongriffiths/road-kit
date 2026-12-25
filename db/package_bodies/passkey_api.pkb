@@ -14,6 +14,8 @@ create or replace package body passkey_api as
   c_challenge_secs   constant pls_integer := 300;
   c_max_body         constant pls_integer := 20000;
   c_max_credential   constant pls_integer := 1364;
+  c_refusals_hour    constant pls_integer := 20;
+  c_refusals_day     constant pls_integer := 100;
   c_es256            constant pls_integer := -7;
 
   -- How every P-256 public key starts in SPKI DER form. The 64 bytes of the key itself follow.
@@ -53,9 +55,33 @@ create or replace package body passkey_api as
 
   -- Keeps the real reason for a public refusal. Autonomous (road_decision_api), so it outlives the
   -- rollback. There is no caller to name, so the person, when known, goes in record_ids.
+  -- Above the limits it writes nothing, except one row an hour that says so. It takes no lock, so calls
+  -- at the same moment can go a few rows over. The count reads only the last day's refusals, through the
+  -- index road_decisions_passkey_refused_ix: its where clause must match the index.
   procedure record_refusal(p_action in varchar2, p_reason in varchar2, p_principal_id in number) is
     l_outcome json;
+    l_hour    number;
+    l_day     number;
+    l_said    number;
   begin
+    select count(case when action_id != c_limit and decided_at > systimestamp - interval '1' hour then 1 end),
+           count(case when action_id != c_limit then 1 end),
+           count(case when action_id = c_limit and decided_at > systimestamp - interval '1' hour then 1 end)
+      into l_hour, l_day, l_said
+      from road_decisions
+     where case when principal_id is null
+                 and action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit')
+                then sys_extract_utc(decided_at) end > sys_extract_utc(systimestamp) - interval '24' hour;
+    if l_hour >= c_refusals_hour or l_day >= c_refusals_day then
+      if l_said = 0 then
+        l_outcome := road_surface_api.reject(
+          p_action_id  => c_limit,
+          p_rejections => road_decision_api.rejection('NOT_ALL_RECORDED',
+                            'The limit of ' || c_refusals_hour || ' refusals an hour or ' || c_refusals_day
+                            || ' in 24 hours was reached. Later ones are not recorded.', false));
+      end if;
+      return;
+    end if;
     l_outcome := road_surface_api.reject(
       p_action_id  => p_action,
       p_rejections => road_decision_api.rejection(upper(p_reason), 'Refused: ' || p_reason, false),

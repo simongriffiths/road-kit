@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const { AUTH_BASE_URL, ORDS_BASE_URL, PROJECT_ROOT, ROAD_ENV_NAME, PASSKEY_FIRST_DECISION, PASSKEY_TEST_PASSWORD } = process.env;
+const { AUTH_BASE_URL, ORDS_BASE_URL, PROJECT_ROOT, ROAD_ENV_NAME, PASSKEY_FIRST_DECISION, PASSKEY_REFUSALS_ROOM, PASSKEY_TEST_PASSWORD } = process.env;
 const ORIGIN = new URL(AUTH_BASE_URL).origin; // lower case, as a browser reports it
 const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest();
@@ -251,12 +251,19 @@ await test('the page about emails answers GET and a one-click unsubscribe POST a
   assert.equal(await post.text(), page.text);
 });
 
+// Only as many as the database still records. Someone else's refusal in between does no harm.
 await test('the database holds the reason for each refusal', async () => {
+  const expected = refusals.slice(0, Number(PASSKEY_REFUSALS_ROOM));
+  if (expected.length < refusals.length) {
+    console.log(`[INFO] the limit on recorded refusals leaves room for ${expected.length} of ${refusals.length}`);
+  }
   const out = sql(`select 'REASON=' || json_value(rejections, '$[0].rule_id') from road_decisions
  where decision_id > ${Number(PASSKEY_FIRST_DECISION)} and principal_id is null
    and action_id in ('passkeys.signin', 'passkeys.setup') order by decision_id;`);
   const reasons = [...out.matchAll(/^REASON=(\w+)/gm)].map((m) => m[1]);
-  assert.deepEqual(reasons, refusals);
+  let next = 0;
+  for (const reason of reasons) if (reason === expected[next]) next += 1;
+  assert.equal(next, expected.length, `recorded: ${reasons}; expected, in this order: ${expected}`);
 });
 
 console.log(`[INFO] passkeys.test.mjs: ${passed} passed, 0 failed`);

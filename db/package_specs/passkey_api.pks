@@ -10,7 +10,10 @@ create or replace package passkey_api as
   --   passkey.origins  the exact web addresses that may use them, separated by commas.
   --
   -- A refused public call says nothing about why. The reason is recorded in road_decisions, under
-  -- the action passkeys.signin or passkeys.setup, as the rejection's rule_id.
+  -- the action passkeys.signin or passkeys.setup, as the rejection's rule_id. Anyone can cause these
+  -- rows and they are never deleted, so at most about 20 an hour and 100 in 24 hours are recorded, for
+  -- all callers together. Later calls are refused in the same way without a row, and one row an hour,
+  -- under the action passkeys.limit, says that this happened.
   --
   -- Nothing here commits. ORDS commits when the handler completes.
 
@@ -18,6 +21,7 @@ create or replace package passkey_api as
   c_remove       constant varchar2(30) := 'passkeys.remove';
   c_signin       constant varchar2(30) := 'passkeys.signin';
   c_setup        constant varchar2(30) := 'passkeys.setup';
+  c_limit        constant varchar2(30) := 'passkeys.limit';
   c_self_serve   constant varchar2(30) := 'road.passkey.self_serve';
 
   -- The passkey domain in lower case, or null when passkeys are off.

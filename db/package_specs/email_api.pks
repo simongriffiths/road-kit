@@ -8,7 +8,8 @@ create or replace package email_api as
   --   email.sender_name        the app's name, used as the sender's name and in the text.
   --   email.credential         the credential that bin/set-mail-credential.sh saves.
   --   email.setup_url          the page a setup link opens, on an address in passkey.origins.
-  --   email.daily_limit        most emails in 24 hours, 1 to 99. Default 50.
+  --   email.daily_limit        most emails in 24 hours, 1 to 99. Default 50. Setup links may use 80% of
+  --                            it, so that people asking for links cannot stop the passkey notices.
   -- Email is on when passkeys are on, the settings are there and the credential exists.
   --
   -- No email goes to a domain reserved for tests and examples (.test, .invalid, .example, .localhost,
@@ -20,7 +21,8 @@ create or replace package email_api as
   function not_ready return varchar2;
 
   -- Public. {email} in. 403 when passkeys or email are off, 400 when there is no email text, and
-  -- otherwise always the same 200: it does not say whether the address is known.
+  -- otherwise always the same 200: it does not say whether the address is known. One person can be sent
+  -- 3 links an hour and 5 in 24 hours. A link that could not be sent within 1 hour is given up.
   procedure request_setup_link(p_body in clob, p_status out number, p_response out clob);
 
   -- Public. A page that says which emails the app sends, and why. Every email names it in its
