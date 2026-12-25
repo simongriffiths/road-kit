@@ -8,26 +8,28 @@ passkey from an iPhone, in PL/SQL.
 
 ## 1. Purpose
 
-A person can sign in to a road-kit app with a passkey instead of a password. Each app holds its own
-passkeys and issues its own tokens, as it does today. Signing in once for several apps is left for
-later (Simon, 25 December 2026).
+A person signs in to a road-kit app with a passkey. They set up their first passkey, and recover from
+a lost device, through a link sent to their email address (Simon, 25 December 2026). Nobody needs a
+password. Each app holds its own passkeys and issues its own tokens, as it does today. Signing in once
+for several apps is left for later (Simon, 25 December 2026).
 
 ## 2. What the person sees
 
-- **Sign-in page:** a "Sign in with a passkey" button above the user name and password. No user name
-  is needed, because the passkey identifies the person.
+- **Sign-in page:** a "Sign in with a passkey" button. No user name is needed, because the passkey
+  identifies the person.
+- **"Set up or recover your account"**, below the button. The person types their email address and gets
+  a link. The page gives the same answer whether or not the address is known.
+- **The link** opens a page with one button, "Create a passkey". Pressing it creates the passkey and
+  signs the person in.
 - **My passkeys**, in the account menu: a list with a name, the date added and the date last used.
-  The person can add a passkey, or remove one.
-- **Remove my password**, on the same page, once the person has at least one passkey. After that,
-  only a passkey signs them in.
+  The person can add a passkey, or remove one. After losing a device, they remove its passkey here.
 
-**First passkey:** the person signs in with a password, as now, and adds a passkey.
-
-**Lost device:** the person signs in with another passkey or their password, and removes the lost
-one. If they have neither, an administrator sets a new password with
-`bin/set-principal-password.sh`. No email and no recovery codes are needed.
+Setup and recovery are the same steps. An administrator adds the person, with their email address,
+before the person can ask for a link. People cannot register themselves.
 
 ## 3. How it works
+
+**Signing in**
 
 1. The app asks the database for a random value (the challenge). It lasts 5 minutes and works once.
 2. The browser asks the device to sign it, and the person approves with face, fingerprint or PIN.
@@ -35,6 +37,18 @@ one. If they have neither, an administrator sets a new password with
    the person, and the signature. It also checks that the person is `ACTIVE`.
 4. The database issues the same token that a password sign-in gives. Permissions, session context and
    the rest of the app do not change.
+
+**The email link**
+
+1. The database makes a random value for the link and stores only its hash.
+2. The link lasts 1 hour, works once, and allows only one thing: adding a passkey for that person.
+   Opening the page does not use it up, because some mail systems open links to check them.
+3. A person can be sent 3 links an hour.
+4. The person gets a second email whenever a passkey is added, so they notice one they did not add.
+
+**Sending email:** road-blogger already has PL/SQL that sends through OCI Email Delivery
+(`sub_email`, and its queue pattern `transactional-email-queue`). road-kit takes the sending and queue
+parts from it, without the newsletter. OCI's free limit is 100 emails a day.
 
 The passkey checks go in a new package, `passkey_api`. It returns the person's identity and does not
 issue tokens. `jwt_scaffold_auth_api` still issues every token. A shared sign-in service could
@@ -48,6 +62,8 @@ therefore reuse the package later.
 |---|---|
 | `passkey_credentials` | One passkey: its id, public key, owner, name, and dates added and last used |
 | `passkey_challenges` | One challenge: its value, purpose, owner (when adding a passkey), and when it expires |
+| `signin_links` | One email link: the hash of its value, the person, and when it expires and was used |
+| `email_queue` | One email to send, with its state and next attempt |
 
 **Settings**, in `road_config`, set per environment
 
@@ -55,6 +71,8 @@ therefore reuse the package later.
 |---|---|
 | `passkey.domain` | The domain that passkeys are created for (the WebAuthn relying party ID) |
 | `passkey.origins` | The exact web addresses that may use them |
+| `signin.password` | Whether password sign-in works. Off wherever real people sign in. On for development, where the tests use it |
+| Email settings | The mail server, the sender's address and name, and the name of the stored credential |
 
 If `passkey.domain` is not set, the app does not show passkeys and works as it does today. The domain
 must be right before real people add passkeys, because changing it means that everyone adds new ones.
@@ -65,31 +83,43 @@ For apps under `simongriffiths.io`, the proposed value is `simongriffiths.io`.
 | Route | Access |
 |---|---|
 | Get a sign-in challenge; sign in with a passkey | Public |
-| Get a challenge to add a passkey; list, add and remove passkeys; remove the password | Signed-in people, through a new permission that agent roles do not hold |
+| Ask for an email link; use a link to add a passkey | Public |
+| List, add and remove passkeys | Signed-in people, through a new permission that agent roles do not hold |
+
+**Scripts**
+
+- One script adds a person with their email address. Today nothing sets `road_principals.email`.
+- One script makes a link and prints it in the terminal, without sending an email. An administrator
+  uses it for the first account, and if email is not working.
 
 ## 5. Rules
 
 - A refused sign-in gives the same 401 whatever the reason. The reason is recorded in the database.
-- A person sees and removes only their own passkeys.
-- The last passkey cannot be removed if the person has no password.
-- Removing a passkey or a password sets `road_principals.credentials_changed_at`. road-docs uses that
-  date to sign out remembered devices.
+- An email address belongs to one active person only, ignoring upper and lower case.
+- A person sees and removes only their own passkeys. They can remove the last one, and use an email
+  link to add another.
+- Removing a passkey sets `road_principals.credentials_changed_at`. road-docs uses that date to sign
+  out remembered devices.
 - Only ES256 passkeys are accepted, the type the spike tested. Some older Windows computers may offer
   only RS256, and cannot be used.
 
+**What email recovery means for security:** anyone who can read a person's email can get into their
+account. The account is therefore as safe as the mailbox. This is normal for sites with email recovery.
+
 ## 6. Tests
 
-- The browser tests use a software passkey, as in the spike: add, sign in, remove, and remove the
-  password.
-- Refusals: an altered signature, a wrong challenge, a used challenge, a web address that is not
-  allowed, a suspended person, and an agent that tries to add a passkey.
+- The browser tests use a software passkey, as in the spike: set up from a link, sign in, add and
+  remove.
+- Refused: an altered signature, a wrong challenge, a used challenge, a web address that is not
+  allowed, a suspended person, an expired link, a used link, and an agent that tries to add a passkey.
 - The existing password, agent and endpoint tests still pass.
-- Simon signs in to `hello_world` on RoadkitDB with his iPhone and his Mac.
+- Simon receives a real email, sets up a passkey on his iPhone, and signs in to `hello_world` on
+  RoadkitDB. He then does the same on his Mac.
 
 ## 7. Not included
 
-Signing in once for several apps, email, recovery codes, letting people register themselves, and an
-administrator page for other people's passkeys.
+Signing in once for several apps, letting people register themselves, letting people change their own
+email address, recovery codes, and an administrator page for other people's passkeys.
 
 This patch does not change the profile's label of "development only". That needs the security review
 that road-docs already plans before it goes live.
@@ -100,10 +130,15 @@ This comes after both blogs are live (planned for 3 January 2027), as a separate
 road-docs signs people in through its own `docs_device_api`, which remembers devices. That package
 would need a passkey route as well as its password route.
 
-## 9. For Simon to decide
+## 9. Order of work
 
-1. **Keep the password as the way to add a first passkey and to recover?** Recommended, because it
-   needs nothing new. The alternative is a one-time link made by an administrator, so that nobody
-   ever needs a password. It adds a table, a route and a page.
-2. **Let a person remove their password?** Recommended. While a password still works, it can still be
-   guessed or given to a false site, so a passkey adds convenience but little security.
+1. Passkeys and links, using the script that prints the link. This needs no email.
+2. Email. This needs steps from Simon in OCI and in the domain's DNS: an approved sender address, SPF
+   and DKIM records, and an SMTP user name and password. road-blogger's
+   `docs/email-delivery-setup.md` describes them. Whether its own set-up still works was not checked.
+
+## 10. For Simon to decide
+
+Which address the emails come from. The proposal is one address on `simongriffiths.io` for every app,
+such as `signin@simongriffiths.io`. On 25 December the domain's SPF record allowed only Cloudflare's
+mail service, so OCI would have to be added to it.
