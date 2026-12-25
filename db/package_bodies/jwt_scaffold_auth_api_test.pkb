@@ -496,6 +496,34 @@ create or replace package body jwt_scaffold_auth_api_test as
     assert_eq('long username status', '400', to_char(l_status));
   end test_overlong_values_are_400;
 
+  -- spec-patch-20. The right password gets exactly what a wrong one gets.
+  procedure test_password_sign_in_switched_off is
+    l_status number;
+    l_error  varchar2(4000);
+    l_token  varchar2(32767);
+  begin
+    if make_principal() is null then null; end if;
+    update road_config set config_value = 'off' where config_key = 'signin.password';
+    attempt(c_test_subject, c_test_password, l_status, l_error, l_token);
+    assert_eq('http status', '401', to_char(l_status));
+    assert_eq('error', 'invalid_credentials', l_error);
+    assert_true('no token', l_token is null);
+    assert_eq('reported', 'false', json_value(jwt_scaffold_auth_api.sign_in_methods, '$.password'));
+  end test_password_sign_in_switched_off;
+
+  -- An application that has not taken spec-patch-20's settings keeps password sign-in.
+  procedure test_password_works_without_the_setting is
+    l_status number;
+    l_error  varchar2(4000);
+    l_token  varchar2(32767);
+  begin
+    if make_principal() is null then null; end if;
+    delete from road_config where config_key = 'signin.password';
+    attempt(c_test_subject, c_test_password, l_status, l_error, l_token);
+    assert_eq('http status', '200', to_char(l_status));
+    assert_eq('reported', 'true', json_value(jwt_scaffold_auth_api.sign_in_methods, '$.password'));
+  end test_password_works_without_the_setting;
+
   procedure run_all is
     l_pass number := 0;
     l_fail number := 0;
@@ -503,6 +531,8 @@ create or replace package body jwt_scaffold_auth_api_test as
     procedure run(p_name in varchar2, p_proc in varchar2) is
     begin
       savepoint before_test;
+      -- The suite tests passwords, whatever this schema's own setting is.
+      update road_config set config_value = 'on' where config_key = 'signin.password';
       case p_proc
         when 'valid'        then test_valid_credentials_issue_a_token;
         when 'wrong_pw'     then test_wrong_password_refused;
@@ -525,6 +555,8 @@ create or replace package body jwt_scaffold_auth_api_test as
         when 'lock_unknown' then test_unknown_username_locks_the_same_way;
         when 'dummy_hash'   then test_unknown_username_is_hashed;
         when 'overlong'     then test_overlong_values_are_400;
+        when 'pw_off'       then test_password_sign_in_switched_off;
+        when 'pw_unset'     then test_password_works_without_the_setting;
       end case;
       rollback to savepoint before_test;
       dbms_output.put_line('PASS ' || p_name);
@@ -557,6 +589,8 @@ create or replace package body jwt_scaffold_auth_api_test as
     run('test_unknown_username_locks_the_same_way', 'lock_unknown');
     run('test_unknown_username_is_hashed', 'dummy_hash');
     run('test_overlong_values_are_400', 'overlong');
+    run('test_password_sign_in_switched_off', 'pw_off');
+    run('test_password_works_without_the_setting', 'pw_unset');
 
     dbms_output.put_line('jwt_scaffold_auth_api_test: ' || l_pass || ' passed, ' || l_fail || ' failed');
   end run_all;

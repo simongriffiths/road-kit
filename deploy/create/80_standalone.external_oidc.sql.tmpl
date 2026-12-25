@@ -96,3 +96,10 @@ when not matched then
           'CORS origins for every ORDS module, from ORIGINS_ALLOWED. Read by road_surface_api.origins_allowed.');
 
 commit;
+
+prompt === passkeys are off under external_oidc (spec-patch-20) ===
+
+-- Passkeys belong to the ords_local_jwt_scaffold profile. The public routes go with its ORDS module;
+-- this makes /api/v1/passkeys/ refuse too, in a schema that used the scaffold before.
+update road_config set config_value = null where config_key = 'passkey.domain';
+commit;

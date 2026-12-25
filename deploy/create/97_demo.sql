@@ -210,10 +210,12 @@ select p.role_name, p.permission_name from (
  where not exists (select 1 from road_role_permissions x
                     where x.role_name = p.role_name and x.permission_name = p.permission_name);
 
+-- People also manage their own passkeys (spec-patch-20). todo_agent does not get that permission.
 insert into road_role_permissions (role_name, permission_name)
 select 'user', p.name from (
   select 'road.agents.rw' as name from dual union all
-  select 'road.agent.self_serve' from dual
+  select 'road.agent.self_serve' from dual union all
+  select 'road.passkey.self_serve' from dual
 ) p
  where not exists (select 1 from road_role_permissions x
                     where x.role_name = 'user' and x.permission_name = p.name);

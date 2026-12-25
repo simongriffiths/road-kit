@@ -36,6 +36,14 @@ select c.k, c.v, c.d from (
 ) c
  where not exists (select 1 from road_config where config_key = c.k);
 
+-- Passkeys (spec-patch-20). passkey.domain and passkey.origins are in 80_standalone.sql.tmpl, because
+-- their values depend on the environment.
+insert into road_config (config_key, config_value, description)
+select 'signin.password', 'on',
+       'on or off: whether people can sign in with a password. Before turning it off, check that an administrator can sign in with a passkey.'
+  from dual
+ where not exists (select 1 from road_config where config_key = 'signin.password');
+
 insert into road_config (config_key, config_value, description)
 select 'bootstrap_admin_subject',
        'ADMIN',
@@ -169,6 +177,14 @@ select p.name, p.descr, p.reserved from (
 ) p
  where not exists (select 1 from road_permissions x where x.permission_name = p.name);
 
+-- Passkeys (spec-patch-20): the ORDS gate to /api/v1/passkeys/ and the permission passkey_api checks,
+-- in one, because everyone who may reach the routes may use them. Unreserved, so an application
+-- grants it to its people's roles. Never grant it to an agent role.
+insert into road_permissions (permission_name, description, is_reserved)
+select 'road.passkey.self_serve', 'List, add and remove your own passkeys. For people, never for agent roles.', 'N'
+  from dual
+ where not exists (select 1 from road_permissions where permission_name = 'road.passkey.self_serve');
+
 prompt --- mark existing permissions reserved (patch 07 migration) ---
 
 -- Fixes up a schema that already had these rows before is_reserved existed -- the insert guards
@@ -218,12 +234,13 @@ select 'road.system_admin', 'road.role.compose' from dual
  where not exists (select 1 from road_role_permissions
                     where role_name = 'road.system_admin' and permission_name = 'road.role.compose');
 
--- road.system_admin manages every agent and key, and may have agents of its own.
+-- road.system_admin manages every agent and key, and may have agents and passkeys of its own.
 insert into road_role_permissions (role_name, permission_name)
 select 'road.system_admin', p.name from (
   select 'road.agents.rw' as name from dual union all
   select 'road.agent.self_serve' from dual union all
-  select 'road.api_key.manage' from dual
+  select 'road.api_key.manage' from dual union all
+  select 'road.passkey.self_serve' from dual
 ) p
  where not exists (select 1 from road_role_permissions x
                     where x.role_name = 'road.system_admin' and x.permission_name = p.name);

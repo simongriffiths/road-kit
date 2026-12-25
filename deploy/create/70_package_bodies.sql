@@ -59,6 +59,12 @@ prompt === deploy package bodies ===
 @bin/sql/log BEGIN db/package_bodies/road_agent_api_test.pkb
 @db/package_bodies/road_agent_api_test.pkb
 @bin/sql/log END db/package_bodies/road_agent_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/passkey_api.pkb
+@db/package_bodies/passkey_api.pkb
+@bin/sql/log END db/package_bodies/passkey_api.pkb
+@bin/sql/log BEGIN db/package_bodies/passkey_api_test.pkb
+@db/package_bodies/passkey_api_test.pkb
+@bin/sql/log END db/package_bodies/passkey_api_test.pkb
 @bin/sql/log BEGIN db/package_bodies/road_admin_api_test.pkb
 @db/package_bodies/road_admin_api_test.pkb
 @bin/sql/log END db/package_bodies/road_admin_api_test.pkb

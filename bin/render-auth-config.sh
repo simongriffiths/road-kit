@@ -136,7 +136,19 @@ if [[ "${AUTH_PROFILE}" == "ords_local_jwt_scaffold" ]]; then
   ISSUER_SQL="$(sql_escape "${ISSUER}")"
   JWK_URL_SQL="$(sql_escape "${JWK_URL}")"
 
+  # Passkeys (spec-patch-20): on when road.config has PASSKEYS=on. The app's own ORDS host is the
+  # domain and the one allowed origin, unless PASSKEY_DOMAIN and PASSKEY_ORIGINS say otherwise.
+  # Lower case, because that is how a browser reports them. Left empty, the settings are not touched.
+  PASSKEY_DOMAIN_VALUE=""
+  PASSKEY_ORIGINS_VALUE=""
+  if [[ "${PASSKEYS:-off}" == "on" ]]; then
+    PASSKEY_ORIGINS_VALUE="$(printf '%s' "${PASSKEY_ORIGINS:-${HOST_BASE}}" | tr '[:upper:]' '[:lower:]')"
+    PASSKEY_DOMAIN_VALUE="$(printf '%s' "${PASSKEY_DOMAIN:-${HOST_BASE}}" | tr '[:upper:]' '[:lower:]' | sed -E 's#^https?://##; s#[:/].*$##')"
+  fi
+
   CONTENT="$(cat "${SCAFFOLD_TEMPLATE}")"
+  CONTENT="${CONTENT//@@ROAD_PASSKEY_DOMAIN@@/$(sql_escape "${PASSKEY_DOMAIN_VALUE}")}"
+  CONTENT="${CONTENT//@@ROAD_PASSKEY_ORIGINS@@/$(sql_escape "${PASSKEY_ORIGINS_VALUE}")}"
   CONTENT="${CONTENT//@@ROAD_ISSUER@@/${ISSUER_SQL}}"
   CONTENT="${CONTENT//@@ROAD_JWK_URL@@/${JWK_URL_SQL}}"
   CONTENT="${CONTENT//@@ROAD_API_BASE_PATH@@/${API_BASE_PATH_SQL}}"
@@ -166,6 +178,7 @@ FRAGMENT
   echo "[INFO] ENV=${ENV_NAME}"
   echo "[INFO] ISSUER=${ISSUER}"
   echo "[INFO] JWK_URL=${JWK_URL}"
+  echo "[INFO] PASSKEY_DOMAIN=${PASSKEY_DOMAIN_VALUE:-(passkeys not set here)}"
 
 else
   # external_oidc

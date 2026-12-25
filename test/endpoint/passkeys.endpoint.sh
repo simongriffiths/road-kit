@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Passkeys over HTTP (spec-patch-20). Makes two test people, runs test/endpoint/passkeys.test.mjs,
+# which creates P-256 keys and signs with them as a device does, then removes the people and puts
+# signin.password back as it was, whatever the result. Run by bin/run-endpoint-tests.sh.
+#
+# It turns password sign-in off for a few seconds, so nothing else may sign in with a password on
+# the same schema while it runs.
+
+METHODS="$(curl -s "${AUTH_BASE_URL}/jwt-auth/methods")"
+if [[ "${METHODS}" != *'"passkey":true'* ]]; then
+  echo "[INFO] Passkeys are not on in this environment - passkey tests skipped: ${METHODS}"
+  exit 0
+fi
+
+run_query() { "${PROJECT_ROOT}/bin/run-sql.sh" --query --env "${ROAD_ENV_NAME}" "$@"; }
+# shellcheck source=bin/test-principals.sh
+source "${PROJECT_ROOT}/bin/test-principals.sh"
+
+PEOPLE=(TEST_PASSKEY_ONE TEST_PASSKEY_TWO)
+STATE="$(run_query <<'SQL' | tr -d ' \r' | sed -n 's/^STATE=//p'
+set heading off feedback off pagesize 0
+select 'STATE=' || (select nvl(max(decision_id), 0) from road_decisions) || '|'
+       || (select config_value from road_config where config_key = 'signin.password') from dual;
+SQL
+)"
+[[ "${STATE}" =~ ^[0-9]+\|(on|off)?$ ]] || { echo "[FAIL] could not read signin.password" >&2; exit 1; }
+export PASSKEY_FIRST_DECISION="${STATE%%|*}"
+PASSWORD_SETTING="${STATE#*|}"
+
+cleanup() {
+  test_principals_run_sql >/dev/null 2>&1 <<SQL || echo "[FAIL] signin.password may still be off: it was '${PASSWORD_SETTING}'" >&2
+whenever sqlerror exit failure rollback
+update road_config set config_value = '${PASSWORD_SETTING}' where config_key = 'signin.password';
+-- Refusals of public calls name no principal, so the cleanup of the test people does not find them.
+delete from road_decisions
+ where decision_id > ${PASSKEY_FIRST_DECISION} and principal_id is null
+   and action_id in ('passkeys.signin', 'passkeys.setup');
+commit;
+SQL
+  test_principals_cleanup "${PEOPLE[@]}"
+}
+trap cleanup EXIT
+
+test_principals_cleanup "${PEOPLE[@]}"
+test_principals_run_sql >/dev/null <<'SQL'
+whenever sqlerror exit failure rollback
+declare
+  l_issuer varchar2(512 char);
+  l_role   road_config.config_value%type;
+  l_id     number;
+begin
+  execute immediate 'alter session disable parallel dml';
+  select issuer into l_issuer from user_ords_jwt_profile;
+  select config_value into l_role from road_config where config_key = 'default_principal_role';
+  for s in (select column_value subject from table(sys.odcivarchar2list('TEST_PASSKEY_ONE', 'TEST_PASSKEY_TWO'))) loop
+    insert into road_principals (issuer, subject, display_name, status)
+    values (l_issuer, s.subject, 'Test user: passkeys', 'ACTIVE') returning principal_id into l_id;
+    insert into road_principal_roles (principal_id, role_name) values (l_id, l_role);
+  end loop;
+  commit;
+end;
+/
+SQL
+
+# A password for one of them, to show that the right password is refused while passwords are off.
+PASSKEY_TEST_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+DERIVED="$(printf '%s' "${PASSKEY_TEST_PASSWORD}" | pbkdf2_derive "${PBKDF2_DEFAULT_ITERATIONS}")"
+credential_merge_sql TEST_PASSKEY_ONE "$(sed -n 1p <<<"${DERIVED}")" "$(sed -n 2p <<<"${DERIVED}")" \
+  "${PBKDF2_DEFAULT_ITERATIONS}" | test_principals_run_sql >/dev/null
+
+PASSKEY_TEST_PASSWORD="${PASSKEY_TEST_PASSWORD}" node "${PROJECT_ROOT}/test/endpoint/passkeys.test.mjs"

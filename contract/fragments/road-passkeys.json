@@ -1,0 +1,411 @@
+{
+  "x-fragment": "road-passkeys",
+  "x-description": "A person's own passkeys (spec-patch-20), served under the application's alias. Signing in with a passkey is outside the surface, under /jwt-auth/. An application lists this fragment in its contract's x-road-include.",
+  "state": {
+    "actions": [
+      {
+        "id": "passkeys.add",
+        "title": "Add a passkey",
+        "description": "Propose adding a passkey that the browser has just created on the caller's device, with a challenge from passkeys.challenge. For people: agent roles do not hold the permission.",
+        "action_resource": {
+          "rest": {
+            "method": "POST",
+            "path": "/passkeys/"
+          }
+        },
+        "authority": {
+          "operational_authority": "Passkeys, passkey_api",
+          "actor": {
+            "model": "authenticated",
+            "required_permissions": [
+              "road.passkey.self_serve"
+            ],
+            "attribution_required": true
+          }
+        },
+        "changes_existing_record": false,
+        "request": {
+          "idempotency": {
+            "strategy": "idempotency_key",
+            "header": "Idempotency-Key",
+            "retention": "indefinitely",
+            "replays": "accepted_only"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "credential_id",
+              "client_data_json",
+              "authenticator_data",
+              "public_key",
+              "public_key_algorithm"
+            ],
+            "properties": {
+              "credential_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The passkey's id. In base64url without padding."
+              },
+              "client_data_json": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The response's clientDataJSON. In base64url without padding."
+              },
+              "authenticator_data": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The response's authenticator data. In base64url without padding."
+              },
+              "public_key": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The public key in SPKI form. In base64url without padding."
+              },
+              "public_key_algorithm": {
+                "type": "integer",
+                "const": -7,
+                "description": "ES256."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 80,
+                "description": "Name for the caller's list, for example iPhone. Default: Passkey."
+              }
+            }
+          }
+        },
+        "preconditions": {
+          "current_state_recheck": true,
+          "evaluation": "first_failure",
+          "rules": [
+            {
+              "id": "PASSKEY_REFUSED",
+              "kind": "access",
+              "description": "The response answers a challenge made for the caller in the last 5 minutes and not used before, from an allowed web address, for this app's domain, with the person verified by the device and an ES256 key.",
+              "consumer_visible": true
+            },
+            {
+              "id": "PASSKEY_ALREADY_ADDED",
+              "kind": "integrity",
+              "description": "No one has added this passkey before.",
+              "consumer_visible": true
+            }
+          ]
+        },
+        "outcomes": {
+          "accepted": {
+            "description": "The passkey can sign the caller in.",
+            "result": {
+              "type": "object",
+              "required": [
+                "passkey_id",
+                "name"
+              ],
+              "properties": {
+                "passkey_id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rejections": [
+            {
+              "rule_id": "PASSKEY_REFUSED",
+              "retryable": true,
+              "discloses_ids": false
+            },
+            {
+              "rule_id": "PASSKEY_ALREADY_ADDED",
+              "retryable": false,
+              "discloses_ids": false
+            }
+          ],
+          "non_disclosing": false
+        },
+        "audit": {
+          "record": "road_decisions",
+          "fields": [
+            "principal",
+            "action_id",
+            "contract_version",
+            "decision",
+            "rule_ids",
+            "record_ids",
+            "idempotency_key",
+            "decided_at"
+          ]
+        },
+        "events": {
+          "emitted": []
+        }
+      },
+      {
+        "id": "passkeys.remove",
+        "title": "Remove a passkey",
+        "description": "Propose removing one of the caller's own passkeys. It stops working at once. The last one may be removed.",
+        "action_resource": {
+          "rest": {
+            "method": "DELETE",
+            "path": "/passkeys/{id}/"
+          }
+        },
+        "authority": {
+          "operational_authority": "Passkeys, passkey_api",
+          "actor": {
+            "model": "authenticated",
+            "required_permissions": [
+              "road.passkey.self_serve"
+            ],
+            "attribution_required": true
+          }
+        },
+        "changes_existing_record": false,
+        "request": {
+          "idempotency": {
+            "strategy": "idempotency_key",
+            "header": "Idempotency-Key",
+            "retention": "indefinitely",
+            "replays": "accepted_only"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": false,
+            "maxProperties": 0,
+            "description": "No body: the resource and the Idempotency-Key header say everything."
+          }
+        },
+        "preconditions": {
+          "current_state_recheck": true,
+          "evaluation": "first_failure",
+          "rules": [
+            {
+              "id": "PASSKEY_NOT_FOUND",
+              "kind": "access",
+              "description": "The passkey exists and is the caller's. Another person's passkey gets the same answer as a missing one.",
+              "consumer_visible": true
+            }
+          ]
+        },
+        "outcomes": {
+          "accepted": {
+            "description": "The passkey is removed.",
+            "result": {
+              "type": "object",
+              "required": [
+                "passkey_id"
+              ],
+              "properties": {
+                "passkey_id": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "rejections": [
+            {
+              "rule_id": "PASSKEY_NOT_FOUND",
+              "retryable": false,
+              "discloses_ids": false
+            }
+          ],
+          "non_disclosing": false
+        },
+        "audit": {
+          "record": "road_decisions",
+          "fields": [
+            "principal",
+            "action_id",
+            "contract_version",
+            "decision",
+            "rule_ids",
+            "record_ids",
+            "idempotency_key",
+            "decided_at"
+          ]
+        },
+        "events": {
+          "emitted": []
+        }
+      }
+    ]
+  },
+  "publication": {
+    "views": [
+      {
+        "id": "passkeys.list",
+        "title": "List passkeys",
+        "meaning": "The caller's own passkeys, oldest first.",
+        "resource": {
+          "rest": {
+            "method": "GET",
+            "path": "/passkeys/"
+          }
+        },
+        "authority": {
+          "actor": {
+            "model": "authenticated",
+            "required_permissions": [
+              "road.passkey.self_serve"
+            ],
+            "attribution_required": false
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "passkeys"
+          ],
+          "properties": {
+            "passkeys": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "passkey_id",
+                  "name",
+                  "created_at",
+                  "last_used_at"
+                ],
+                "properties": {
+                  "passkey_id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "last_used_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "keys": {
+          "identity": [
+            "passkey_id"
+          ]
+        },
+        "time": {
+          "stated_as": "timestamp",
+          "granularity": "response",
+          "response_fields": [
+            "as_at"
+          ]
+        },
+        "scope": {
+          "access_rules_apply": true,
+          "statement_field": "scope"
+        }
+      },
+      {
+        "id": "passkeys.challenge",
+        "title": "Get a challenge to add a passkey",
+        "meaning": "What the browser needs to create a passkey for the caller. The challenge is new on each read, lasts expires_in seconds and works once.",
+        "resource": {
+          "rest": {
+            "method": "GET",
+            "path": "/passkeys/challenge/"
+          }
+        },
+        "authority": {
+          "actor": {
+            "model": "authenticated",
+            "required_permissions": [
+              "road.passkey.self_serve"
+            ],
+            "attribution_required": false
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "challenge",
+            "domain",
+            "user",
+            "exclude",
+            "expires_in"
+          ],
+          "properties": {
+            "challenge": {
+              "type": "string",
+              "minLength": 1,
+              "description": "32 random bytes. In base64url without padding."
+            },
+            "domain": {
+              "type": "string",
+              "description": "The WebAuthn relying party ID."
+            },
+            "user": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "display_name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The WebAuthn user id. In base64url without padding."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                }
+              }
+            },
+            "exclude": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Ids of the passkeys the caller already has."
+            },
+            "expires_in": {
+              "type": "integer"
+            }
+          }
+        },
+        "keys": {
+          "identity": [
+            "challenge"
+          ]
+        },
+        "time": {
+          "stated_as": "timestamp",
+          "granularity": "response",
+          "response_fields": [
+            "as_at"
+          ]
+        },
+        "scope": {
+          "access_rules_apply": true,
+          "statement_field": "scope"
+        }
+      }
+    ]
+  }
+}

@@ -39,13 +39,13 @@ comment on column road_principals.issuer is
 comment on column road_principals.subject is
   'Identifier the issuer gives the principal, unique within the issuer and otherwise opaque. For the local scaffold it is the username in upper case; for an agent it is AGENT_<principal_id>.';
 comment on column road_principals.email is
-  'Email address, if known. It can change and is never used to identify the principal (spec-patch-06 section 4.2). road-kit itself does not set it; null when unknown.';
+  'Email address, if known. It can change and is never used to identify the principal (spec-patch-06 section 4.2). Set by bin/add-person.sh, which lets only one active person have an address. Null when unknown.';
 comment on column road_principals.display_name is
   'Name shown to people. Set to the subject when a principal is created on first login; for an agent, the name its owner chose. Null if none was given.';
 comment on column road_principals.status is
   'ACTIVE: may start a session. SUSPENDED or RETIRED: a token may still pass ORDS, but road_ctx_pkg refuses the session. Retiring an agent also revokes its keys.';
 comment on column road_principals.credentials_changed_at is
-  'When the principal''s scaffold password was last set by bin/set-principal-password.sh. Null if it never has been. Meant as the cut-off for ending sessions issued earlier, but nothing reads it yet.';
+  'When the principal''s password was last set by bin/set-principal-password.sh, or a passkey of theirs was last removed (spec-patch-20). Null if neither has happened. Meant as the cut-off for ending sessions issued earlier, but nothing reads it yet.';
 comment on column road_principals.created_at is
   'When the principal was created.';
 comment on column road_principals.updated_at is

@@ -167,6 +167,158 @@ begin
     p_comments    => 'Returns the active RSA public key as JWKS'
   );
 
+  -- Passkeys (spec-patch-20). They are in this module so that external_oidc, which removes it, leaves
+  -- none of them live. A setup link's value arrives in a request body, never in a URL, and nothing
+  -- here records a body.
+
+  ords.define_template(p_module_name => 'hello_api.auth', p_pattern => 'methods');
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'methods',
+    p_method        => 'GET',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'Which ways of signing in are on',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        l_body := jwt_scaffold_auth_api.sign_in_methods;
+        owa_util.mime_header('application/json', false);
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.methods', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
+  ords.define_template(p_module_name => 'hello_api.auth', p_pattern => 'passkey/challenge');
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'passkey/challenge',
+    p_method        => 'POST',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'A challenge to sign in with',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        passkey_api.signin_challenge(l_status, l_body);
+        owa_util.mime_header('application/json', false);
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.passkey_challenge', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
+  ords.define_template(p_module_name => 'hello_api.auth', p_pattern => 'passkey/login');
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'passkey/login',
+    p_method        => 'POST',
+    p_mimes_allowed => 'application/json',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'Signs in with a passkey and returns a JWT',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        jwt_scaffold_auth_api.passkey_sign_in(:body_text, l_status, l_body);
+        owa_util.mime_header('application/json', false);
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.passkey_login', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
+  ords.define_template(p_module_name => 'hello_api.auth', p_pattern => 'setup/challenge');
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'setup/challenge',
+    p_method        => 'POST',
+    p_mimes_allowed => 'application/json',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'A challenge to create a passkey, for a setup link',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        passkey_api.setup_challenge(:body_text, l_status, l_body);
+        owa_util.mime_header('application/json', false);
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.setup_challenge', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
+  ords.define_template(p_module_name => 'hello_api.auth', p_pattern => 'setup/passkey');
+  ords.define_handler(
+    p_module_name   => 'hello_api.auth',
+    p_pattern       => 'setup/passkey',
+    p_method        => 'POST',
+    p_mimes_allowed => 'application/json',
+    p_source_type   => ords.source_type_plsql,
+    p_comments      => 'Adds a passkey with a setup link and returns a JWT',
+    p_source        => q'[
+      declare
+        l_status         number := 200;
+        l_body           clob;
+        l_status_code    number;
+        l_error_response clob;
+      begin
+        road_ctx_pkg.end_request;
+        jwt_scaffold_auth_api.passkey_setup(:body_text, l_status, l_body);
+        owa_util.mime_header('application/json', false);
+        htp.p('Cache-Control: no-store');
+        owa_util.status_line(l_status, null, true);
+        htp.p(l_body);
+      exception
+        when others then
+          error_api.handle_unknown(sqlerrm, dbms_utility.format_error_backtrace,
+                                   'auth.setup_passkey', l_status_code, l_error_response);
+          owa_util.status_line(l_status_code);
+          htp.p(l_error_response);
+      end;
+    ]');
+
   commit;
 end;
 /

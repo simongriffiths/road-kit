@@ -353,6 +353,50 @@ create or replace package body jwt_scaffold_auth_api as
     return l_jwks;
   end jwks_document;
 
+  -- Password sign-in works unless road_config signin.password is off. An app without the setting is
+  -- unaffected (spec-patch-20).
+  function password_enabled return boolean is
+    l_value road_config.config_value%type;
+  begin
+    select max(config_value) into l_value from road_config where config_key = 'signin.password';
+    return nvl(lower(trim(l_value)), 'on') != 'off';
+  end password_enabled;
+
+  -- The token for a person who has signed in, by password or by passkey. The one place that decides
+  -- its scope and lifetime.
+  procedure token_answer(
+    p_principal_id in  number,
+    p_access_token out varchar2,
+    p_token_type   out varchar2,
+    p_expires_in   out number,
+    p_kid          out varchar2
+  ) is
+    l_config  t_config;
+    l_subject road_principals.subject%type;
+  begin
+    l_config := get_config;
+
+    -- Mint against the subject as ROAD_PRINCIPALS holds it, not as the caller typed it. They are
+    -- the same today because resolve_principal matches on the uppercased form, but the token's sub
+    -- must come from the identity record so that it stays true if that ever stops being so.
+    select subject into l_subject from road_principals where principal_id = p_principal_id;
+
+    -- The derived scope replaces JWT_SCAFFOLD_CONFIG.SCOPE_NAME for a real login. That column is
+    -- now only the fallback issue_token uses when called directly with no p_scope override --
+    -- bin/get-test-token.sh and the conformance suite's negative cases -- and should hold an empty
+    -- string, not a privilege list, for exactly the reason a principal entitled to nothing gets an
+    -- empty token: spec-patch-09 section 4.2.
+    -- effective_ords_scope returns NULL for a principal entitled to nothing. Passed through
+    -- as-is: issue_token's own NVL then substitutes JWT_SCAFFOLD_CONFIG.SCOPE_NAME, which is why
+    -- that column must itself be NULL (deploy/create/80_standalone.sql.tmpl; the column had to
+    -- become nullable to allow it -- see the table definition). If it ever holds a privilege list
+    -- again, a permission-less principal silently regains the fixed scope this phase removed.
+    p_access_token := issue_token(l_subject, road_ctx_pkg.effective_ords_scope(p_principal_id));
+    p_token_type := 'Bearer';
+    p_expires_in := l_config.ttl_minutes * 60;
+    p_kid := l_config.kid;
+  end token_answer;
+
   procedure authenticate_json(
     p_body              in  clob,
     p_access_token      out varchar2,
@@ -368,7 +412,6 @@ create or replace package body jwt_scaffold_auth_api as
     -- ORA-06502.
     l_username     varchar2(32767);
     l_password     varchar2(32767);
-    l_config       t_config;
     l_principal_id number;
     l_log_status   number;
     l_log_body     clob;
@@ -399,7 +442,10 @@ create or replace package body jwt_scaffold_auth_api as
       return;
     end if;
 
-    l_principal_id := resolve_principal(l_username, l_password);
+    -- When password sign-in is off, every password is refused, with the answer for a wrong one.
+    if password_enabled then
+      l_principal_id := resolve_principal(l_username, l_password);
+    end if;
 
     if l_principal_id is null then
       p_error := 'invalid_credentials';
@@ -408,27 +454,7 @@ create or replace package body jwt_scaffold_auth_api as
       return;
     end if;
 
-    l_config := get_config;
-
-    -- Mint against the subject as ROAD_PRINCIPALS holds it, not as the caller typed it. They are
-    -- the same today because resolve_principal matches on the uppercased form, but the token's sub
-    -- must come from the identity record so that it stays true if that ever stops being so.
-    select subject into l_username from road_principals where principal_id = l_principal_id;
-
-    -- The derived scope replaces JWT_SCAFFOLD_CONFIG.SCOPE_NAME for a real login. That column is
-    -- now only the fallback issue_token uses when called directly with no p_scope override --
-    -- bin/get-test-token.sh and the conformance suite's negative cases -- and should hold an empty
-    -- string, not a privilege list, for exactly the reason a principal entitled to nothing gets an
-    -- empty token: spec-patch-09 section 4.2.
-    -- effective_ords_scope returns NULL for a principal entitled to nothing. Passed through
-    -- as-is: issue_token's own NVL then substitutes JWT_SCAFFOLD_CONFIG.SCOPE_NAME, which is why
-    -- that column must itself be NULL (deploy/create/80_standalone.sql.tmpl; the column had to
-    -- become nullable to allow it -- see the table definition). If it ever holds a privilege list
-    -- again, a permission-less principal silently regains the fixed scope this phase removed.
-    p_access_token := issue_token(l_username, road_ctx_pkg.effective_ords_scope(l_principal_id));
-    p_token_type := 'Bearer';
-    p_expires_in := l_config.ttl_minutes * 60;
-    p_kid := l_config.kid;
+    token_answer(l_principal_id, p_access_token, p_token_type, p_expires_in, p_kid);
     p_http_status := 200;
   exception
     when others then
@@ -452,5 +478,60 @@ create or replace package body jwt_scaffold_auth_api as
         p_http_status := 500;
       end if;
   end authenticate_json;
+
+  -- The answer to a passkey sign-in or setup. No principal means refused.
+  procedure passkey_answer(p_principal_id in number, p_status out number, p_response out clob) is
+    l_token      varchar2(32767);
+    l_token_type varchar2(40);
+    l_expires_in number;
+    l_kid        jwt_scaffold_config.kid%type;
+    l_out        json_object_t := json_object_t();
+  begin
+    if p_principal_id is null then
+      l_out.put('error', 'invalid_passkey');
+      l_out.put('error_description', 'The passkey was not accepted');
+      p_status := 401;
+    else
+      token_answer(p_principal_id, l_token, l_token_type, l_expires_in, l_kid);
+      l_out.put('access_token', l_token);
+      l_out.put('token_type', l_token_type);
+      l_out.put('expires_in', l_expires_in);
+      l_out.put('kid', l_kid);
+      p_status := 200;
+    end if;
+    p_response := l_out.to_clob;
+  end passkey_answer;
+
+  -- An unexpected error undoes the call's work before the handler answers 500. The handler completes
+  -- normally then, and ORDS commits, so without this a failure to issue the token would leave a
+  -- setup link used and nobody signed in.
+  procedure passkey_sign_in(p_body in clob, p_status out number, p_response out clob) is
+  begin
+    savepoint passkey_request;
+    passkey_answer(passkey_api.sign_in(p_body), p_status, p_response);
+  exception
+    when others then
+      rollback to savepoint passkey_request;
+      raise;
+  end passkey_sign_in;
+
+  procedure passkey_setup(p_body in clob, p_status out number, p_response out clob) is
+  begin
+    savepoint passkey_request;
+    passkey_answer(passkey_api.use_link(p_body), p_status, p_response);
+  exception
+    when others then
+      rollback to savepoint passkey_request;
+      raise;
+  end passkey_setup;
+
+  function sign_in_methods return clob is
+    l_out json_object_t := json_object_t();
+  begin
+    l_out.put('password', password_enabled);
+    l_out.put('passkey', passkey_api.domain is not null);
+    l_out.put('passkey_domain', passkey_api.domain);
+    return l_out.to_clob;
+  end sign_in_methods;
 end jwt_scaffold_auth_api;
 /

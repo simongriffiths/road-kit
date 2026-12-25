@@ -93,6 +93,20 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Status:** in-use
 - **Notes:** Development only. It is dropped when a deployment switches to `external_oidc` (see `auth-provider-profiles`). Five wrong passwords lock a username and source for 15 minutes; `spec/authentication-spec-v1.md` 11.5.1 says how to clear it.
 
+### Passkey sign-in checked in PL/SQL
+- **Slug:** passkey-sign-in
+- **Summary:** People sign in with a passkey, and the database makes every check: the challenge, web address, domain, device flags and ES256 signature, with `DBMS_CRYPTO.VERIFY`. `passkey_api` says who the person is, and `jwt_scaffold_auth_api` issues the same token that a password gives. A refused sign-in always gets the same 401, and the reason is kept in `road_decisions`.
+- **Location:** `db/package_specs/passkey_api.pks`, `db/package_bodies/passkey_api.pkb`, `db/tables/passkey_credentials.create.sql`, `db/tables/passkey_challenges.create.sql`, `api/modules/auth/module.create.sql`, `api/modules/passkeys/`, `contract/fragments/road-passkeys.json`, `test/endpoint/passkeys.test.mjs`, `planning/spec-patch-20-passkey-sign-in.md`
+- **Status:** experimental
+- **Notes:** From the road-auth spike. Scaffold profile only. On when `road.config` has `PASSKEYS=on`; the domain and origins come from `bin/render-auth-config.sh`, and a redeploy does not change a value already set. Changing the domain makes every existing passkey unusable. The test signs with P-256 keys that it makes for each run, so it needs no browser.
+
+### One-time link with only its hash stored
+- **Slug:** hashed-one-time-link
+- **Summary:** A script makes a random value, prints it in a link, and sends only its SHA-256 to the database, so no log, run history or table holds a working link. The value is after the `#` in the URL, which browsers do not send to a server; the page sends it in a request body. The link lasts 1 hour, works once, and only lets one person add a passkey.
+- **Location:** `bin/make-setup-link.sh`, `bin/add-person.sh`, `db/tables/signin_links.create.sql`, `db/package_bodies/passkey_api.pkb`
+- **Status:** experimental
+- **Notes:** Opening the link does not use it up; adding a passkey does. Sending links by email is part 2 of spec-patch-20 and is not built.
+
 ### PBKDF2 in PL/SQL
 - **Slug:** plsql-pbkdf2
 - **Summary:** PBKDF2-HMAC-SHA256 written in PL/SQL, because `DBMS_CRYPTO` on 26ai has no key-derivation function. Each stored hash records its iteration count and algorithm, so the count can be raised without breaking existing passwords.

@@ -51,6 +51,16 @@ prompt === deploy identity tables (spec patch 06) ===
 @bin/sql/log BEGIN db/tables/jwt_scaffold_login_failures.create.sql
 @db/tables/jwt_scaffold_login_failures.create.sql
 @bin/sql/log END db/tables/jwt_scaffold_login_failures.create.sql
+-- Passkeys and setup links (spec-patch-20).
+@bin/sql/log BEGIN db/tables/passkey_credentials.create.sql
+@db/tables/passkey_credentials.create.sql
+@bin/sql/log END db/tables/passkey_credentials.create.sql
+@bin/sql/log BEGIN db/tables/passkey_challenges.create.sql
+@db/tables/passkey_challenges.create.sql
+@bin/sql/log END db/tables/passkey_challenges.create.sql
+@bin/sql/log BEGIN db/tables/signin_links.create.sql
+@db/tables/signin_links.create.sql
+@bin/sql/log END db/tables/signin_links.create.sql
 @bin/sql/log BEGIN db/tables/road_roles.create.sql
 @db/tables/road_roles.create.sql
 @bin/sql/log END db/tables/road_roles.create.sql

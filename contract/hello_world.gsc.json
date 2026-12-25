@@ -1,6 +1,7 @@
 {
   "x-road-include": [
     "road-agents",
+    "road-passkeys",
     "road-session"
   ],
   "schema_version": "0.3.0",
@@ -11,7 +12,7 @@
     "description": "road-kit's reference governed surface: a small todo list that shows each part of a Governed Surface Contract once. People and agents change data only through these governed actions. Business rules answer 200 with a decision record; wrong calls are 400s. Copy the wiring, not the domain."
   },
   "envelope": {
-    "contract_version": "0.1.0",
+    "contract_version": "0.2.0",
     "identity": {
       "established_from": [
         "jwt"

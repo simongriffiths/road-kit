@@ -47,4 +47,19 @@ export default [
         call: 'road_agent_api.revoke_key({n:id}, {n:key_id}, :idempotency_key)' },
     ],
   },
+  {
+    name: 'passkeys',
+    base: '/api/v1/passkeys/',
+    comment: 'Passkeys of the signed-in person (spec-patch-20)',
+    routes: [
+      { pattern: '/', method: 'GET', id: 'passkeys.list', kind: 'view',
+        call: 'passkey_api.list_passkeys' },
+      { pattern: '/', method: 'POST', id: 'passkeys.add', kind: 'action', idempotency: true,
+        call: 'passkey_api.add_passkey(json(:body_text), :idempotency_key)' },
+      { pattern: 'challenge/', method: 'GET', id: 'passkeys.challenge', kind: 'view',
+        call: 'passkey_api.new_challenge' },
+      { pattern: ':id/', method: 'DELETE', id: 'passkeys.remove', kind: 'action', idempotency: true,
+        call: 'passkey_api.remove_passkey({n:id}, :idempotency_key)' },
+    ],
+  },
 ];

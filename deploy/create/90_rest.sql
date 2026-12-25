@@ -68,6 +68,12 @@ prompt === deploy ords modules ===
 @bin/sql/log BEGIN api/modules/agents/privileges.create.sql
 @api/modules/agents/privileges.create.sql
 @bin/sql/log END api/modules/agents/privileges.create.sql
+@bin/sql/log BEGIN api/modules/passkeys/module.create.sql
+@api/modules/passkeys/module.create.sql
+@bin/sql/log END api/modules/passkeys/module.create.sql
+@bin/sql/log BEGIN api/modules/passkeys/privileges.create.sql
+@api/modules/passkeys/privileges.create.sql
+@bin/sql/log END api/modules/passkeys/privileges.create.sql
 @bin/sql/log BEGIN api/modules/api_auth/module.create.sql
 @api/modules/api_auth/module.create.sql
 @bin/sql/log END api/modules/api_auth/module.create.sql

@@ -14,6 +14,7 @@ bash test/endpoint/session-me.endpoint.sh
 bash test/endpoint/auth-conformance.endpoint.sh
 bash test/endpoint/admin-principals.endpoint.sh
 bash test/endpoint/admin-permissions.endpoint.sh
+bash test/endpoint/passkeys.endpoint.sh
 # The demo application. Last, because it is the only suite that depends on deploy/create/97_demo.sql
 # having been run -- a framework-only deployment does not have these routes.
 bash test/endpoint/todos.endpoint.sh

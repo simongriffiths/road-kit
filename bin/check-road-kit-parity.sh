@@ -114,6 +114,17 @@ SHARED_FILES=(
   # db/package_specs/road_agent_api_test.pks    db/package_bodies/road_agent_api_test.pkb
   # tools/road-cli/road-cli                     scripts/generate-skill.mjs
 
+  # spec-patch-20 (passkeys), added 2026-12-25 and commented out until the first consumer adopts it,
+  # as the spec-patch-15 files above are.
+  # db/tables/passkey_credentials.create.sql    db/tables/passkey_credentials.drop.sql
+  # db/tables/passkey_challenges.create.sql     db/tables/passkey_challenges.drop.sql
+  # db/tables/signin_links.create.sql           db/tables/signin_links.drop.sql
+  # db/indexes/passkey_credentials_principal.create.sql  db/indexes/passkey_credentials_principal.drop.sql
+  # db/package_specs/passkey_api.pks            db/package_bodies/passkey_api.pkb
+  # db/package_specs/passkey_api_test.pks       db/package_bodies/passkey_api_test.pkb
+  # bin/add-person.sh                           bin/make-setup-link.sh
+  # test/endpoint/passkeys.endpoint.sh          test/endpoint/passkeys.test.mjs
+
   # spec-patch-16 (the governed surface pieces), added 2026-11-15 and commented out until the first
   # consumer adopts them, as the spec-patch-15 files above are. road-tracker has its own tenancy-aware
   # rt_action_pkg and rt_rest_pkg and replaces their generic half with these at its next upgrade

@@ -30,5 +30,15 @@ create or replace package jwt_scaffold_auth_api as
     p_error_description out varchar2,
     p_http_status       out number
   );
+
+  -- Signing in with a passkey, and adding one with a setup link (spec-patch-20). passkey_api checks
+  -- the request and says who the person is; the token is the one a password sign-in gives them.
+  -- HTTP status and body out: 200 {access_token, token_type, expires_in, kid}, or 401
+  -- {error, error_description}, which is the same whatever was refused.
+  procedure passkey_sign_in(p_body in clob, p_status out number, p_response out clob);
+  procedure passkey_setup(p_body in clob, p_status out number, p_response out clob);
+
+  -- How people can sign in, for the sign-in page: {password, passkey, passkey_domain}.
+  function sign_in_methods return clob;
 end jwt_scaffold_auth_api;
 /

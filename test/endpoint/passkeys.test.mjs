@@ -1,0 +1,220 @@
+#!/usr/bin/env node
+// Passkeys over HTTP (spec-patch-20). Run by test/endpoint/passkeys.endpoint.sh, which makes the test
+// people TEST_PASSKEY_ONE and TEST_PASSKEY_TWO and removes them. Each key pair is made here, for one
+// run, and signs what a browser and a device would sign. Links, tokens and keys are never printed.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const { AUTH_BASE_URL, ORDS_BASE_URL, PROJECT_ROOT, ROAD_ENV_NAME, PASSKEY_FIRST_DECISION, PASSKEY_TEST_PASSWORD } = process.env;
+const ORIGIN = new URL(AUTH_BASE_URL).origin; // lower case, as a browser reports it
+const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
+const sha256 = (data) => crypto.createHash('sha256').update(data).digest();
+
+// ---- the database, through run-sql.sh's query mode, which keeps no log
+function sql(text) {
+  const file = path.join(PROJECT_ROOT, 'tmp', `passkeys_test_${process.pid}.sql`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `whenever sqlerror exit failure rollback\nset heading off feedback off pagesize 0\n${text}\n`, { mode: 0o600 });
+  try {
+    return execFileSync(path.join(PROJECT_ROOT, 'bin/run-sql.sh'), ['--query', '--env', ROAD_ENV_NAME, '--script', file],
+      { cwd: PROJECT_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+}
+const newLink = () => b64(crypto.randomBytes(32));
+const insertLink = (link, subject, minutes) => `insert into signin_links (link_hash, principal_id, expires_at)
+select hextoraw('${sha256(link).toString('hex')}'), principal_id, systimestamp + numtodsinterval(${minutes}, 'MINUTE')
+  from road_principals where subject = '${subject}';`;
+
+// ---- HTTP
+async function call(method, url, body, headers = {}) {
+  const res = await fetch(url, {
+    method,
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json;
+  try { json = JSON.parse(text); } catch { json = null; }
+  return { status: res.status, json, text };
+}
+const pub = (route, body) => call('POST', `${AUTH_BASE_URL}/jwt-auth/${route}`, body);
+const as = (token) => (method, route, body) => call(method, `${ORDS_BASE_URL}/passkeys/${route}`, body,
+  { Authorization: `Bearer ${token}`, ...(method === 'GET' ? {} : { 'Idempotency-Key': crypto.randomUUID() }) });
+
+// ---- a device
+function clientData(type, challenge, origin = ORIGIN) {
+  return Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+}
+const authData = (domain) => Buffer.concat([sha256(domain), Buffer.from([0x05]), Buffer.alloc(4)]);
+function newPasskey(options, extra = {}) {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const id = b64(crypto.randomBytes(20));
+  return {
+    id, privateKey,
+    body: {
+      credential_id: id,
+      client_data_json: b64(clientData('webauthn.create', options.challenge)),
+      authenticator_data: b64(authData(options.domain)),
+      public_key: b64(publicKey.export({ type: 'spki', format: 'der' })),
+      public_key_algorithm: -7,
+      ...extra,
+    },
+  };
+}
+function signIn(passkey, options, { origin, tamper } = {}) {
+  const client = clientData('webauthn.get', options.challenge, origin);
+  const auth = authData(options.domain);
+  const signature = crypto.sign('sha256', Buffer.concat([auth, sha256(client)]), passkey.privateKey);
+  if (tamper) signature[signature.length - 1] ^= 1;
+  return { credential_id: passkey.id, client_data_json: b64(client), authenticator_data: b64(auth), signature: b64(signature) };
+}
+async function signinOptions() {
+  const res = await pub('passkey/challenge', {});
+  assert.equal(res.status, 200, res.text);
+  return res.json;
+}
+
+let passed = 0;
+async function test(name, fn) {
+  console.log(`[TEST] passkeys: ${name}`);
+  await fn();
+  console.log('[PASS] as expected');
+  passed += 1;
+}
+const refusals = [];
+// Every refusal looks the same from outside. The reasons are checked against the database at the end.
+function refused(res, reason) {
+  assert.equal(res.status, 401, res.text);
+  assert.deepEqual(res.json, { error: 'invalid_passkey', error_description: 'The passkey was not accepted' });
+  refusals.push(reason);
+}
+function isToken(res) {
+  assert.equal(res.status, 200, `HTTP ${res.status} ${res.json?.error ?? ''}`);
+  assert.deepEqual(Object.keys(res.json).sort(), ['access_token', 'expires_in', 'kid', 'token_type']);
+  assert.equal(res.json.token_type, 'Bearer');
+  return res.json.access_token;
+}
+
+const linkOne = newLink();
+const linkTwo = newLink();
+const linkOld = newLink();
+sql(`${insertLink(linkOne, 'TEST_PASSKEY_ONE', 60)}
+${insertLink(linkTwo, 'TEST_PASSKEY_TWO', 60)}
+${insertLink(linkOld, 'TEST_PASSKEY_ONE', -1)}
+commit;`);
+
+let one; let two; let tokenOne; let tokenTwo; let extraId;
+
+await test('a setup link adds a passkey and signs the person in', async () => {
+  const options = await pub('setup/challenge', { link: linkOne });
+  assert.equal(options.status, 200, options.text);
+  assert.equal(options.json.user.name, 'TEST_PASSKEY_ONE');
+  one = newPasskey(options.json, { link: linkOne, name: 'First' });
+  tokenOne = isToken(await pub('setup/passkey', one.body));
+  const mine = await as(tokenOne)('GET', '');
+  assert.equal(mine.status, 200, mine.text);
+  assert.deepEqual(mine.json.passkeys.map((p) => [p.name, p.last_used_at]), [['First', null]]);
+});
+
+await test('a used link and an expired link are refused', async () => {
+  refused(await pub('setup/passkey', one.body), 'LINK_USED');
+  assert.equal((await pub('setup/challenge', { link: linkOne })).status, 401);
+  refusals.push('LINK_USED');
+  const expired = await pub('setup/challenge', { link: linkOld });
+  assert.equal(expired.status, 401);
+  assert.equal(expired.json.error, 'invalid_link');
+  refusals.push('LINK_EXPIRED');
+});
+
+await test('a passkey signs in, with the token a password gives', async () => {
+  const options = await signinOptions();
+  const body = signIn(one, options);
+  const scope = (t) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).scope.split(' ').sort();
+  const token = isToken(await pub('passkey/login', body));
+  const password = await pub('login', { username: 'TEST_PASSKEY_ONE', password: PASSKEY_TEST_PASSWORD });
+  assert.equal(password.status, 200, 'password sign-in');
+  assert.deepEqual(scope(token), scope(password.json.access_token));
+  assert.equal((await as(token)('GET', '')).json.passkeys[0].last_used_at !== null, true);
+  refused(await pub('passkey/login', body), 'CHALLENGE'); // used
+});
+
+await test('an altered signature, a wrong challenge and another web address are refused', async () => {
+  const options = await signinOptions();
+  refused(await pub('passkey/login', signIn(one, options, { tamper: true })), 'SIGNATURE');
+  refused(await pub('passkey/login', signIn(one, { ...options, challenge: b64(crypto.randomBytes(32)) })), 'CHALLENGE');
+  refused(await pub('passkey/login', signIn(one, options, { origin: 'https://evil.example' })), 'ORIGIN');
+  isToken(await pub('passkey/login', signIn(one, options))); // the refusals did not use the challenge
+});
+
+await test('a signed-in person adds and removes a passkey', async () => {
+  const api = as(tokenOne);
+  const options = await api('GET', 'challenge/');
+  assert.equal(options.status, 200, options.text);
+  assert.deepEqual(options.json.exclude, [one.id]);
+  const extra = newPasskey(options.json);
+  const added = await api('POST', '', extra.body);
+  assert.equal(added.json?.decision, 'accepted', added.text);
+  extraId = added.json.result.passkey_id;
+  isToken(await pub('passkey/login', signIn(extra, await signinOptions())));
+
+  const setup = await pub('setup/challenge', { link: linkTwo });
+  two = newPasskey(setup.json, { link: linkTwo });
+  tokenTwo = isToken(await pub('setup/passkey', two.body));
+  const other = await as(tokenTwo)('DELETE', `${extraId}/`);
+  assert.equal(other.json?.rejections?.[0].rule_id, 'PASSKEY_NOT_FOUND', other.text);
+
+  const removed = await api('DELETE', `${extraId}/`);
+  assert.equal(removed.json?.decision, 'accepted', removed.text);
+  refused(await pub('passkey/login', signIn(extra, await signinOptions())), 'UNKNOWN_PASSKEY');
+});
+
+await test('an agent cannot add a passkey, and nobody can without a token', async () => {
+  const auth = { Authorization: `Bearer ${tokenOne}` };
+  const agent = await call('POST', `${ORDS_BASE_URL}/agents/`, { display_name: 'Passkey test agent' }, { ...auth, 'Idempotency-Key': crypto.randomUUID() });
+  assert.equal(agent.json?.decision, 'accepted', agent.text);
+  const key = await call('POST', `${ORDS_BASE_URL}/agents/${agent.json.result.agent_id}/keys/`, { name: 'test' }, { ...auth, 'Idempotency-Key': crypto.randomUUID() });
+  assert.equal(key.json?.decision, 'accepted', 'making the key');
+  const secret = Object.values(key.json.result).find((v) => typeof v === 'string' && v.length > 48);
+  const session = await call('POST', `${AUTH_BASE_URL}/api-auth/tokens`, { api_key: secret });
+  assert.equal(session.status, 200, 'the agent signs in');
+  for (const [method, route] of [['GET', 'challenge/'], ['POST', '']]) {
+    const res = await as(session.json.access_token)(method, route, method === 'POST' ? {} : undefined);
+    assert.ok([401, 403].includes(res.status), `agent ${method}: HTTP ${res.status}`);
+  }
+  assert.equal((await call('GET', `${ORDS_BASE_URL}/passkeys/`)).status, 401);
+});
+
+sql(`update road_config set config_value = 'off' where config_key = 'signin.password';
+update road_principals set status = 'SUSPENDED' where subject = 'TEST_PASSKEY_TWO';
+commit;`);
+
+await test('with passwords off, the right password gets the answer for a wrong one', async () => {
+  const methods = await call('GET', `${AUTH_BASE_URL}/jwt-auth/methods`);
+  assert.deepEqual(methods.json, { password: false, passkey: true, passkey_domain: new URL(ORIGIN).hostname });
+  const right = await pub('login', { username: 'TEST_PASSKEY_ONE', password: PASSKEY_TEST_PASSWORD });
+  const wrong = await pub('login', { username: 'TEST_PASSKEY_ONE', password: 'not-the-password' });
+  assert.equal(right.status, 401);
+  assert.equal(right.text, wrong.text);
+  assert.equal(right.json.error, 'invalid_credentials');
+  isToken(await pub('passkey/login', signIn(one, await signinOptions())));
+});
+
+await test('a suspended person is refused', async () => {
+  refused(await pub('passkey/login', signIn(two, await signinOptions())), 'NOT_ACTIVE');
+  assert.equal((await as(tokenTwo)('GET', '')).status, 401);
+});
+
+await test('the database holds the reason for each refusal', async () => {
+  const out = sql(`select 'REASON=' || json_value(rejections, '$[0].rule_id') from road_decisions
+ where decision_id > ${Number(PASSKEY_FIRST_DECISION)} and principal_id is null
+   and action_id in ('passkeys.signin', 'passkeys.setup') order by decision_id;`);
+  const reasons = [...out.matchAll(/^REASON=(\w+)/gm)].map((m) => m[1]);
+  assert.deepEqual(reasons, refusals);
+});
+
+console.log(`[INFO] passkeys.test.mjs: ${passed} passed, 0 failed`);

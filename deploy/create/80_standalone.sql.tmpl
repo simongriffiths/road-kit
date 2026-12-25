@@ -104,6 +104,30 @@ when not matched then
 
 commit;
 
+prompt === passkey settings (spec-patch-20) ===
+
+-- Fills a setting only while it has no value, so a redeploy never changes or clears one. That matters
+-- most for the domain: after a change, nobody's existing passkey works. Change one by hand, with an
+-- update of road_config.
+insert into road_config (config_key, config_value, description)
+select 'passkey.domain', null,
+       'Domain that passkeys are made for (the WebAuthn relying party ID). Unset: passkeys are off. Changing it makes every existing passkey unusable.'
+  from dual
+ where not exists (select 1 from road_config where config_key = 'passkey.domain');
+insert into road_config (config_key, config_value, description)
+select 'passkey.origins', null,
+       'Exact web addresses that may use passkeys, separated by commas, in lower case: scheme, host and any port, with no path.'
+  from dual
+ where not exists (select 1 from road_config where config_key = 'passkey.origins');
+update road_config set config_value = '@@ROAD_PASSKEY_DOMAIN@@'
+ where config_key = 'passkey.domain' and config_value is null;
+update road_config set config_value = '@@ROAD_PASSKEY_ORIGINS@@'
+ where config_key = 'passkey.origins' and config_value is null;
+commit;
+
+select config_key || ' = ' || nvl(config_value, '(unset)') as passkey_settings
+  from road_config where config_key in ('passkey.domain', 'passkey.origins') order by 1;
+
 prompt === register ORDS JWT profile from the seeded config ===
 
 begin

@@ -401,6 +401,50 @@ commit;
 
 A caller that changes its source address gets a new count, so the lockout slows guessing but does not replace a strong password.
 
+### 11.5.2 Passkeys and Setup Links (spec-patch-20)
+
+A person can sign in with a passkey instead of a password. `passkey_api` checks the passkey and returns the person. `jwt_scaffold_auth_api` then issues the token, with the same scope and lifetime as a password sign-in.
+
+The public routes are in the scaffold's own ORDS module, so `external_oidc` removes them with the login endpoint:
+
+| Route | Purpose |
+|---|---|
+| `GET /jwt-auth/methods` | Which ways of signing in are on |
+| `POST /jwt-auth/passkey/challenge` | A challenge to sign in with |
+| `POST /jwt-auth/passkey/login` | Sign in with a passkey |
+| `POST /jwt-auth/setup/challenge` | A challenge to create a passkey, for a setup link |
+| `POST /jwt-auth/setup/passkey` | Add a passkey with a setup link, and sign in |
+
+A signed-in person manages their own passkeys under `/api/v1/passkeys/`, with the permission `road.passkey.self_serve`. Never grant that permission to an agent role.
+
+Settings in `road_config`:
+
+| Setting | Meaning |
+|---|---|
+| `passkey.domain` | The domain passkeys are made for. Unset: every passkey route refuses. Changing it makes every existing passkey unusable |
+| `passkey.origins` | The exact web addresses that may use passkeys, separated by commas, in lower case |
+| `signin.password` | `off` refuses every password, with the 401 for a wrong one. Absent or `on`: passwords work |
+
+A deploy fills the first two when `road.config` has `PASSKEYS=on`. It uses `ROAD_ORDS_HOST`, or `PASSKEY_DOMAIN` and `PASSKEY_ORIGINS` if they are set. It does not change a value that is already there.
+
+To add a person and give them access:
+
+```sh
+bin/add-person.sh --env dev --email person@example.com --name "Their Name"
+bin/make-setup-link.sh --env dev --subject person@example.com
+```
+
+The second command prints a link that lasts 1 hour and works once. Whoever has the link can sign in as that person, so give it only to them. Making a new link cancels the person's unused ones. Use the same command when someone has lost their device; they then remove the old passkey in the app.
+
+Every refused passkey sign-in gets the same 401. To see the reasons:
+
+```sql
+select decided_at, action_id, json_value(rejections, '$[0].rule_id') as reason, record_ids
+  from road_decisions
+ where action_id in ('passkeys.signin', 'passkeys.setup')
+ order by decision_id desc;
+```
+
 ### 11.6 Agents and API Keys (spec-patch-15)
 
 An agent, such as Claude Code, signs in with an API key rather than a password:
