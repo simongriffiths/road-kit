@@ -89,11 +89,14 @@ shows the DKIM key as active, and a DMARC record (`p=none`) was added on 25 Dece
   in `List-Unsubscribe`. Anyone who presses it gets no more email from the whole tenancy, setup links
   included. So each email names `/jwt-auth/emails`, a page that says there is no mailing list to leave.
   The headers of a setup email received at iCloud on 25 December had only our address, so OCI left it alone.
-- **Still to run** since the unsubscribe change: `bin/run-endpoint-tests.sh` and
-  `bin/run-browser-smoke.sh`. They were left out because Simon was testing on dev, and they delete refused
-  passkey records and turn password sign-in off for a short time.
+- **Tested with email on**, after the unsubscribe change: the endpoint tests (143 passes, 0 failures) and
+  the browser smoke (8). Do not run them while a person is testing on dev: they delete refused passkey
+  records, and the endpoint tests turn password sign-in off for a short time.
+- **Not tested with a real email:** making a passkey from an emailed link, and the "passkey added" email.
+  Simon opened the emailed link on his iPhone, which already had a passkey for the account and refused a
+  second one, as it should. He chose to skip the test with the old passkey deleted.
 - **Tests:** `email_api_test` (11), and two more tests in `test/endpoint/passkeys.test.mjs` (11). One checks
-  the page about emails, and has not been run yet; the page was checked by hand. The other
+  the page about emails. The other
   checks the refusal while email is off, and the answers and limits when it is on. Both forms passed: for
   the second, `email_api` was compiled for a few minutes without its check for the credential.
 - **Tests send nothing.** `email_api_test` keeps messages in memory and rolls back. The test people of
