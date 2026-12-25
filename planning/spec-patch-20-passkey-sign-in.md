@@ -133,12 +133,20 @@ would need a passkey route as well as its password route.
 ## 9. Order of work
 
 1. Passkeys and links, using the script that prints the link. This needs no email.
-2. Email. This needs steps from Simon in OCI and in the domain's DNS: an approved sender address, SPF
-   and DKIM records, and an SMTP user name and password. road-blogger's
-   `docs/email-delivery-setup.md` describes them. Whether its own set-up still works was not checked.
+2. Email, sent with `UTL_SMTP` through OCI Email Delivery, as road-blogger does.
 
-## 10. For Simon to decide
+**Sender:** `signin@simongriffiths.io` for every app (Simon, 25 December 2026).
 
-Which address the emails come from. The proposal is one address on `simongriffiths.io` for every app,
-such as `signin@simongriffiths.io`. On 25 December the domain's SPF record allowed only Cloudflare's
-mail service, so OCI would have to be added to it.
+**What exists already**, checked on 25 December 2026: the tenancy `simongriffiths`, region UK South
+(Cardiff, `uk-cardiff-1`), root compartment, has four approved senders and one active SMTP credential,
+made on 1 and 2 June 2026. `signin@simongriffiths.io` is not among the senders. There is no email
+domain, so no DKIM. On 2 June, road-blogger's queue on QuorateDB recorded an email as sent. Nothing
+has been sent since as part of this work.
+
+**What is needed from Simon**
+
+- Approve `signin@simongriffiths.io` as a sender, in the same region.
+- Add `simongriffiths.io` as an email domain, with its DKIM record, and add OCI to the domain's SPF
+  record, which on 25 December allowed only Cloudflare's mail service.
+- Save the SMTP user name and password as a credential in the app's schema. OCI shows the password only
+  when it is made, so a new one is needed if the June password was not kept.
