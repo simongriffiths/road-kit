@@ -4,6 +4,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 
 import { app } from '../../config/app';
 import { useSession } from '../../hooks/useSession';
+import { useSignInMethods } from '../../hooks/useSignInMethods';
 import { clearToken } from '../../utils/auth';
 import { Toaster } from '../ui/sonner';
 import { TooltipProvider } from '../ui/tooltip';
@@ -20,6 +21,7 @@ import { TopSearch } from './TopSearch';
 export function AppShell({ children }: { children?: ReactNode }) {
   const navigate = useNavigate();
   const sessionState = useSession(true);
+  const methods = useSignInMethods();
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
   const accountRef = useRef<HTMLButtonElement>(null);
   const sidebar = app.layout === 'sidebar';
@@ -33,11 +35,16 @@ export function AppShell({ children }: { children?: ReactNode }) {
     navigate('/login');
   }
 
+  // A token's scope lists the person's permissions. Without this one the passkey routes refuse them.
+  const showPasskeys = Boolean(methods?.passkey)
+    && (sessionState.session?.scope ?? '').split(' ').includes('road.passkey.self_serve');
+
   const account = (
     <AccountMenu
       onOpenDrawer={setDrawer}
       onSignOut={signOut}
       principal={sessionState.session?.principal ?? null}
+      showPasskeys={showPasskeys}
       triggerRef={accountRef}
     />
   );

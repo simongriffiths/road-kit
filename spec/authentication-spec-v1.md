@@ -417,6 +417,8 @@ The public routes are in the scaffold's own ORDS module, so `external_oidc` remo
 
 A signed-in person manages their own passkeys under `/api/v1/passkeys/`, with the permission `road.passkey.self_serve`. Never grant that permission to an agent role.
 
+In the app, the sign-in page offers the ways of signing in that `/jwt-auth/methods` lists. A setup link opens `/setup`. People manage their passkeys on the My passkeys page (`/passkeys`), in the account menu.
+
 Settings in `road_config`:
 
 | Setting | Meaning |

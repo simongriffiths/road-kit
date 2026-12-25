@@ -23,7 +23,7 @@ cleanup() { run "${ENV_NAME}" test/agents/90_cleanup.sql || true; }
 trap cleanup EXIT
 
 run "${ENV_NAME}" test/agents/10_setup.sql
-mint() { bin/get-test-token.sh --env "${ENV_NAME}" --username "$1" --scope "road.agents.rw session.me.read todo.rw" --ttl 15; }
+mint() { bin/get-test-token.sh --env "${ENV_NAME}" --username "$1" --scope "road.agents.rw road.passkey.self_serve session.me.read todo.rw" --ttl 15; }
 export TOKEN_OWNER="$(mint TEST_AGENT_OWNER)"
 export TOKEN_ADMIN="$(mint ADMIN)"
 export TOKEN_OTHER="$(mint TEST_AGENT_OTHER)"

@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Bot, ChevronDown, Info, LogOut, Monitor, Moon, ScrollText, Sun } from 'lucide-react';
+import { Bot, ChevronDown, Info, KeyRound, LogOut, Monitor, Moon, ScrollText, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { useTheme } from '../../hooks/useTheme';
@@ -10,12 +10,13 @@ import {
 } from '../ui/dropdown-menu';
 import type { DrawerTab } from './SessionDrawer';
 
-// The signed-in person's menu (spec-patch-18 section 6): session details, agents, the theme and
-// sign out. The button shows the principal, because the session read returns no display name.
-export function AccountMenu({ principal, onOpenDrawer, onSignOut, triggerRef }: {
+// The signed-in person's menu (spec-patch-18 section 6): session details, agents, passkeys, the theme
+// and sign out. The button shows the principal, because the session read returns no display name.
+export function AccountMenu({ principal, onOpenDrawer, onSignOut, showPasskeys, triggerRef }: {
   principal: string | null;
   onOpenDrawer: (tab: DrawerTab) => void;
   onSignOut: () => void;
+  showPasskeys: boolean;
   triggerRef: Ref<HTMLButtonElement>;
 }) {
   const navigate = useNavigate();
@@ -45,6 +46,7 @@ export function AccountMenu({ principal, onOpenDrawer, onSignOut, triggerRef }: 
         <DropdownMenuItem onClick={() => onOpenDrawer('session')}><Info /> Session details</DropdownMenuItem>
         <DropdownMenuItem onClick={() => onOpenDrawer('contract')}><ScrollText /> API and contract</DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate('/agents')}><Bot /> My agents</DropdownMenuItem>
+        {showPasskeys ? <DropdownMenuItem onClick={() => navigate('/passkeys')}><KeyRound /> My passkeys</DropdownMenuItem> : null}
         <DropdownMenuSeparator />
         <div className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">Theme</div>
         <DropdownMenuRadioGroup onValueChange={(v) => setChoice(v as ThemeChoice)} value={choice}>

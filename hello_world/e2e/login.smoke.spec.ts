@@ -31,7 +31,7 @@ test('browser login reaches the protected session page', async ({ page }) => {
   await page.goto(buildUrl(appUrl, 'login'));
   await page.getByLabel('User name').fill(username);
   await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   // After sign-in the person lands on Home (spec-patch-18 7.1), and finds the session facts in the
   // account menu, in the session drawer.

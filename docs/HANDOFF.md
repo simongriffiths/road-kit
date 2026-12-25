@@ -36,19 +36,26 @@ Read this after `AGENTS.md`. It records where road-kit stands and where the next
 
 ## Spec-patch 20: passkey sign-in, part 1
 
-The database, API and scripts are built, deployed and tested on `ROAD_KIT_DEV` (25 December 2026).
-Nothing has been tested with a real device yet. The React pages are not built. Part 2, email, is not
-started.
+Part 1 is built, deployed and tested on `ROAD_KIT_DEV` (25 December 2026): the database, the API, the
+scripts and the pages in `hello_world`. The browser tests use Chromium's software passkey. Nothing has
+been tested with a real device yet. Part 2, email, is not started.
 
 - **What exists:** `passkey_api`, three tables, the public routes under `/jwt-auth/`, the signed-in
   routes under `/api/v1/passkeys/` with the fragment `road-passkeys`, `bin/add-person.sh` and
   `bin/make-setup-link.sh`. `spec/authentication-spec-v1.md` 11.5.2 says how to use them.
+- **The pages:** the sign-in page shows the ways of signing in that `/jwt-auth/methods` says are on, and
+  only the password form if that call fails. `/setup` is where a setup link opens. It takes the link's
+  value out of the address bar and keeps it in the page's memory, so after a reload the person opens
+  the link again. My passkeys (`/passkeys`) is in the account menu when passkeys are on and the token's
+  scope has `road.passkey.self_serve`.
+- **To try it on a phone:** run `bin/add-person.sh` and `bin/make-setup-link.sh`, and open the link.
 - **The contract is now 0.2.0**, because passkeys add two actions and two views.
 - **Settings on dev:** the domain is the ORDS host in lower case. Password sign-in is on.
 - **Tests:** `passkey_api_test` (9), two new tests in `jwt_scaffold_auth_api_test` (23), and
-  `test/endpoint/passkeys.test.mjs` (9), which makes real P-256 signatures. The endpoint test turns
-  password sign-in off for a short time, so do not run another suite that signs in with a password
-  at the same time.
+  `test/endpoint/passkeys.test.mjs` (9), which makes real P-256 signatures, and
+  `hello_world/e2e/passkeys.smoke.spec.ts` (4), run by `bin/run-browser-smoke.sh`. The endpoint test
+  turns password sign-in off for a short time, so do not run it at the same time as
+  `bin/run-browser-smoke.sh`, which signs in with a password.
 - **Deployed with** `00_full.sql`, `97_demo.sql` and `generated/96_contract.sql`, over the existing
   schema. The signing key did not change. The drop scripts are updated but have not been run.
 - **Existing sessions:** a token issued before this deploy does not reach `/passkeys/`. Sign in again.
@@ -215,6 +222,8 @@ What exists now:
 ## How to test
 
 - Framework PL/SQL, all suites: `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`.
+- Password sign-in, and passkeys from a setup link to removal, in a browser:
+  `source config/local.env && bin/run-browser-smoke.sh --env dev`. Not while the endpoint tests run.
 - Agents, the governed surface, `road-cli` and the My agents, Todos and app shell pages, with fixtures made and removed, no
   password: `bin/run-agent-tests.sh --env dev`. It reuses a Playwright browser folder if
   `PLAYWRIGHT_BROWSERS_PATH` names one (road-tracker's `.playwright-browsers` has version 1217).

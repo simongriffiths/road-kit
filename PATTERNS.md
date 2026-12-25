@@ -96,16 +96,16 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Passkey sign-in checked in PL/SQL
 - **Slug:** passkey-sign-in
 - **Summary:** People sign in with a passkey, and the database makes every check: the challenge, web address, domain, device flags and ES256 signature, with `DBMS_CRYPTO.VERIFY`. `passkey_api` says who the person is, and `jwt_scaffold_auth_api` issues the same token that a password gives. A refused sign-in always gets the same 401, and the reason is kept in `road_decisions`.
-- **Location:** `db/package_specs/passkey_api.pks`, `db/package_bodies/passkey_api.pkb`, `db/tables/passkey_credentials.create.sql`, `db/tables/passkey_challenges.create.sql`, `api/modules/auth/module.create.sql`, `api/modules/passkeys/`, `contract/fragments/road-passkeys.json`, `test/endpoint/passkeys.test.mjs`, `planning/spec-patch-20-passkey-sign-in.md`
+- **Location:** `db/package_specs/passkey_api.pks`, `db/package_bodies/passkey_api.pkb`, `db/tables/passkey_credentials.create.sql`, `db/tables/passkey_challenges.create.sql`, `api/modules/auth/module.create.sql`, `api/modules/passkeys/`, `contract/fragments/road-passkeys.json`, `hello_world/src/utils/webauthn.ts`, `hello_world/src/pages/LoginPage.tsx`, `hello_world/src/pages/PasskeysPage.tsx`, `hello_world/src/hooks/usePasskeys.ts`, `test/endpoint/passkeys.test.mjs`, `hello_world/e2e/passkeys.smoke.spec.ts`, `planning/spec-patch-20-passkey-sign-in.md`
 - **Status:** experimental
-- **Notes:** From the road-auth spike. Scaffold profile only. On when `road.config` has `PASSKEYS=on`; the domain and origins come from `bin/render-auth-config.sh`, and a redeploy does not change a value already set. Changing the domain makes every existing passkey unusable. The test signs with P-256 keys that it makes for each run, so it needs no browser.
+- **Notes:** From the road-auth spike. Scaffold profile only. On when `road.config` has `PASSKEYS=on`; the domain and origins come from `bin/render-auth-config.sh`, and a redeploy does not change a value already set. Changing the domain makes every existing passkey unusable. The endpoint test signs with P-256 keys that it makes for each run, so it needs no browser. The browser test uses Chromium's software authenticator. Safari opens the device prompt only soon after a click, so the page fetches the challenge after the click and does nothing else in between.
 
 ### One-time link with only its hash stored
 - **Slug:** hashed-one-time-link
 - **Summary:** A script makes a random value, prints it in a link, and sends only its SHA-256 to the database, so no log, run history or table holds a working link. The value is after the `#` in the URL, which browsers do not send to a server; the page sends it in a request body. The link lasts 1 hour, works once, and only lets one person add a passkey.
-- **Location:** `bin/make-setup-link.sh`, `bin/add-person.sh`, `db/tables/signin_links.create.sql`, `db/package_bodies/passkey_api.pkb`
+- **Location:** `bin/make-setup-link.sh`, `bin/add-person.sh`, `db/tables/signin_links.create.sql`, `db/package_bodies/passkey_api.pkb`, `hello_world/src/hooks/useSetupLink.ts`, `hello_world/src/pages/SetupPage.tsx`
 - **Status:** experimental
-- **Notes:** Opening the link does not use it up; adding a passkey does. Sending links by email is part 2 of spec-patch-20 and is not built.
+- **Notes:** Opening the link does not use it up; adding a passkey does. The page removes the value from the address bar and keeps it in memory only. Sending links by email is part 2 of spec-patch-20 and is not built.
 
 ### PBKDF2 in PL/SQL
 - **Slug:** plsql-pbkdf2
@@ -229,7 +229,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 
 ### Session details behind the account menu
 - **Slug:** road-account-menu-session-drawer
-- **Summary:** The signed-in person's menu (session details, agents, theme, sign out) opens a side panel with the principal, token and connection facts read from `/session/me/`, each with a copy button. Focus returns to the menu button when the panel closes.
+- **Summary:** The signed-in person's menu (session details, agents, passkeys, theme, sign out) opens a side panel with the principal, token and connection facts read from `/session/me/`, each with a copy button. Focus returns to the menu button when the panel closes.
 - **Location:** `hello_world/src/components/road/AccountMenu.tsx`, `hello_world/src/components/road/SessionDrawer.tsx`, `hello_world/src/components/road/SessionSections.tsx`, `hello_world/src/hooks/useSession.ts`, `hello_world/src/pages/SessionPage.tsx`
 - **Status:** in-use
 - **Notes:** ADR 02. Replaces the build settings and session data that the old home page showed. The `/session` route renders the same facts as a page.
@@ -332,8 +332,8 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 
 ### Browser smoke test
 - **Slug:** browser-smoke-test
-- **Summary:** A Playwright test that logs in through the real React app against a deployed environment.
-- **Location:** `bin/run-browser-smoke.sh`, `hello_world/e2e/login.smoke.spec.ts`
+- **Summary:** Playwright tests that sign in through the real React app against a deployed environment, with a password and with a passkey.
+- **Location:** `bin/run-browser-smoke.sh`, `hello_world/e2e/login.smoke.spec.ts`, `hello_world/e2e/passkeys.smoke.spec.ts`
 - **Status:** in-use
 
 ### Demo app that tests the framework

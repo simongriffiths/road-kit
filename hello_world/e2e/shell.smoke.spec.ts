@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
 const env = (n: string) => process.env[n] ?? '';
 const ready = Boolean(env('ROAD_APP_URL') && env('TOKEN_OWNER') && env('ORDS_BASE_URL'));
 const url = (path: string) => new URL(path, env('ROAD_APP_URL').replace(/\/?$/, '/')).toString();
-const PAGES = ['', 'todos', 'agents', 'session'];
+const PAGES = ['', 'todos', 'agents', 'passkeys', 'session'];
 
 async function signIn(page: Page) {
   await page.addInitScript((t) => window.sessionStorage.setItem('auth_token', t), env('TOKEN_OWNER'));
