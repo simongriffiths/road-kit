@@ -21,7 +21,7 @@ The deploy steps are the ones used to rebuild road-kit's development schema from
 - Node.js 20.19 or later in the 20 series, or 22.12 or later
 - git, python3, openssl and curl
 
-The scripts have not been tested on Linux or Windows.
+The offline checks also run on Linux. The other scripts have not been tested on Linux or Windows.
 
 ## 2. Get the code
 

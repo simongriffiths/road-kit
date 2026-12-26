@@ -752,16 +752,14 @@ sed -i '' 's#/Good (morning|afternoon|evening)/#/Books/#' reading_list/e2e/login
 Run the checks that need no database:
 
 ```bash
-(cd reading_list && npm ci && npm run build)
+(cd reading_list && npm ci)
 ```
 
 ```bash
-node scripts/generate-modules.mjs --check
+bin/run-offline-checks.sh
 ```
 
-```bash
-bin/check-handler-coverage.sh
-```
+GitHub runs the same script each time you push, if Actions is on for your repository.
 
 Then add your new files and commit your work. The deploy records the commit it came from.
 

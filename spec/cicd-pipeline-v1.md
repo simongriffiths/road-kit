@@ -202,7 +202,7 @@ The person or agent running the stages applies these rules.
 ## 8. Future Extensions (Not in v1)
 
 - One script that runs the stages in order
-- External CI platform integration (GitHub Actions, OCI DevOps)
+- Deployment and database tests from a CI platform (GitHub Actions, OCI DevOps). GitHub Actions runs only the offline checks
 - Automated prod promotion with approval workflow (pull request gate, Slack approval)
 - Rollback on failed prod deployment
 - Parallel test execution

@@ -45,14 +45,14 @@ Do not edit these by hand. Change the source and run the generator.
 
 ## Checks
 
-These need no database:
+This script runs every check that needs no database, including the user interface build:
 
 ```bash
-node scripts/generate-modules.mjs --check
-node scripts/generate-skill.mjs skills/hello_world/skill.config.mjs --check
-bin/check-handler-coverage.sh
-npm --prefix hello_world run build
+bin/run-offline-checks.sh
 ```
+
+GitHub runs the same script on every push and pull request (`.github/workflows/checks.yml`). Add a new
+offline check to the script, and it runs in both places.
 
 `spec/automated-testing-strategy-v1.md` section 6 lists the suites that run against a deployed
 application, and their order.

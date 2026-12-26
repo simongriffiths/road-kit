@@ -1,5 +1,7 @@
 # road-kit
 
+[![Checks](https://github.com/simongriffiths/road-kit/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/simongriffiths/road-kit/actions/workflows/checks.yml)
+
 road-kit is a working framework for building web applications on Oracle Autonomous Database. The
 database holds the data, the business rules and the REST API, and it also serves the React user
 interface. There is no separate application server to run.
@@ -90,7 +92,8 @@ before you rely on it:
   the [pipeline spec](spec/cicd-pipeline-v1.md).
 - There is no row-level security and no support for several tenants.
   [Known gaps](spec/identity-model-gaps.md) says what an application has to add.
-- The scripts are developed and run on macOS. They have not been tested on Linux or Windows.
+- The scripts are developed and run on macOS. The offline checks also run on Linux, on GitHub. The other
+  scripts have not been tested on Linux or Windows.
 
 ## Licence
 

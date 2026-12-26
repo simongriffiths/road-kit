@@ -283,20 +283,16 @@ When component tests are added, `package.json` must define both `test` (watch mo
 
 ## 6. Test Execution Order
 
-Run the suites one at a time, in this order. The offline checks need no database:
+Run the suites one at a time, in this order. The offline checks need no database, and one script runs them
+all:
 
 ```bash
-node scripts/validate-gsc-contract.mjs contract/<app_name>.gsc.json
-node scripts/generate-modules.mjs --check
-node scripts/generate-skill.mjs skills/<app_name>/skill.config.mjs --check
-node test/skill/generate-skill.test.mjs
-node test/contract/validate-governed-surface-contract-schema.mjs
-node test/contract/validate-governed-state-contract-schema.mjs
-node test/mcp/validate-mcp-descriptor-projection.mjs
-node --test test/cloudflare/worker.test.mjs
-bin/check-handler-coverage.sh
-(cd <app_name> && npm run build)
+bin/run-offline-checks.sh
 ```
+
+It checks the shell scripts' syntax, the contract, the generated files and the handler coverage. It then runs
+the offline tests and builds the user interface. GitHub Actions runs the same script on every push and pull
+request (`.github/workflows/checks.yml`), with no database and no secrets.
 
 The remaining suites run against a deployed environment that has the demo:
 
