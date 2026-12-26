@@ -401,6 +401,8 @@ commit;
 
 A caller that changes its source address gets a new count, so the lockout slows guessing but does not replace a strong password. A count that has not changed for an hour is deleted at the next sign-in attempt.
 
+When the app is behind a Cloudflare Worker (`docs/cloudflare-test.md`), the database sees an address of Cloudflare's instead of the caller's. Callers can then share a count, so one person's wrong passwords for a user name can lock that name out for others. The Worker cannot simply send the caller's address, because anyone can call ORDS directly with the same header.
+
 ### 11.5.2 Passkeys and Setup Links (spec-patch-20)
 
 A person can sign in with a passkey instead of a password. `passkey_api` checks the passkey and returns the person. `jwt_scaffold_auth_api` then issues the token, with the same scope and lifetime as a password sign-in.
@@ -429,7 +431,7 @@ Settings in `road_config`:
 | `passkey.origins` | The exact web addresses that may use passkeys, separated by commas, in lower case |
 | `signin.password` | `off` refuses every password, with the 401 for a wrong one. Absent or `on`: passwords work |
 
-A deploy fills the first two when `road.config` has `PASSKEYS=on`. It uses `ROAD_ORDS_HOST`, or `PASSKEY_DOMAIN` and `PASSKEY_ORIGINS` if they are set. It does not change a value that is already there.
+A deploy fills the first two when `road.config` has `PASSKEYS=on`. It uses `ROAD_ORDS_HOST`, or `PASSKEY_DOMAIN` and `PASSKEY_ORIGINS` if they are set. It does not change a value that is already there. To change the address of an app in use, change `passkey.domain`, `passkey.origins` and `email.setup_url` together, as `deploy/address/to_test_address.sql` does.
 
 To add a person and give them access:
 
@@ -438,7 +440,7 @@ bin/add-person.sh --env dev --email person@example.com --name "Their Name"
 bin/make-setup-link.sh --env dev --subject person@example.com
 ```
 
-The second command prints a link that lasts 1 hour and works once. Whoever has the link can sign in as that person, so give it only to them. Making a new link cancels the person's unused ones. Use the same command when someone has lost their device; they then remove the old passkey in the app.
+The second command prints a link that lasts 1 hour and works once. It opens the page in `email.setup_url`, or the app's setup page on the first address in `passkey.origins`. Whoever has the link can sign in as that person, so give it only to them. Making a new link cancels the person's unused ones. Use the same command when someone has lost their device; they then remove the old passkey in the app.
 
 **Email.** `email_api` emails a setup link to a person who asks for one, and tells a person when a passkey is added to their account. A request only adds a row to `email_queue`. The scheduler job `ROAD_SEND_EMAIL` runs every 15 seconds and sends it.
 

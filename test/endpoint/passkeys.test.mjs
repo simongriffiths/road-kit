@@ -8,8 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const { AUTH_BASE_URL, ORDS_BASE_URL, PROJECT_ROOT, ROAD_ENV_NAME, PASSKEY_FIRST_DECISION, PASSKEY_REFUSALS_ROOM, PASSKEY_TEST_PASSWORD } = process.env;
-const ORIGIN = new URL(AUTH_BASE_URL).origin; // lower case, as a browser reports it
+const { AUTH_BASE_URL, ORDS_BASE_URL, PROJECT_ROOT, ROAD_ENV_NAME, PASSKEY_ORIGIN, PASSKEY_DOMAIN, PASSKEY_FIRST_DECISION, PASSKEY_REFUSALS_ROOM, PASSKEY_TEST_PASSWORD } = process.env;
 const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest();
 
@@ -47,7 +46,7 @@ const as = (token) => (method, route, body) => call(method, `${ORDS_BASE_URL}/pa
   { Authorization: `Bearer ${token}`, ...(method === 'GET' ? {} : { 'Idempotency-Key': crypto.randomUUID() }) });
 
 // ---- a device
-function clientData(type, challenge, origin = ORIGIN) {
+function clientData(type, challenge, origin = PASSKEY_ORIGIN) {
   return Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
 }
 const authData = (domain) => Buffer.concat([sha256(domain), Buffer.from([0x05]), Buffer.alloc(4)]);
@@ -201,7 +200,7 @@ commit;`);
 
 await test('with passwords off, the right password gets the answer for a wrong one', async () => {
   const methods = await call('GET', `${AUTH_BASE_URL}/jwt-auth/methods`);
-  assert.deepEqual(methods.json, { password: false, passkey: true, passkey_domain: new URL(ORIGIN).hostname, email: EMAIL_ON });
+  assert.deepEqual(methods.json, { password: false, passkey: true, passkey_domain: PASSKEY_DOMAIN, email: EMAIL_ON });
   const right = await pub('login', { username: 'TEST_PASSKEY_ONE', password: PASSKEY_TEST_PASSWORD });
   const wrong = await pub('login', { username: 'TEST_PASSKEY_ONE', password: 'not-the-password' });
   assert.equal(right.status, 401);

@@ -109,12 +109,17 @@ TEST_SETUP_LINK_VALUE=""
 if curl -sS "${ROAD_ORDS_HOST%/}/ords/${API_BASE_PATH}/jwt-auth/methods" | grep -q '"passkey":true'; then
   TEST_SETUP_LINK_VALUE="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
   LINK_HASH_HEX="$(printf '%s' "${TEST_SETUP_LINK_VALUE}" | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')"
-  LINK_ORIGIN="$(printf '%s' "${ROAD_ORDS_HOST%/}" | tr '[:upper:]' '[:lower:]')"
-  PASSKEY_FIRST_DECISION="$(run_query <<'SQL' | tr -d ' \r' | sed -n 's/^FIRST=//p'
-set heading off feedback off pagesize 0
+  # The browser must open the app at the address that passkeys are made for, which need not be the ORDS host.
+  STATE="$(run_query <<'SQL' | tr -d ' \r'
+set heading off feedback off pagesize 0 linesize 4000
 select 'FIRST=' || nvl(max(decision_id), 0) from road_decisions;
+select 'ORIGIN=' || regexp_substr(config_value, '[^, ]+') from road_config where config_key = 'passkey.origins';
 SQL
 )"
+  PASSKEY_FIRST_DECISION="$(sed -n 's/^FIRST=//p' <<<"${STATE}")"
+  LINK_ORIGIN="$(sed -n 's/^ORIGIN=//p' <<<"${STATE}")"
+  [[ "${LINK_ORIGIN}" =~ ^https?://[a-z0-9.:-]+$ ]] || { PASSKEY_FIRST_DECISION=""; echo "[ERROR] Could not read passkey.origins" >&2; exit 2; }
+  export ROAD_APP_URL="${LINK_ORIGIN}/ords/${UI_BASE_PATH}/ui/${APP_NAME}/"
   [[ "${PASSKEY_FIRST_DECISION}" =~ ^[0-9]+$ ]] || { PASSKEY_FIRST_DECISION=""; echo "[ERROR] Could not read road_decisions" >&2; exit 2; }
   test_principals_cleanup "${TEST_PASSKEY_SUBJECT}"
   if ! LINK_OUTPUT="$(test_principals_run_sql 2>&1 <<SQL

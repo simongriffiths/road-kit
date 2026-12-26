@@ -108,6 +108,19 @@ shows the DKIM key as active, and a DMARC record (`p=none`) was added on 25 Dece
   of them, so passkey notices are still sent. A link not sent within 1 hour is given up. Someone who knows
   many addresses can still use up the links' share for a day.
 
+## An address for the dev app: test.simongriffiths.io (prepared, not switched on)
+
+Approved by Simon on 26 December 2026. Nothing has been made in Cloudflare and no setting on dev has changed.
+
+- **What is ready:** the Worker in `cloudflare/test/`, the settings scripts `deploy/address/to_test_address.sql` and
+  `to_oracle_address.sql`, and the steps in `docs/cloudflare-test.md`, which also has the order for the day.
+- **After the change,** passkeys made at the Oracle address stay in the table but do not work at the new one.
+- **Tests:** `node --test test/cloudflare/worker.test.mjs` (10). The endpoint tests, the browser smoke and
+  `bin/make-setup-link.sh` read the address from the settings, so they need no change on the day. They have
+  run only with the present settings.
+- **Open: the password lockout is weaker behind the Worker,** because the database sees Cloudflare's address. A
+  fix needs a secret shared by the Worker and the database. `docs/cloudflare-test.md` has the details.
+
 ## Spec-patch 14: identity path built, batches deferred
 
 Simon reviewed the batch design and ruled it too much for the framework: a batch is application PL/SQL

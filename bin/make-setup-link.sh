@@ -20,8 +20,8 @@ Usage: bin/make-setup-link.sh --env <dev|test|prod> --subject <SUBJECT>
   --subject  The person's user name (ROAD_PRINCIPALS.SUBJECT), in any case. For someone added with
              bin/add-person.sh and no --subject, it is their email address.
 
-Needs ROAD_ORDS_HOST, from the environment or config/local.env. If PASSKEY_ORIGINS is set, the link
-opens its first address instead.
+The link opens the page in the database's setting email.setup_url. If that is not set, it opens the
+app's setup page on the first address in passkey.origins.
 EOF
 }
 
@@ -36,21 +36,24 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "${ENV_NAME}" && -n "${SUBJECT}" ]] || { usage; exit 2; }
 
-if [[ -z "${ROAD_ORDS_HOST:-}" && -f "${PROJECT_ROOT}/config/local.env" ]]; then
-  # shellcheck disable=SC1091
-  source "${PROJECT_ROOT}/config/local.env"
-fi
 # shellcheck disable=SC1091
 source "${PROJECT_ROOT}/road.config"
-: "${ROAD_ORDS_HOST:?ROAD_ORDS_HOST must be set (config/local.env)}"
 
 SUBJECT="$(printf '%s' "${SUBJECT}" | tr '[:lower:]' '[:upper:]')"
 [[ "${SUBJECT}" =~ ^[A-Z0-9._%+@-]+$ ]] || { echo "[ERROR] not a subject: ${SUBJECT}" >&2; exit 2; }
 
-ORIGIN="${PASSKEY_ORIGINS:-${ROAD_ORDS_HOST}}"
-ORIGIN="$(printf '%s' "${ORIGIN%%,*}" | tr '[:upper:]' '[:lower:]')"
-ORIGIN="${ORIGIN%/}"
-[[ "${ORIGIN}" =~ ^https?://[a-z0-9.:-]+$ ]] || { echo "[ERROR] not a web address: ${ORIGIN}" >&2; exit 2; }
+# The database says which address the app has, so a link is right before and after a change of address.
+SETUP_URL="$("${PROJECT_ROOT}/bin/run-sql.sh" --query --env "${ENV_NAME}" <<SQL | tr -d ' \r' | sed -n 's/^SETUP_URL=//p'
+set heading off feedback off pagesize 0 linesize 4000
+select 'SETUP_URL=' || nvl(max(case config_key when 'email.setup_url' then config_value end),
+         nullif(regexp_substr(max(case config_key when 'passkey.origins' then config_value end), '[^, ]+')
+                || '/ords/${UI_BASE_PATH}/ui/${APP_NAME}/setup', '/ords/${UI_BASE_PATH}/ui/${APP_NAME}/setup'))
+  from road_config;
+SQL
+)"
+[[ "${SETUP_URL}" =~ ^(https?://[a-z0-9.:-]+)/[A-Za-z0-9/._~-]+$ ]] \
+  || { echo "[ERROR] email.setup_url and passkey.origins in road_config give no address for the link: '${SETUP_URL}'" >&2; exit 2; }
+ORIGIN="${BASH_REMATCH[1]}"
 
 VALUE="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 HASH_HEX="$(printf '%s' "${VALUE}" | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')"
@@ -83,4 +86,4 @@ SQL
 "${PROJECT_ROOT}/bin/run-sql.sh" --env "${ENV_NAME}" --script "${GENERATED_SQL}" >&2
 
 echo "[INFO] Setup link for ${SUBJECT}. It lasts 1 hour and works once. Give it only to them:" >&2
-printf '%s/ords/%s/ui/%s/setup#%s\n' "${ORIGIN}" "${UI_BASE_PATH}" "${APP_NAME}" "${VALUE}"
+printf '%s#%s\n' "${SETUP_URL}" "${VALUE}"

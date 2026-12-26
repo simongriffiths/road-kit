@@ -24,8 +24,12 @@ source "${PROJECT_ROOT}/bin/test-principals.sh"
 # many it will still record, after the ones that really happened, and the test expects no more than that.
 # The cleanup takes this run's refusals out again, so runs do not use up the room.
 PEOPLE=(TEST_PASSKEY_ONE TEST_PASSKEY_TWO)
-STATE="$(run_query <<'SQL' | tr -d ' \r' | sed -n 's/^STATE=//p'
-set heading off feedback off pagesize 0
+# The address and domain that passkeys are made for come from the settings: they need not be the ORDS host,
+# which this test calls directly.
+SETTINGS="$(run_query <<'SQL' | tr -d ' \r'
+set heading off feedback off pagesize 0 linesize 4000
+select 'ORIGIN=' || regexp_substr(config_value, '[^, ]+') from road_config where config_key = 'passkey.origins';
+select 'DOMAIN=' || lower(config_value) from road_config where config_key = 'passkey.domain';
 select 'STATE=' || (select nvl(max(decision_id), 0) from road_decisions) || '|'
        || (select config_value from road_config where config_key = 'signin.password') || '|'
        || (select greatest(0, least(20 - count(case when decided_at > systimestamp - interval '1' hour then 1 end),
@@ -35,6 +39,10 @@ select 'STATE=' || (select nvl(max(decision_id), 0) from road_decisions) || '|'
               and decided_at > systimestamp - interval '24' hour) from dual;
 SQL
 )"
+STATE="$(sed -n 's/^STATE=//p' <<<"${SETTINGS}")"
+export PASSKEY_ORIGIN="$(sed -n 's/^ORIGIN=//p' <<<"${SETTINGS}")"
+export PASSKEY_DOMAIN="$(sed -n 's/^DOMAIN=//p' <<<"${SETTINGS}")"
+[[ -n "${PASSKEY_ORIGIN}" && -n "${PASSKEY_DOMAIN}" ]] || { echo "[FAIL] could not read passkey.origins and passkey.domain" >&2; exit 1; }
 [[ "${STATE}" =~ ^[0-9]+\|(on|off)?\|[0-9]+$ ]] || { echo "[FAIL] could not read signin.password and road_decisions" >&2; exit 1; }
 export PASSKEY_FIRST_DECISION="${STATE%%|*}"
 export PASSKEY_REFUSALS_ROOM="${STATE##*|}"
