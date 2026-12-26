@@ -50,6 +50,10 @@ People and agents use the same API, so the same rules apply to both.
 
 You need an Autonomous Database that runs Oracle AI Database 26ai, SQLcl and Node.js.
 
+Node.js is a development tool here. It runs on your own computer, to build the user interface and to run
+the checks and tests. Production does not use it: the built interface is a set of static files, which ORDS
+serves from the database.
+
 [Getting started](docs/getting-started.md) takes you from an empty schema to the todo application
 running in your own database.
 
