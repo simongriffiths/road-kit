@@ -225,5 +225,4 @@ bin/run-sql.sh --env dev --script deploy/drop/00_full.sql
 - `spec/framework-spec-index-v1.md` lists the specs and a reading order.
 - `spec/ui-theme-and-shell-v1.md` section 3 says how to change the name, navigation and colours.
 - `spec/governed-surface-contract-v1.md` section 5 says how to add an action or a view.
-
-A guide to starting your own application from road-kit has not been written yet.
+- [Starting an application](starting-an-app.md) turns a copy of road-kit into your own application.

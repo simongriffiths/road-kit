@@ -51,6 +51,9 @@ You need an Autonomous Database that runs Oracle AI Database 26ai, SQLcl and Nod
 [Getting started](docs/getting-started.md) takes you from an empty schema to the todo application
 running in your own database.
 
+[Starting an application](docs/starting-an-app.md) then turns a copy of road-kit into your own
+application, with a small reading list as the example.
+
 ## Repository layout
 
 | Folder | Contents |
