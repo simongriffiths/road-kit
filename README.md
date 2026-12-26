@@ -4,8 +4,8 @@ road-kit is a working framework for building web applications on Oracle Autonomo
 database holds the data, the business rules and the REST API, and it also serves the React user
 interface. There is no separate application server to run.
 
-It is built with React, ORDS, PL/SQL and Oracle AI Database. ORDS (Oracle REST Data Services) is part
-of Autonomous Database and provides REST endpoints that call PL/SQL packages.
+ROAD stands for React, ORDS, Autonomous Database. ORDS (Oracle REST Data Services) is part of
+Autonomous Database and provides REST endpoints that call PL/SQL packages.
 
 Use road-kit in two ways:
 
