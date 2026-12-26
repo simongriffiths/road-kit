@@ -12,12 +12,12 @@ Usage: bin/grant-email-privileges.sh --env <admin connection> --schema <SCHEMA> 
 
   --env     The name of an ADMIN connection in config/connections.conf.
   --schema  The application schema, for example ROAD_KIT_DEV.
-  --host    Default: smtp.email.uk-cardiff-1.oci.oraclecloud.com
+  --host    The mail server, for example smtp.email.<region>.oci.oraclecloud.com. Default: EMAIL_HOST
   --port    Default: 587
 EOF
 }
 
-ENV_NAME=""; SCHEMA=""; HOST="smtp.email.uk-cardiff-1.oci.oraclecloud.com"; PORT="587"
+ENV_NAME=""; SCHEMA=""; HOST="${EMAIL_HOST:-}"; PORT="587"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env)     [[ $# -ge 2 ]] || { usage; exit 2; }; ENV_NAME="$2"; shift 2 ;;
@@ -29,6 +29,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "${ENV_NAME}" && -n "${SCHEMA}" ]] || { usage; exit 2; }
+[[ -n "${HOST}" ]] || { echo "[ERROR] give --host, or set EMAIL_HOST in config/local.env and load it" >&2; exit 2; }
 [[ "${SCHEMA}" =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || { echo "[ERROR] not a schema name: ${SCHEMA}" >&2; exit 2; }
 [[ "${HOST}" =~ ^[A-Za-z0-9.-]+$ && "${PORT}" =~ ^[0-9]+$ ]] || { echo "[ERROR] not a mail server and port" >&2; exit 2; }
 

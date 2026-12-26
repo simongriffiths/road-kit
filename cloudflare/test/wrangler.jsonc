@@ -1,6 +1,5 @@
-// Settings of the Worker road-kit-test, for a deployment with wrangler. It is not connected to GitHub: Simon pastes
-// worker.js in the dashboard, so a push does not deploy it. If it is connected later, this
-// file decides the settings below, and not the dashboard. The address stays in the dashboard, under Domains & Routes.
+// Settings of the Worker road-kit-test, for a deployment with wrangler. You can also
+// paste worker.js in the dashboard. The Worker's own address is set in the dashboard, under Domains & Routes.
 {
   "name": "road-kit-test",
   "main": "worker.js",

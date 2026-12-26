@@ -105,9 +105,7 @@ This includes at minimum:
 |---|---|
 | `UI_BASE_PATH`, `API_BASE_PATH` | ORDS base paths of the UI and the API. The deploy and test scripts require both |
 | `PASSKEYS` | `on` lets people sign in with a passkey |
-| `EMAIL` | `on` makes the application send setup links and passkey notices by email. Needs `PASSKEYS=on`, `EMAIL_HOST`, `EMAIL_SENDER` and `EMAIL_SENDER_NAME` |
-
-The committed `road.config` has `EMAIL=on` with the mail host and sender address of road-kit's own development system. In a new project, set `EMAIL=off`, or replace `EMAIL_HOST`, `EMAIL_SENDER` and `EMAIL_SENDER_NAME` with your own values.
+| `EMAIL` | Takes its value from `config/local.env`, and is `off` without one |
 
 ### 5.5 Settings for One Machine
 
@@ -117,6 +115,8 @@ The committed `road.config` has `EMAIL=on` with the mail host and sender address
 |---|---|
 | `ROAD_ORDS_HOST` | Address of the ORDS host, with `https://` and no trailing slash |
 | `AUTH_PROFILE` | `ords_local_jwt_scaffold` for the development sign-in, or `external_oidc` for an external provider. There is no default |
+
+To send setup links and passkey notices by email, also set `EMAIL=on`, `EMAIL_HOST`, `EMAIL_SENDER` and `EMAIL_SENDER_NAME` there. Email needs `PASSKEYS=on` in `road.config`.
 
 `external_oidc` also needs `ROAD_AUTH0_DOMAIN` and `ROAD_AUTH0_AUDIENCE`.
 

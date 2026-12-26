@@ -152,7 +152,7 @@ if [[ "${AUTH_PROFILE}" == "ords_local_jwt_scaffold" ]]; then
   EMAIL_CREDENTIAL_VALUE="" EMAIL_SETUP_URL_VALUE="" EMAIL_DAILY_LIMIT_VALUE=""
   if [[ "${EMAIL:-off}" == "on" ]]; then
     if [[ -z "${PASSKEY_ORIGINS_VALUE}" || -z "${EMAIL_HOST:-}" || -z "${EMAIL_SENDER:-}" || -z "${EMAIL_SENDER_NAME:-}" || -z "${UI_BASE_PATH:-}" ]]; then
-      echo "[ERROR] EMAIL=on in road.config also needs PASSKEYS=on, EMAIL_HOST, EMAIL_SENDER, EMAIL_SENDER_NAME and UI_BASE_PATH" >&2
+      echo "[ERROR] EMAIL=on also needs PASSKEYS=on, EMAIL_HOST, EMAIL_SENDER, EMAIL_SENDER_NAME and UI_BASE_PATH" >&2
       exit 2
     fi
     EMAIL_HOST_VALUE="${EMAIL_HOST}"

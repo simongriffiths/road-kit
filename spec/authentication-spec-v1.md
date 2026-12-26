@@ -454,7 +454,7 @@ Settings in `road_config`:
 | `passkey.origins` | The exact web addresses that may use passkeys, separated by commas, in lower case |
 | `signin.password` | `off` refuses every password, with the 401 for a wrong one. Absent or `on`: passwords work |
 
-A deploy fills the first two when `road.config` has `PASSKEYS=on`. It uses `ROAD_ORDS_HOST`, or `PASSKEY_DOMAIN` and `PASSKEY_ORIGINS` if they are set. It does not change a value that is already there. To change the address of an app in use, change `passkey.domain`, `passkey.origins` and `email.setup_url` together, as `deploy/address/to_test_address.sql` does.
+A deploy fills the first two when `road.config` has `PASSKEYS=on`. It uses `ROAD_ORDS_HOST`, or `PASSKEY_DOMAIN` and `PASSKEY_ORIGINS` if they are set. It does not change a value that is already there. To change the address of an app in use, change `passkey.domain`, `passkey.origins` and `email.setup_url` together, in one transaction.
 
 To add a person and give them access:
 
@@ -489,10 +489,10 @@ The second command prints a link that lasts 1 hour and works once. It opens the 
 | `email.setup_url` | The page a setup link opens. It must be an `https` address in `passkey.origins` |
 | `email.daily_limit` | Most emails in 24 hours, 1 to 99, default 50. OCI allows 100 a day for the whole tenancy. Setup links may use 80% of it. When it is reached, emails wait: links for up to 1 hour, notices for up to 24 |
 
-A deploy fills them when `road.config` has `EMAIL=on`, and does not change a value that is already there. To switch email on for a schema:
+A deploy fills them when `config/local.env` has `EMAIL=on` and is loaded, and does not change a value that is already there. To switch email on for a schema:
 
 ```sh
-bin/grant-email-privileges.sh --env admin --schema ROAD_KIT_DEV    # as ADMIN, once; see admin/README.md
+bin/grant-email-privileges.sh --env admin --schema ROAD_KIT_DEV --host <mail server>    # as ADMIN, once; see admin/README.md
 bin/set-mail-credential.sh --env dev                               # asks for the user name and password
 bin/send-test-email.sh --env dev --to person@example.com           # prints the mail server's answer
 bin/set-person-email.sh --env dev --subject ADMIN --email person@example.com

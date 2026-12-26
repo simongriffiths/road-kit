@@ -1,15 +1,14 @@
-// The Worker for https://test.simongriffiths.io, named road-kit-test. It gives road-kit's development app a web
-// address of its own, and passes the app's requests to ORDS. The rules it follows are in
+// A Cloudflare Worker that gives an app a web address of its own, such as https://app.example.com, and passes the app's requests to ORDS. The rules it follows are in
 // spec/authentication-spec-v1.md section 11.5.3.
-// Adapted from road-docs, cloudflare/write/worker.js.
 // It holds no secret and no rule about who may see what: the database decides that. It stores nothing.
-const ORDS = "https://geb0d0f36a9a4b0-roadkitdb.adb.uk-cardiff-1.oraclecloudapps.com";
+// Set this to your own ORDS address, in lower case, before you deploy the Worker.
+const ORDS = "https://example-db.adb.region.oraclecloudapps.com";
 const APP = "/ords/hello_api/ui/hello_world/";
 const PASSED = [APP, "/ords/hello_api/api/v1/", "/ords/hello_api/jwt-auth/"];
 // Where an agent exchanges its key. My agents tells people to use this address with road-cli, which needs it.
 const PASSED_EXACTLY = ["/ords/hello_api/api-auth/tokens"];
 
-// Short addresses. A setup link is https://test.simongriffiths.io/setup#value. The browser keeps the part after #
+// Short addresses. A setup link is https://app.example.com/setup#value. The browser keeps the part after #
 // to itself and puts it on the address it is sent to, so this Worker never sees the value.
 const SHORT = { "/": APP, "/index.html": APP, "/setup": `${APP}setup` };
 

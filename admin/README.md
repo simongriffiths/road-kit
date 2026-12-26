@@ -35,10 +35,10 @@ For an application that sends email, run this after the scripts above. `admin` i
 connection in `config/connections.conf`:
 
 ```bash
-bin/grant-email-privileges.sh --env admin --schema ROAD_KIT_DEV
+bin/grant-email-privileges.sh --env admin --schema ROAD_KIT_DEV --host <mail server>
 ```
 
-It uses `bin/run-sql.sh`, so the run is guarded and logged. It is the one exception to the rule below.
+Without `--host` it uses `EMAIL_HOST`, if `config/local.env` is loaded. It uses `bin/run-sql.sh`, so the run is guarded and logged. It is the one exception to the rule below.
 
 Then the mail server's user name and password are saved in the schema with
 `bin/set-mail-credential.sh`. That script calls `DBMS_CLOUD.CREATE_CREDENTIAL`, so the schema needs this

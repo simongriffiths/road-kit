@@ -100,10 +100,8 @@ the database you meant.
 
 ## 6. Set the values for your database
 
-**`road.config`.** Change `EMAIL=on` to `EMAIL=off`. The mail settings in the file belong to road-kit's
-own development system. Leave the other values as they are.
-
-**`config/local.env`.** Copy the example:
+Your settings go in `config/local.env`, which git ignores. `road.config` needs no change for the todo
+application. Copy the example:
 
 ```bash
 cp config/local.env.example config/local.env
@@ -111,7 +109,7 @@ cp config/local.env.example config/local.env
 
 Set `ROAD_ORDS_HOST` to your database's web address, with `https://` and no slash at the end. It is the
 first part of the address of Database Actions, up to and including `oraclecloudapps.com`. Leave
-`AUTH_PROFILE` as `ords_local_jwt_scaffold`.
+`AUTH_PROFILE` as `ords_local_jwt_scaffold`. Email is off unless you set it up in this file.
 
 Load the file into your terminal. Do this again in each new terminal:
 

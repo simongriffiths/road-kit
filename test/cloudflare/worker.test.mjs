@@ -1,4 +1,4 @@
-// The Worker for test.simongriffiths.io, run in Node with a stand-in for fetch, so nothing reaches ORDS. It shows
+// The Worker for app.example.com, run in Node with a stand-in for fetch, so nothing reaches ORDS. It shows
 // what the Worker sends and returns, not what Cloudflare adds around it.
 //   node --test test/cloudflare/worker.test.mjs
 import test from 'node:test';
@@ -10,7 +10,7 @@ const source = fs.readFileSync(new URL('../../cloudflare/test/worker.js', import
   .replace(/^const ORDS = "https:\/\/[a-z0-9.-]+";$/m, `const ORDS = "${ORDS}";`);
 assert.ok(source.includes(ORDS), 'the ORDS address was replaced');
 const worker = (await import(`data:text/javascript,${encodeURIComponent(source)}`)).default;
-const ME = 'https://test.simongriffiths.io';
+const ME = 'https://app.example.com';
 const APP = '/ords/hello_api/ui/hello_world/';
 const API = '/ords/hello_api/api/v1/';
 const AUTH = '/ords/hello_api/jwt-auth/';
@@ -69,7 +69,7 @@ test('methods, bodies and the headers the app needs are passed on, and others ar
 });
 
 test('the Origin of this address becomes the ORDS one, and no other Origin is changed', async () => {
-  for (const [given, sent] of [[ME, ORDS], ['https://evil.example', 'https://evil.example'], ['http://test.simongriffiths.io', 'http://test.simongriffiths.io'],
+  for (const [given, sent] of [[ME, ORDS], ['https://evil.example', 'https://evil.example'], ['http://app.example.com', 'http://app.example.com'],
     [`${ME}.evil.example`, `${ME}.evil.example`], ['null', 'null'], [null, null]]) {
     const { calls } = await through(`${AUTH}login`, { method: 'POST', body: '{}', headers: given === null ? {} : { origin: given } });
     assert.equal(calls[0].headers.get('origin'), sent);
@@ -133,7 +133,7 @@ test('a Location naming the ORDS address is rewritten, and others are not', asyn
 });
 
 test('http goes to https before anything is passed on, and a failure to reach ORDS is a plain 502', async () => {
-  const plain = await through('/setup', {}, undefined, 'http://test.simongriffiths.io');
+  const plain = await through('/setup', {}, undefined, 'http://app.example.com');
   assert.equal(plain.res.status, 301);
   assert.equal(plain.res.headers.get('location'), `${ME}/setup`);
   assert.equal(plain.calls.length, 0);
