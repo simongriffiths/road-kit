@@ -1,7 +1,7 @@
 -- Key columns are deliberately NULLABLE: the row is built in two phases by two different
 -- owners. Config values are rendered from the environment (bin/render-auth-config.sh);
 -- key material is generated once per environment and lives ONLY here, never on disk or in
--- git (bin/ensure-auth-key.sh). See planning/spec-patch-04-auth-config-derivation.md 5.4.
+-- git (bin/ensure-auth-key.sh). See spec-patch-04 section 5.4.
 -- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
 begin
   execute immediate q'[

@@ -4,7 +4,7 @@
 -- Reason: The dev app gets its own web address, through the Cloudflare Worker road-kit-test.
 -- Expected objects: None. Rows passkey.domain, passkey.origins and email.setup_url of ROAD_CONFIG.
 -- Risk: Medium. Passkeys made at the Oracle address stop working, but stay in the table. Passwords still work.
--- Prior history checked: docs/cloudflare-test.md says what must be in place first. to_oracle_address.sql is the reverse.
+-- Prior history checked: the proxy and its address must be in place first (spec/authentication-spec-v1.md section 11.5.3). to_oracle_address.sql is the reverse.
 -- END INTENT
 whenever sqlerror exit failure rollback
 set serveroutput on size unlimited

@@ -4,7 +4,9 @@
 > there, not only here. This file still governs how you work inside this repository.
 <!-- /road-atlas -->
 
-Where the work stands and where to start: `docs/HANDOFF.md`.
+Where the work stands and where to start: `../road-atlas/road-kit/docs/HANDOFF.md`. That repository is
+private and also holds the design notes that comments call "spec-patch NN". The current rules are in
+`spec/`, listed in `spec/framework-spec-index-v1.md`.
 
 Oracle database work must use bin/run-sql.sh.
 

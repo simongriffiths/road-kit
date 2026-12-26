@@ -179,11 +179,11 @@ begin
   -- 6. Exactly one ORDS JWT profile. This is the tripwire for the phase 0.1 spike constraint:
   --    road_ctx resolves the issuer from this view, which is only unambiguous while trust is
   --    schema-level with a single profile. A second profile means the implementation must move to
-  --    reading the token header instead. See planning/spike-06-1-iss-reachability.md section 4.
+  --    reading the token header instead.
   select count(*) into l_count from user_ords_jwt_profile;
   assert(l_count = 1,
          'Expected exactly 1 ORDS JWT profile, found ' || l_count
-         || ' - road_ctx issuer resolution is ambiguous, see spike-06-1');
+         || ' - road_ctx issuer resolution is ambiguous');
 
   dbms_output.put_line('[INFO] Identity model verified: 6 tables, 3 roles, 5 permissions, bootstrap admin present');
 end;

@@ -106,10 +106,4 @@ After this baseline is frozen:
 
 ## 7. Historical Material
 
-Historical briefing documents are not part of the frozen baseline. They live under:
-
-```text
-spec/historical/
-```
-
-They are reference material only and are not normative.
+Historical briefing documents are not part of the frozen baseline. They were removed from this repository in December 2026 and remain in its git history.

@@ -26,7 +26,7 @@ end;
 -- The ORDS JWT profile is NOT managed here. It is registered by
 -- deploy/create/80_standalone.generated.sql, from the same JWT_SCAFFOLD_CONFIG row it seeds,
 -- so config and profile can never drift apart. The profile is schema-level configuration, not
--- module state. See planning/spec-patch-04-auth-config-derivation.md section 5.3.
+-- module state. See spec-patch-04 section 5.3.
 
 begin
   ords.define_module(

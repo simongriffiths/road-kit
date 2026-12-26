@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 // Deterministically projects a Governed State Contract (W1 schema, v0.1.0) into an
 // MCP tool descriptor: { name, description, inputSchema }, the shape `tools/list`
-// returns per the Model Context Protocol spec. See planning/action-w2-mcp-descriptor-
-// projection.md for what is preserved, transformed, or deliberately excluded and why.
+// returns per the Model Context Protocol spec. spec/governed-surface-contract-v1.md section 10
+// lists what is kept, changed and left out.
 export function projectMcpDescriptor(contract) {
   const name = contract.capability_id.replace(/[.-]/g, '_');
   const description = contract.title ?? contract.action_resource.intent;

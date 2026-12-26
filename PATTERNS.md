@@ -43,7 +43,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Governed decision record
 - **Slug:** governed-decision-record
 - **Summary:** A governed action returns an outcome with HTTP 200, accepted or rejected, and never raises a business rejection. `road_decision_api` writes the decision record and builds the outcome: accepted records in the caller's transaction, rejected records in an autonomous one so they survive the rollback. The same table replays an earlier outcome for a repeated idempotency key.
-- **Location:** `db/tables/road_decisions.create.sql`, `db/indexes/road_decisions_idempotency.create.sql`, `db/package_specs/road_decision_api.pks`, `db/package_bodies/road_decision_api.pkb`, `db/package_bodies/road_decision_api_test.pkb`, `planning/spec-patch-12-business-decisions-and-decision-record.md`
+- **Location:** `db/tables/road_decisions.create.sql`, `db/indexes/road_decisions_idempotency.create.sql`, `db/package_specs/road_decision_api.pks`, `db/package_bodies/road_decision_api.pkb`, `db/package_bodies/road_decision_api_test.pkb`, `spec/error-handling-contract-v1.md`
 - **Status:** experimental
 - **Notes:** Implements GSC definition 0.1.0 sections 6.4 to 6.7 and ledger D-05. `demo_todo_api` and `road_agent_api` use it over HTTP, through `road_surface_api` (`surface-contract-served`). Depends on `road-session-context` for the principal. Records decisions, not field changes (ledger F-12).
 
@@ -96,7 +96,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Passkey sign-in checked in PL/SQL
 - **Slug:** passkey-sign-in
 - **Summary:** People sign in with a passkey, and the database makes every check: the challenge, web address, domain, device flags and ES256 signature, with `DBMS_CRYPTO.VERIFY`. `passkey_api` says who the person is, and `jwt_scaffold_auth_api` issues the same token that a password gives. A refused sign-in always gets the same 401, and the reason is kept in `road_decisions`.
-- **Location:** `db/package_specs/passkey_api.pks`, `db/package_bodies/passkey_api.pkb`, `db/tables/passkey_credentials.create.sql`, `db/tables/passkey_challenges.create.sql`, `api/modules/auth/module.create.sql`, `api/modules/passkeys/`, `contract/fragments/road-passkeys.json`, `hello_world/src/utils/webauthn.ts`, `hello_world/src/pages/LoginPage.tsx`, `hello_world/src/pages/PasskeysPage.tsx`, `hello_world/src/hooks/usePasskeys.ts`, `test/endpoint/passkeys.test.mjs`, `hello_world/e2e/passkeys.smoke.spec.ts`, `planning/spec-patch-20-passkey-sign-in.md`
+- **Location:** `db/package_specs/passkey_api.pks`, `db/package_bodies/passkey_api.pkb`, `db/tables/passkey_credentials.create.sql`, `db/tables/passkey_challenges.create.sql`, `api/modules/auth/module.create.sql`, `api/modules/passkeys/`, `contract/fragments/road-passkeys.json`, `hello_world/src/utils/webauthn.ts`, `hello_world/src/pages/LoginPage.tsx`, `hello_world/src/pages/PasskeysPage.tsx`, `hello_world/src/hooks/usePasskeys.ts`, `test/endpoint/passkeys.test.mjs`, `hello_world/e2e/passkeys.smoke.spec.ts`, `spec/authentication-spec-v1.md`
 - **Status:** experimental
 - **Notes:** From the road-auth spike. Scaffold profile only. On when `road.config` has `PASSKEYS=on`; the domain and origins come from `bin/render-auth-config.sh`, and a redeploy does not change a value already set. Changing the domain makes every existing passkey unusable. The endpoint test signs with P-256 keys that it makes for each run, so it needs no browser. The browser test uses Chromium's software authenticator. Safari opens the device prompt only soon after a click, so the page fetches the challenge after the click and does nothing else in between.
 
@@ -124,7 +124,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Database-user identity for agents and batch processes
 - **Slug:** database-user-identity
 - **Summary:** An agent that connects as its own database user calls a definer's-rights wrapper, which calls `road_ctx_pkg.begin_database_request`. That maps `SESSION_USER` to the principal with issuer `urn:oracle-db`. Identity is never a parameter, ORDS's own users are refused, and a database user is never auto-provisioned as a principal.
-- **Location:** `db/package_specs/road_ctx_pkg.pks`, `db/package_bodies/road_ctx_pkg.pkb`, `db/package_bodies/road_ctx_pkg_test.pkb`, `planning/spec-patch-14-batch-and-database-identity.md`
+- **Location:** `db/package_specs/road_ctx_pkg.pks`, `db/package_bodies/road_ctx_pkg.pkb`, `db/package_bodies/road_ctx_pkg_test.pkb`, `spec/database-session-context-v1.md`
 - **Status:** experimental
 - **Notes:** From road-planner's `plan_agent_api` (ledger B-02). Each application writes its own wrapper; the pattern is in section 4 of the patch. The accepted path is not tested in road-kit because its dev schema cannot create a user. Depends on `road-session-context`.
 
@@ -152,7 +152,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Agents with API keys, traded for short-lived tokens
 - **Slug:** api-key-exchange
 - **Summary:** A person makes an agent of their own, a separate principal they own that holds only the application's agent role, and makes API keys for it. A key is shown once and stored as a SHA-256 hash, and is added to the answer only after the decision is recorded, so the decision record never holds it. A tool trades the key at a public endpoint for a short-lived JWT that ORDS validates like any other; revoking the key, retiring the agent or suspending its owner stops new tokens at once.
-- **Location:** `db/package_bodies/road_agent_api.pkb`, `db/tables/road_agents.create.sql`, `db/tables/road_api_keys.create.sql`, `api/modules/agents/`, `api/modules/api_auth/`, `hello_world/src/pages/AgentsPage.tsx`, `planning/spec-patch-15-agent-api-keys-and-cli.md`
+- **Location:** `db/package_bodies/road_agent_api.pkb`, `db/tables/road_agents.create.sql`, `db/tables/road_api_keys.create.sql`, `api/modules/agents/`, `api/modules/api_auth/`, `hello_world/src/pages/AgentsPage.tsx`, `spec/authentication-spec-v1.md`
 - **Status:** experimental
 - **Notes:** From road-tracker (ledger B-04), where keys sit under its tenant isolation policy. ORDS accepts only JWTs as bearer tokens, hence the exchange. Scaffold profile only (`spec/authentication-spec-v1.md` 11.6). An agent role should include `session.me.read`.
 
@@ -253,7 +253,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Governed Surface Contract schema
 - **Slug:** governed-surface-contract
 - **Summary:** A JSON Schema for one contract per surface: a shared envelope (identity, versioning, bindings), a state section of governed actions and an optional batch, and a publication section of governed views. A dependency-free validator checks a contract against the schema and checks the cross-references the schema cannot express.
-- **Location:** `spec/governed-surface-contract.schema.json`, `scripts/validate-gsc-contract.mjs`, `scripts/lib/json-schema-subset.mjs`, `test/contract/validate-governed-surface-contract-schema.mjs`, `test/contract/fixtures/governed-surface-contract.valid.json`, `planning/spec-patch-13-governed-surface-contract-schema.md`
+- **Location:** `spec/governed-surface-contract.schema.json`, `scripts/validate-gsc-contract.mjs`, `scripts/lib/json-schema-subset.mjs`, `test/contract/validate-governed-surface-contract-schema.mjs`, `test/contract/fixtures/governed-surface-contract.valid.json`, `spec/governed-surface-contract-v1.md`
 - **Status:** experimental
 - **Notes:** Draft. Implements GSC definition 0.1.0; the publication section and batch are Provisional there. `contract/hello_world.gsc.json` is written to it. The MCP projector does not read it yet. `spec/governed-surface-contract-v1.md` describes the document and the workflow.
 
@@ -283,14 +283,14 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 ### Check that every table and column has a comment
 - **Slug:** schema-comment-check
 - **Summary:** Each table's create script ends with `comment on` statements for the table and every column, so the data dictionary explains the schema. The final deploy step fails, listing each table or `table.column` with no comment, and covers every table in the schema except those Oracle makes for its own use.
-- **Location:** `deploy/create/99_verify.sql`, `db/tables/road_principals.create.sql`, `planning/spec-patch-19-schema-comments-and-deploy-record.md`
+- **Location:** `deploy/create/99_verify.sql`, `db/tables/road_principals.create.sql`, `spec/sql-runner-framework-spec-v2.md`
 - **Status:** experimental
 - **Notes:** First run on 20 December 2026. An application deployed with road-kit's chain must comment its own tables before adopting this version. Oracle's tables are skipped by name prefix (`BIN$`, `DR$`, `VECTOR$`, `MLOG$`, `RUPD$`, `SYS_`, `DBTOOLS$`) and by the nested, secondary, IOT overflow and dropped flags; a feature that makes tables with another prefix needs adding to the list.
 
 ### Deploy record of the commit that built the schema
 - **Slug:** deploy-record
 - **Summary:** The last step of a full deploy writes one row to `road_deploys`: the run id, the release tag if any, `git describe`, the full commit hash, whether the tree was dirty, the contract version and the session and proxy user. A shell script reads the git values and the contract version from the contract file, and writes them as SQLcl defines to a file named after the run id, which the deploy runs and removes, as the connection guard does. A row means the deploy reached the end and passed its checks.
-- **Location:** `db/tables/road_deploys.create.sql`, `bin/deploy-stamp.sh`, `deploy/create/98_deploy_record.sql`, `deploy/create/00_full.sql`, `planning/spec-patch-19-schema-comments-and-deploy-record.md`
+- **Location:** `db/tables/road_deploys.create.sql`, `bin/deploy-stamp.sh`, `deploy/create/98_deploy_record.sql`, `deploy/create/00_full.sql`, `spec/sql-runner-framework-spec-v2.md`
 - **Status:** experimental
 - **Notes:** First run on 20 December 2026. Only a full deploy writes a row, so a targeted redeploy leaves the database newer than its last row. The stamp script refuses to run without `SQL_RUNNER_RUN_ID`, and refuses a git value containing a quote, `&` or a line break rather than escaping it. The SQL refuses to insert unless the stamp file set its last define.
 

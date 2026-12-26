@@ -10,7 +10,7 @@ prompt === composition guard assertions (spec patch 07) ===
 -- this step (spec-patch-07 section 5.3).
 --
 -- Needs CREATE ASSERTION, granted schema-scoped (not CREATE ANY ASSERTION) by
--- admin/grant-schema-privileges.sql. See planning/spike-07-1-assertion-support.md.
+-- admin/grant-schema-privileges.sql.
 
 -- The invariant is PROVENANCE, not state: road.system_admin legitimately holds road.role.grant,
 -- and calendar_admin legitimately holds events.purge -- both are reserved permissions attached to
@@ -20,13 +20,13 @@ prompt === composition guard assertions (spec patch 07) ===
 -- column carries the rule (spec-patch-07 section 5.1).
 --
 -- COMMA JOIN, NOT ANSI: `JOIN ... ON` is rejected with ORA-08735 inside an ORA-08689 wrapper on
--- 26ai (spike-07-1 section 3.3). This is not a style choice -- an ANSI rewrite looks like tidying
+-- 26ai (spec/sql-runner-framework-spec-v2.md section 5.4). This is not a style choice -- an ANSI rewrite looks like tidying
 -- and fails at deploy time, not review time. Do not "simplify" this to a JOIN.
 --
 -- This is an ASSERTION rather than a BEFORE INSERT trigger on road_role_permissions because the
 -- escalation this guards against is the PARENT table (road_permissions) being updated -- flipping
 -- an existing row's is_reserved to 'Y' out from under an already session-attached grant. A trigger
--- on the child table would never fire for that case (spike-07-1 section 3.4, row 3).
+-- on the child table would never fire for that case.
 --
 -- ORA-955-tolerant, matching this file's own drop.sql (-13650 there) -- see road-atlas F-10. That
 -- finding wrapped every table and index create and stopped there, so assertions kept the bare

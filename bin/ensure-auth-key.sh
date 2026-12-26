@@ -6,7 +6,7 @@ set -euo pipefail
 # The key is generated locally with openssl, piped straight into SQLcl, and stored only in
 # JWT_SCAFFOLD_CONFIG. It is never written to a file and never enters git. This replaces the
 # previous arrangement where one key was committed to the template and shared verbatim by every
-# app scaffolded from it. See planning/spec-patch-04-auth-config-derivation.md section 5.4.
+# app scaffolded from it. See spec-patch-04 section 5.4.
 #
 # Idempotent: does nothing when the environment already has its own key, so it is safe to run on
 # every deploy. Two cases force regeneration - no key at all, and the known template key.

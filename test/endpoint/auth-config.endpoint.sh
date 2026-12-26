@@ -14,7 +14,7 @@ set -euo pipefail
 # the conventional path and compares it to itself, which passes against a live misconfiguration.
 # (Tried during development; it passed while the config pointed at a dead host.)
 #
-# See planning/spec-patch-04-auth-config-derivation.md section 5.2.
+# See spec-patch-04 section 5.2.
 
 source bin/assert-http.sh
 

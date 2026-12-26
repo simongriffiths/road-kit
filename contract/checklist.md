@@ -61,7 +61,7 @@ ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`
 | 24 | Every response states its point in time | Pass | `as_at` on every view (`test_list_envelope`, `surface.test.mjs`); no view states a change number |
 | 25 | Limited results say so without revealing what was withheld | Pass | `scope` on every view that access rules limit: "limited to your own todos unless you may list everyone's". `session.me` describes only the caller and declares no limit |
 | 26 | Changeable records come with read tokens | Pass | `todos.list` (one token for the read) and `todos.get` return `read_token`; every action test uses one; an accepted action returns a fresh one |
-| 27 | View access enforced below the line; no tenant, no rows | Deferred | Ownership is a predicate in `demo_todo_api`, not a database policy. road-kit has no row-level pattern (`planning/identity-model-gaps.md` section 2; spec-patch-16 section 8); quorate and road-tracker each have one |
+| 27 | View access enforced below the line; no tenant, no rows | Deferred | Ownership is a predicate in `demo_todo_api`, not a database policy. road-kit has no row-level pattern (`spec/identity-model-gaps.md` section 2; spec-patch-16 section 8); quorate and road-tracker each have one |
 
 ## D. Below the line
 

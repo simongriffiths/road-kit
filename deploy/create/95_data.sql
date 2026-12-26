@@ -105,8 +105,7 @@ prompt --- road_permissions ---
 --
 -- Every permission road-kit ships is reserved, because every one of them is the framework's own
 -- authority. An adopting application's permissions are the unreserved ones, and road-kit has none
--- of its own -- see planning/spec-patch-08-road-kit-demo-app.md (in road-cal) for the demo app
--- that gives the framework something unreserved to test against.
+-- of its own. The todo demo (deploy/create/97_demo.sql) adds unreserved ones to test against.
 insert into road_permissions (permission_name, description, is_reserved)
 select 'road.role.define', 'Create and modify role definitions.', 'Y'
   from dual
@@ -291,7 +290,7 @@ prompt --- bootstrap administrator ---
 -- The issuer is read from the schema's own JWT profile rather than configured separately. ORDS
 -- validates a token's iss against that profile before admitting the request, so the profile issuer
 -- is by construction the issuer any real caller will present -- which is what makes the seeded
--- principal actually matchable at login. See planning/spike-06-1-iss-reachability.md.
+-- principal actually matchable at login.
 set serveroutput on size unlimited
 declare
   l_issuer       varchar2(512 char);

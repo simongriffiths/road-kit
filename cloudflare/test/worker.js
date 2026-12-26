@@ -1,5 +1,6 @@
 // The Worker for https://test.simongriffiths.io, named road-kit-test. It gives road-kit's development app a web
-// address of its own, and passes the app's requests to ORDS. Set-up steps: docs/cloudflare-test.md.
+// address of its own, and passes the app's requests to ORDS. The rules it follows are in
+// spec/authentication-spec-v1.md section 11.5.3.
 // Adapted from road-docs, cloudflare/write/worker.js.
 // It holds no secret and no rule about who may see what: the database decides that. It stores nothing.
 const ORDS = "https://geb0d0f36a9a4b0-roadkitdb.adb.uk-cardiff-1.oraclecloudapps.com";

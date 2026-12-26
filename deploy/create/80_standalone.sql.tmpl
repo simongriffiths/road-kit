@@ -10,7 +10,7 @@ whenever sqlerror exit failure rollback
 --   populated separately by bin/ensure-auth-key.sh and are left untouched here, so a redeploy
 --   never rotates a live key. create_jwt_profile SNAPSHOTS this row - it is not a
 --   view over it - so seeding config without re-registering leaves validation on stale values.
---   The two must move together; see planning/spec-patch-04-auth-config-derivation.md section 5.3.
+--   The two must move together; see spec-patch-04 section 5.3.
 -- Expected objects:
 --   JWT_SCAFFOLD_CONFIG (one row, config_id = 1)
 --   ORDS JWT profile (schema-level, one per schema)

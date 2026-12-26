@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # GET /api/v1/admin/permissions/, POST/DELETE /api/v1/admin/roles/:role_name/permissions/[:permission_name/]
-# -- spec-patch-07's composition endpoints (planning/spec-patch-07-role-composition.md section 7).
+# -- spec-patch-07's composition endpoints (section 7).
 #
 # The PL/SQL suite already covers the refusal logic, idempotency and the composition guard
 # assertions against the package directly. What only an HTTP test can prove is the layer between:

@@ -87,8 +87,8 @@ SHARED_FILES=(
   bin/check-road-kit-parity.sh
   admin/grant-schema-privileges.sql
   test/endpoint/auth-conformance.endpoint.sh
-  planning/coding-standards-v1.md
-  planning/ui-theme-standards-v1.md
+  spec/coding-standards-v1.md
+  spec/ui-theme-and-shell-v1.md
 
   # Added 2026-09-06. The credential convention itself, because it failed by not travelling:
   # road-cal's local.env carried ROAD_TEST_PASSWORD and quorate's example never named the variable,

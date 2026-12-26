@@ -1,6 +1,6 @@
 create or replace package demo_todo_api as
 
-  -- The reference governed surface (planning/spec-patch-16-gsc-reference-implementation.md): a
+  -- The reference governed surface (spec/governed-surface-contract-v1.md): a
   -- small todo list that shows each part of a Governed Surface Contract once. Its contract is
   -- contract/hello_world.gsc.json, and everything below is an action or a view in it.
   --

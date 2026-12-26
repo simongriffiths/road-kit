@@ -32,8 +32,8 @@ create or replace package body road_ctx_pkg as
   c_len_subject constant pls_integer := 255;
 
   -- Reads the issuer from the schema's own ORDS JWT profile. Correct only while trust is
-  -- schema-level with a single profile; 99_verify asserts exactly one row for that reason. See
-  -- planning/spike-06-1-iss-reachability.md section 4 for the constraint and the migration path.
+  -- schema-level with a single profile; 99_verify asserts exactly one row for that reason. Trusting
+  -- more than one issuer would mean reading the token header instead.
   function resolve_issuer return varchar2 is
     l_issuer varchar2(512 char);
   begin
