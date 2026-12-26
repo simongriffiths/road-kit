@@ -11,7 +11,9 @@ application running before you replace it.
 
 The steps in sections 2 to 6 were run on a fresh copy of road-kit on 26 December 2026. The checks passed,
 the interface built, and the new screen worked in a browser with test answers in place of the API. The
-SQL and PL/SQL in section 5 and the deployment in section 7 have not yet been run against a database.
+SQL and PL/SQL in section 5 were then run in a schema that already had road-kit, and the API passed its
+tests. The contract was checked but not loaded. The deployment to a new schema in section 7 has not yet
+been run.
 
 ## 1. Choose the names
 
