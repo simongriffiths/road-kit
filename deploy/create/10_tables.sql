@@ -30,12 +30,11 @@ prompt === deploy identity tables (spec patch 06) ===
 @db/tables/error_log.create.sql
 @bin/sql/log END db/tables/error_log.create.sql
 -- Read-token and audit log (spec-patch-01-concurrency section 6). Framework-generic: nothing in
--- road_audit_api names an application concept. It lived only in road-cal until 2026-08-19 --
--- see spec-patch-08 section 7.2.
+-- road_audit_api names an application concept.
 @bin/sql/log BEGIN db/tables/road_api_log.create.sql
 @db/tables/road_api_log.create.sql
 @bin/sql/log END db/tables/road_api_log.create.sql
--- Decision record for governed actions (spec-patch-12, ledger D-05). Framework-generic.
+-- Decision record for governed actions (spec-patch-12). Framework-generic.
 @bin/sql/log BEGIN db/tables/road_decisions.create.sql
 @db/tables/road_decisions.create.sql
 @bin/sql/log END db/tables/road_decisions.create.sql
@@ -76,7 +75,7 @@ prompt === deploy identity tables (spec patch 06) ===
 @bin/sql/log BEGIN db/tables/road_principal_roles.create.sql
 @db/tables/road_principal_roles.create.sql
 @bin/sql/log END db/tables/road_principal_roles.create.sql
--- Agents and their API keys (spec-patch-15, ledger B-04). Framework-generic.
+-- Agents and their API keys (spec-patch-15). Framework-generic.
 @bin/sql/log BEGIN db/tables/road_agents.create.sql
 @db/tables/road_agents.create.sql
 @bin/sql/log END db/tables/road_agents.create.sql

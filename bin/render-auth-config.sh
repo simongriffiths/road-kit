@@ -224,8 +224,8 @@ else
   DOMAIN_BASE="${ROAD_AUTH0_DOMAIN%/}"
 
   # The trailing slash is part of the issuer's value for an Auth0 tenant and must match exactly
-  # what the provider puts in the token -- road-blogger's auth0-manual-setup.md section 7 confirms
-  # this against a real tenant. A provider other than Auth0 may format its issuer differently; this
+  # what the provider puts in the token -- confirmed
+  # against a real tenant. A provider other than Auth0 may format its issuer differently; this
   # script assumes Auth0's convention because that is the only external_oidc provider proven so far
   # (authentication-spec-v1.md section 9's Provenance).
   ISSUER="https://${DOMAIN_BASE}/"

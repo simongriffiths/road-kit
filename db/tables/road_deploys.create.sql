@@ -6,7 +6,7 @@
 -- Only a full deploy writes a row, so a dev database can run newer code than its last row says
 -- (spec-patch-19 section 3.3). Dropping the schema drops the history with it.
 --
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table road_deploys (

@@ -3,7 +3,7 @@ set -euo pipefail
 
 # The demo application over HTTP (spec-patch-08, rebuilt as a governed surface by spec-patch-16;
 # test/agents/surface.test.mjs covers the surface in depth with agent and fixture tokens, and this
-# suite checks it with the real principals' tokens). Per-repo by design -- there is no road-cal counterpart to keep in step.
+# suite checks it with the real principals' tokens). An application replaces this file with its own.
 #
 # The PL/SQL suite (demo_todo_api_test) already covers ownership isolation, the read_token
 # staleness path and the status rules against the package directly. What only an HTTP test can

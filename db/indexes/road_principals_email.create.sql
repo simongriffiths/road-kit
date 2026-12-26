@@ -1,4 +1,4 @@
--- ORA-955-tolerant, matching this index's own drop.sql (-1418 there) -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this index's own drop.sql (-1418 there).
 begin
   execute immediate 'create index road_principals_email_ix on road_principals (email)';
 exception

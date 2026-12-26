@@ -1,40 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Compares the files road-cal and road-kit are supposed to hold identically.
+# Compares the files that road-kit and an application built from it are supposed to hold identically.
 #
-# The shared surface is maintained BY HAND -- every road-kit change reaches road-cal by copying, and
-# vice versa. Spec patch 06 added five tables, three packages, a secured context and a test suite to
-# that surface at exactly the moment the two repos most needed to agree (risk 10.4). This is the
-# cheap mitigation: it will not stop divergence, but it makes divergence visible on demand rather
-# than at the next backport.
+# The shared files are copied by hand. This check does not stop them from diverging, but it shows on
+# demand which ones have.
 #
 # Files NOT listed here diverge deliberately -- 95_data.sql, 99_verify.sql, road.config, the ORDS
-# modules and anything naming an application. The endpoint test files are also deliberately
-# per-repo (build-plan-08 section 7 Q2): road-cal's admin fixtures name events.purge and
-# calendar_admin, road-kit's name todo.purge and todo_admin, so byte-identical was never available
-# and parameterising a test fixture to win this check would be the tail wagging the dog.
+# modules, the endpoint test files and anything naming an application.
 #
-# WHAT THIS CHECK CANNOT SEE is the thing to remember about it. The list is maintained BY HAND, so
-# a framework-shaped file that was never added simply has no opinion attached to it. road_audit_api
-# is the worked example: specified as framework-generic in spec-patch-01-concurrency, described in
-# road-cal's own API contract as "the road-kit-generic" one, and absent from road-kit entirely
-# until 2026-08-19 -- because nobody had listed it here. Adding a file to the shared surface means
-# adding it to this array in the same commit.
+# The list is maintained BY HAND, so a shared file that is not on it is not compared. Adding a file to
+# the shared surface means adding it to this array in the same commit.
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# The peer is derived, not hardcoded, because this file is itself on the shared list below and so
-# must behave correctly when run from EITHER repo. Hardcoding ../road-cal made it byte-identical
-# and wrong in one of the two.
-# A consumer has exactly one framework; the framework has several consumers. So anything that is
-# not road-kit compares against road-kit, and road-kit itself has no single correct peer and must
-# be told which consumer to compare against.
-#
-# This replaced a two-name case that knew only road-kit and road-cal. The file was copied to a
-# third repository without extending it, so it exited rather than comparing anything -- in quorate,
-# the repository that had diverged most. A check that silently does not run is worse than no check,
-# because its silence reads as agreement.
+# The peer is derived, because this file is itself on the shared list and must work in every
+# repository. An application has one framework, so it compares against ../road-kit. road-kit can have
+# several applications, so there ROAD_PEER_PATH must name the one to compare against.
 case "$(basename "${PROJECT_ROOT}")" in
   road-kit) PEER_DEFAULT="" ;;
   *)        PEER_DEFAULT="${PROJECT_ROOT}/../road-kit" ;;
@@ -81,28 +63,22 @@ SHARED_FILES=(
   bin/check-handler-coverage.sh
   # bin/rotate-scaffold-credential.sh was removed from the shared surface on 2026-08-26.
   # spec-patch-09 phase 3 deleted it here -- it rewrote password constants in a package body
-  # that no longer has any. road-cal still holds the file until it adopts the patch, so this
-  # is a deliberate current divergence, which is what an unlisted file means. Delete the
-  # file there in the adoption commit; do not re-add this line.
+  # that no longer has any. An application deletes its copy when it adopts the patch.
   bin/check-road-kit-parity.sh
   admin/grant-schema-privileges.sql
   test/endpoint/auth-conformance.endpoint.sh
   spec/coding-standards-v1.md
   spec/ui-theme-and-shell-v1.md
 
-  # Added 2026-09-06. The credential convention itself, because it failed by not travelling:
-  # road-cal's local.env carried ROAD_TEST_PASSWORD and quorate's example never named the variable,
-  # so quorate's local.env was written without it and three of its scripts could not run. The
-  # example is the only place the convention is written down, so it is the thing that has to be
-  # identical. config/local.env is NOT listed and never will be -- it is gitignored and per-machine,
-  # and identical would mean sharing a password.
+  # The example is the only place that lists the settings the scripts read. config/local.env is NOT
+  # listed: it is gitignored and per-machine.
   # ROAD_TEST_PASSWORD itself is no longer used (road-kit, 2026-12-20): the endpoint and browser
   # suites make their own test principal for each run.
   config/local.env.example
 
   # spec-patch-15 (agents and API keys), added 2026-11-15 and commented out until the first
   # consumer adopts it: an entry here that the peer lacks fails the check, and no consumer has these
-  # yet (road-tracker has its own tenancy-aware version, to be replaced at its next upgrade). Uncomment
+  # yet. Uncomment
   # in that consumer's adoption commit. The agents and api_auth module scripts are not listed: their
   # module names carry the application's alias, as the admin module's do. tools/road-cli/commands.js
   # and skills/ are the application's own.
@@ -134,18 +110,16 @@ SHARED_FILES=(
   # test/endpoint/passkeys.endpoint.sh          test/endpoint/passkeys.test.mjs
 
   # spec-patch-16 (the governed surface pieces), added 2026-11-15 and commented out until the first
-  # consumer adopts them, as the spec-patch-15 files above are. road-tracker has its own tenancy-aware
-  # rt_action_pkg and rt_rest_pkg and replaces their generic half with these at its next upgrade
-  # (spec-patch-16 section 6.7). api/routes.mjs, contract/ and skills/ are the application's own.
+  # consumer adopts them, as the spec-patch-15 files above are. api/routes.mjs, contract/ and skills/ are the application's own.
   # db/tables/road_contract.create.sql          db/tables/road_contract.drop.sql
   # db/package_specs/road_surface_api.pks       db/package_bodies/road_surface_api.pkb
   # db/package_specs/road_surface_api_test.pks  db/package_bodies/road_surface_api_test.pkb
   # scripts/contract-to-sql.mjs                 scripts/generate-modules.mjs
   # scripts/lib/contract-merge.mjs              test/contract/check-contract-coverage.mjs
 
-  # Added 2026-08-29 with the B-01 back-port, per the rule in this header: a file becomes shared in
-  # the same commit that lists it here. Every one of these is framework-shaped and was identical in
-  # both repositories while being watched by nothing.
+  # Added 2026-08-29, per the rule in this header: a file becomes shared in
+  # the same commit that lists it here. Every one of these is framework-shaped and was already
+  # identical in the applications that had it.
   #
   # The spec-patch-09 switch surface:
   bin/render-auth-config.sh                   bin/ensure-auth-key.sh
@@ -157,8 +131,7 @@ SHARED_FILES=(
   db/triggers/jwt_scaffold_credentials_updated_at.create.sql
   db/triggers/jwt_scaffold_credentials_updated_at.drop.sql
   #
-  # session_api reports the caller's scope, which is what made its absence here matter: road-kit's
-  # copy read a column phase 4 had deliberately set to null, and nothing compared the two.
+  # session_api reports the caller's scope.
   db/package_specs/session_api.pks            db/package_bodies/session_api.pkb
   #
   # 80_standalone.generated.sql is deliberately NOT listed: it is rendered per repository from the

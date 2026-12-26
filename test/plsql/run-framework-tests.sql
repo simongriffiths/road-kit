@@ -3,11 +3,10 @@ whenever sqlerror exit failure rollback
 -- INTENT:
 -- Purpose: Run every framework PL/SQL test suite, and report invalid objects and compile errors.
 -- Approach: Each suite's run_all, committing between suites (each cleans up after itself).
--- Reason: road-kit had no committed runner; road-tracker wrote this one during its build and
---   spec-patch-15 adds road_agent_api_test.
+-- Reason: One script that runs every framework suite.
 -- Expected objects: None left behind.
 -- Risk: Low. Suites roll back their fixtures.
--- Prior history checked: road-tracker test/plsql/run-framework-tests.sql.
+-- Prior history checked: none in this repository.
 -- END INTENT
 set serveroutput on size unlimited
 set feedback off

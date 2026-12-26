@@ -359,8 +359,8 @@ create or replace package body road_ctx_pkg_test as
   begin
     select config_value into l_role from road_config where config_key = 'default_principal_role';
 
-    -- Enabled for the duration and restored afterwards. road-cal ships this on and road-kit ships
-    -- it off, so a test that assumed either would fail in the other repo.
+    -- Enabled for the duration and restored afterwards. An application may ship this on, and road-kit
+    -- ships it off, so the test assumes neither.
     select config_value into l_saved
       from road_config where config_key = 'auto_provision_principals';
     update road_config set config_value = 'Y' where config_key = 'auto_provision_principals';

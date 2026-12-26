@@ -1,7 +1,7 @@
 -- Links that let a person set up a passkey (spec-patch-20). Only a link's SHA-256 is here.
 -- bin/make-setup-link.sh makes the value outside the database. For an emailed link, email_api's job
 -- makes it as it sends the email, and keeps no copy.
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table signin_links (

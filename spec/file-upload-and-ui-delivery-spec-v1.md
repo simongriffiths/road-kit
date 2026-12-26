@@ -190,7 +190,7 @@ The underlying upload logic must support:
 
 Upload is restricted to deployment tooling, CI, or trusted operators. The browser never uploads.
 
-Since version 1.1 the file bytes travel over HTTPS through one deploy-only ORDS route instead of through SQLcl. Sending a file as hex blocks through SQLcl takes about 40 seconds per MB; the route took 9 seconds for a 32 MB file in the spike that proved it (ai-live-hub `spike/blob-upload/`).
+Since version 1.1 the file bytes travel over HTTPS through one deploy-only ORDS route instead of through SQLcl. Sending a file as hex blocks through SQLcl takes about 40 seconds per MB; the route took 9 seconds for a 32 MB file in a trial.
 
 ```
 POST /ords/<UI_BASE_PATH>/deploy/ui/{app}

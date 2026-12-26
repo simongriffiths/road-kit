@@ -130,7 +130,7 @@ create or replace package body road_decision_api as
   end accept;
 
   -- Autonomous: the record of a rejection must survive the rollback of the rejected change
-  -- (GSC definition section 6.7.4; ledger D-05).
+  -- (GSC definition section 6.7.4).
   --
   -- Unlike road_audit_api.log_admin_action this does NOT swallow its own failure. The record is
   -- part of the decision; if it cannot be written, no decision is returned, and the handler's

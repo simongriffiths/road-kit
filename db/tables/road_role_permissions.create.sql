@@ -8,7 +8,7 @@
 -- write null, meaning "seeded at deploy time". attach_permission always writes a real principal_id.
 -- The road_reserved_composition assertion reads this column to distinguish the two -- do not
 -- "simplify" it away as mere audit.
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this table's own drop.sql.
 begin
   execute immediate q'[
     create table road_role_permissions (

@@ -3,14 +3,8 @@ whenever sqlerror exit failure rollback
 
 -- ROAD role administration (spec-patch-06 section 5, spec-patch-07 section 7).
 --
--- Byte-identical to road-cal's api/modules/admin/module.create.sql apart from the module name and
--- the absence of POST /admin/purge/, which is a calendar operation. The file is NOT on the parity
--- list -- ORDS modules diverge deliberately, because they name an application -- so that identity
--- is a convention to maintain by hand, not one the check will enforce.
---
--- The module was named road_cal_api.admin here until 2026-08-19: an unrenamed copy-paste from the
--- patch 06 backport, while every other road-kit module is hello_api.*. ORDS module names are
--- schema-scoped so it worked, but road-kit's admin API announced itself as road-cal's.
+-- An application changes the module name to its own when it copies this file. The file is NOT on
+-- the parity list, because ORDS modules name an application.
 --
 -- Every handler here follows the same two-line preamble: establish session context, or 401. ORDS
 -- exposes no schema-callable pre-dispatch hook, so this is per handler by necessity
@@ -20,19 +14,8 @@ whenever sqlerror exit failure rollback
 -- road_admin_api, which enforces the permission requirement itself -- so the authorisation travels
 -- with the operation rather than living only in the handler.
 
--- Both names: hello_api.admin is current, road_cal_api.admin is what this module was called until
--- 2026-08-19. Without the second delete, a schema deployed before the rename keeps serving the old
--- module alongside the new one, on the same base path.
 begin
   ords.delete_module(p_module_name => 'hello_api.admin');
-exception
-  when others then
-    null;
-end;
-/
-
-begin
-  ords.delete_module(p_module_name => 'road_cal_api.admin');
 exception
   when others then
     null;

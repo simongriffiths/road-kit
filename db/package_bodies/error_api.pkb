@@ -34,8 +34,7 @@ create or replace package body error_api as
     --
     -- Every code here is a WRONG CALL (4xx): the request was stopped before any decision code
     -- ran. A business rejection is not an error and never reaches this procedure. A governed
-    -- action returns it as an outcome with HTTP 200, through road_decision_api (ledger D-05,
-    -- spec-patch-12). -20003, which mapped a business rule to 422, was removed for that reason;
+    -- action returns it as an outcome with HTTP 200, through road_decision_api (spec-patch-12). -20003, which mapped a business rule to 422, was removed for that reason;
     -- a package that still raises it now gets the unmapped-code path below, a logged 500.
     case p_sqlcode
       when -20001 then

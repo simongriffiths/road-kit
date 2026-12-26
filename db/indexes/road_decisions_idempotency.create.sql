@@ -9,7 +9,7 @@
 -- The key is scoped to the principal, so one consumer's key can never replay another consumer's
 -- outcome. nvl(principal_id, 0) covers public actions, where there is no principal.
 --
--- ORA-955-tolerant, matching this index's own drop.sql (-1418 there) -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this index's own drop.sql (-1418 there).
 begin
   execute immediate q'[
     create unique index road_decisions_idempotency_ux on road_decisions (

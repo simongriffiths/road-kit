@@ -45,7 +45,7 @@ test('the app, the API, the sign-in routes and the key exchange are passed on, w
 });
 
 test('everything else is 404 and never reaches ORDS', async () => {
-  for (const path of ['/robots.txt', '/setup/', '/setup/x', '/toString', '/ords/', '/ords/hello_api/', '/ords/hello_api/deploy/upload', '/ords/road-docs-dev/api/v1/',
+  for (const path of ['/robots.txt', '/setup/', '/setup/x', '/toString', '/ords/', '/ords/hello_api/', '/ords/hello_api/deploy/upload', '/ords/another-app/api/v1/',
     '/ords/sql-developer', `/x${API}todos/`, '/ORDS/hello_api/api/v1/todos/', '/ords/hello_api/api/v1', '/ords/hello_api/api/v10/', '/ords/hello_api/jwt-auth',
     '/ords/hello_api/ui/other/', '/ords/hello_api/api-auth/', `${TOKENS}/`, `${TOKENS}/x`,
     `${API}../../deploy/`, `${AUTH}../deploy/`, `${API}%2e%2e/%2e%2e/deploy/`, `${API}..%2f..%2fdeploy/`, `${API}..%5c..%5cdeploy/`, `${API}..;/..;/deploy/`, `${API}%252e%252e/x`]) {

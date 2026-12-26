@@ -9,7 +9,7 @@ whenever sqlerror exit failure rollback
 --   section 3.5.
 -- Expected objects: None.
 -- Risk: None. Reads only.
--- Prior history checked: deploy/create/90_rest.sql; road-tracker's test/contract/read-deployed-surface.sql.
+-- Prior history checked: deploy/create/90_rest.sql.
 -- END INTENT
 set pagesize 0 feedback off heading off linesize 400 serveroutput on
 select 'HANDLER|' || h.method || '|' || m.uri_prefix || '|' || t.uri_template

@@ -4,7 +4,7 @@ create or replace package road_decision_api as
   -- sections 6.3 to 6.7).
   --
   -- A governed action's decision code returns an OUTCOME, never raises a business rejection. Its
-  -- handler sends the outcome with HTTP 200 (ledger D-05). This package writes the decision record
+  -- handler sends the outcome with HTTP 200. This package writes the decision record
   -- and builds the outcome, so every governed action in every adopter returns the same shape:
   --
   --   accepted: { "contract_version", "decision": "accepted", "result",     "audit_id" }

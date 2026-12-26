@@ -123,7 +123,7 @@ create or replace package body road_agent_api_test as
     l_owner number;
   begin
     be('OWNER');
-    l_agent := make_agent('Simon''s Claude Code');
+    l_agent := make_agent('Alex''s coding agent');
     select count(*) into l_n from road_principals where principal_id = l_agent and subject = 'AGENT_' || l_agent and status = 'ACTIVE';
     assert_eq('a principal of its own, AGENT_<id>', '1', to_char(l_n));
     select owner_principal_id into l_owner from road_agents where principal_id = l_agent;
@@ -132,7 +132,7 @@ create or replace package body road_agent_api_test as
     assert_eq('one role', '1', to_char(l_n));
     select count(*) into l_n from road_principal_roles where principal_id = l_agent and role_name = 'test.agent_role';
     assert_eq('the agent role, never its owner''s', '1', to_char(l_n));
-    assert_true('in My agents', instr(road_agent_api.list_agents, 'Simon''s Claude Code') > 0);
+    assert_true('in My agents', instr(road_agent_api.list_agents, 'Alex''s coding agent') > 0);
   end test_person_makes_an_agent;
 
   procedure test_limit_per_owner is

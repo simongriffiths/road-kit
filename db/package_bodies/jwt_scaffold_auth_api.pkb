@@ -3,11 +3,11 @@ create or replace package body jwt_scaffold_auth_api as
   --
   -- Until spec-patch-09 phase 3 this package body carried three usernames, three salts and three
   -- SHA-256 digests as constants. That made changing a password a code change, so a credential
-  -- lived in version control by construction -- and is why both repositories' histories had to be
-  -- rewritten on 2026-08-18. Credentials are now rows in JWT_SCAFFOLD_CREDENTIALS, written by
+  -- lived in version control by construction.
+  -- Credentials are now rows in JWT_SCAFFOLD_CREDENTIALS, written by
   -- bin/set-principal-password.sh, which derives them outside the database.
 
-  -- Lockout (atlas B-03, from ai-live-hub). Counted per username AND source, so one caller's wrong
+  -- Lockout. Counted per username AND source, so one caller's wrong
   -- guesses do not lock the owner out from elsewhere.
   c_max_failures constant pls_integer := 5;
   c_lock_minutes constant pls_integer := 15;

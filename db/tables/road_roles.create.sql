@@ -9,7 +9,7 @@
 --
 -- display_name is data, not code (section 4.4) -- it is what lets an application render "clerk" as
 -- Clerk or Clerc without either string appearing in a handler.
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this table's own drop.sql.
 begin
   execute immediate q'[
     create table road_roles (

@@ -1,4 +1,4 @@
--- ORA-955-tolerant, matching this index's own drop.sql (-1418 there) -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this index's own drop.sql (-1418 there).
 -- A person's own agents, for My agents and the per-owner limit.
 begin
   execute immediate 'create index road_agents_owner_ix on road_agents (owner_principal_id)';

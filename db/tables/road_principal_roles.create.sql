@@ -4,7 +4,7 @@
 -- carries its own dimension.
 --
 -- granted_by is always taken from road_ctx.principal_id, never from a request body.
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this table's own drop.sql.
 begin
   execute immediate q'[
     create table road_principal_roles (

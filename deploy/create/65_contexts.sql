@@ -11,8 +11,8 @@ prompt === deploy application contexts ===
 -- database-global objects. A fixed 'ROAD_CTX' means the second ROAD application deployed to a
 -- database silently re-points the namespace at its own package, and the first one then gets
 -- ORA-01031 from dbms_session on every request -- with nothing in its own repo having changed.
--- Confirmed on this ADB: deploying road-kit broke road-cal, and re-deploying road-cal broke
--- road-kit. road_ctx_pkg.namespace derives the same value at runtime.
+-- Confirmed on a database with two ROAD applications: deploying each one broke the other.
+-- road_ctx_pkg.namespace derives the same value at runtime.
 --
 -- Requires CREATE ANY CONTEXT; the drop script additionally requires DROP ANY CONTEXT. Oracle has
 -- no schema-scoped equivalent of either.

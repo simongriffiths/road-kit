@@ -1,6 +1,6 @@
 create or replace package body road_audit_api_test as
 
-  c_app_schema constant varchar2(30) := 'ROAD_CAL_TEST';
+  c_app_schema constant varchar2(30) := 'ROAD_APP_TEST';
 
   procedure assert_true(p_label in varchar2, p_condition in boolean) is
   begin

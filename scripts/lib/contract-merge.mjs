@@ -1,5 +1,5 @@
 // Resolves an application's Governed Surface Contract: the file, plus the framework fragments its
-// x-road-include lists, merged into one document (spec-patch-16 section 3.6; road-atlas D-04: one
+// x-road-include lists, merged into one document (spec-patch-16 section 3.6: one
 // surface, one contract). Fragments live in contract/fragments/ beside the contract file. A
 // fragment holds actions (state.actions), views (publication.views) and public_entries, and any
 // x-* annotation. The merged document has none of the x-* keys, so it validates against the

@@ -1,6 +1,6 @@
 -- The refused public passkey calls by time, for the limit on how many passkey_api records. Only those rows
 -- are in it. passkey_api.record_refusal must use the same expression.
--- ORA-955-tolerant, matching this index's own drop.sql (-1418 there) -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this index's own drop.sql (-1418 there).
 begin
   execute immediate q'[
     create index road_decisions_passkey_refused_ix on road_decisions (

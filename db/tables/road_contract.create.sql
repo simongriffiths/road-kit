@@ -3,7 +3,7 @@
 -- which scripts/contract-to-sql.mjs generates from contract/<app>.gsc.json. Not application data.
 -- road_surface_api reads the contract version from here, so the version the database serves, the
 -- version on every response and the version in the file have one source.
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table road_contract (

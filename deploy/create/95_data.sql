@@ -53,7 +53,7 @@ select 'bootstrap_admin_subject',
   from dual
  where not exists (select 1 from road_config where config_key = 'bootstrap_admin_subject');
 
--- Defaults to N in road-kit, unlike road-cal which sets Y. Rule 3 is fail closed, and a framework
+-- Defaults to N in road-kit. Rule 3 is fail closed, and a framework
 -- must not decide on a deployer's behalf that their issuer may create accounts in their
 -- application. An adopter that wants first-authentication provisioning turns it on deliberately --
 -- which is a one-row change, and a decision someone made rather than inherited.
@@ -390,8 +390,7 @@ prompt --- application permission grants ---
 -- road_admin_api.grant_all_app_permissions('user') is available as a deploy-time convenience for a
 -- new application, writing explicit rows. It is correct only until the application has its first
 -- admin-only permission, at which point the blanket grant would hand that power to every user and
--- grants must become explicit. road-cal demonstrates exactly that graduation -- see its own
--- 95_data.sql, where the call was removed when events.purge arrived.
+-- grants must become explicit.
 
 prompt --- seeded state ---
 

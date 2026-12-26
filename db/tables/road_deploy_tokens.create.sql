@@ -2,7 +2,7 @@
 -- A deploy script mints a token through SQLcl, sends each changed file with it, then cancels it.
 -- Only the SHA-256 of a token is kept. A token is bound to one app, expires after minutes and
 -- allows a fixed number of files. Between deploys the table is empty, so the route refuses everything.
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this table's own drop.sql.
 begin
   execute immediate q'[
     create table road_deploy_tokens (

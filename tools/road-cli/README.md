@@ -5,8 +5,7 @@ Claude Code, uses it to work the application through its REST API as its own ide
 
 ## For an application
 
-1. Copy this folder into the application and rename `road-cli` to the application's command
-   (road-tracker's is `rt`).
+1. Copy this folder into the application and rename `road-cli` to the application's command, such as `rt`.
 2. Replace `commands.js` with the application's task commands: one per step of the work, each
    printing one short line. Export `app` (the settings folder name), `help`, `calls` (each command's
    `METHOD /path` resources, for the skill generator) and `commands`.

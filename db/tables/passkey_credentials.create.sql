@@ -5,7 +5,7 @@
 --
 -- Only the public key is here. It checks a signature and cannot make one, so it is not a secret.
 -- There is no signature counter: synced passkeys always report 0.
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table passkey_credentials (

@@ -24,7 +24,7 @@ create or replace package road_ctx_pkg as
   -- Application contexts are DATABASE-GLOBAL, not schema-scoped: `create or replace context road_ctx
   -- using road_ctx_pkg` run from a second schema silently re-points the one shared namespace at that
   -- schema's package, and the first schema then gets ORA-01031 from dbms_session on every request.
-  -- Found the hard way when the road-kit backport was deployed to the same ADB as road-cal.
+  -- Found when two ROAD applications were deployed to one database.
   --
   -- Deriving it from the current schema makes two ROAD applications on one database independent.
   -- The deploy script creates a context with exactly this name.

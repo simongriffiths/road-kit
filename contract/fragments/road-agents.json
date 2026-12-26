@@ -1,6 +1,6 @@
 {
   "x-fragment": "road-agents",
-  "x-description": "road-kit's agents and API keys (spec-patch-15), served under the application's alias. An application lists this fragment in its contract's x-road-include and gets one contract (road-atlas D-04).",
+  "x-description": "road-kit's agents and API keys (spec-patch-15), served under the application's alias. An application lists this fragment in its contract's x-road-include and gets one contract.",
   "state": {
     "actions": [
       {

@@ -206,10 +206,8 @@ end;
 exit success
 EOF
 
-# The scope list is READ FROM THE DEPLOYMENT, not hardcoded. It used to be the literal
-# "session.me.read events.rw series.rw road.admin.rw" -- road-cal's scopes, in a file on the
-# road-kit parity list, so road-kit minted conformance tokens carrying scopes for routes it does
-# not have and none for the routes it does. Taking it from jwt_scaffold_config means each repo
+# The scope list is READ FROM THE DEPLOYMENT, not hardcoded. This file is shared
+# between applications, and each has its own scopes. Taking it from jwt_scaffold_config means each repo
 # mints exactly what its own issuer advertises, and the file stays byte-identical. (2026-08-19)
 CONFORMANCE_SCOPES="$(run_query --allow-errors 2>/dev/null <<'EOF' | tr -d '\r' | sed -n 's/^SCOPES=//p' | head -1
 set feedback off

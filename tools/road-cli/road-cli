@@ -2,7 +2,7 @@
 'use strict';
 // road-cli: the command-line core for a road-kit application (spec-patch-15 section 4.7).
 //
-// An application copies this folder, renames the file to its own command (road-tracker's is rt),
+// An application copies this folder, renames the file to its own command (such as rt),
 // and puts its task commands in commands.js beside it. This core does what every one of them needs:
 // signs in with an API key an agent's owner made on the My agents page, keeps a short-lived token,
 // calls the API with the version header, turns a governed outcome into a result or a refusal, reads

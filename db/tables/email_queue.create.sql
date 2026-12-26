@@ -1,7 +1,7 @@
 -- Emails waiting to be sent, and recently sent or failed (spec-patch-20 part 2). email_api adds rows
 -- and its scheduler job sends them. A row never holds an address, a link or any text of the email: the
 -- job makes those when it sends.
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table email_queue (

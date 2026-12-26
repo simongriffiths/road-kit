@@ -8,7 +8,7 @@ whenever sqlerror exit failure rollback
 -- Reason: The refusal must be in the decision record, as TITLE_TAKEN from the agent (spec-patch-16 4.3).
 -- Expected objects: None.
 -- Risk: None. Reads only.
--- Prior history checked: road-tracker's test/skill/decisions.sql.
+-- Prior history checked: none in this repository.
 -- END INTENT
 set pagesize 0 feedback off heading off linesize 200
 select 'AGENT_CREATES=' || count(*)

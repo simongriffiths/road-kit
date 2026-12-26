@@ -4,7 +4,7 @@
 -- road_agent_api adds the key to its answer after the decision is recorded, so road_decisions never
 -- holds it either. A tool trades a key at POST /api-auth/tokens for a short-lived JWT. A key stops
 -- at revoked_at or expires_at, or when its agent or the agent's owner is not ACTIVE.
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table road_api_keys (

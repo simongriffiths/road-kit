@@ -72,9 +72,7 @@ create or replace package body road_admin_api_test as
     -- exercise it.
     --
     -- Seeded by this suite rather than borrowed from the adopting application's own data, so the
-    -- file stays byte-identical across repos. It did borrow, until 2026-08-19: it named
-    -- events.purge and session.read, which are road-cal's, and the two composition tests below
-    -- therefore failed with ORA-20004 the first time this suite ran in road-kit. A framework test
+    -- file stays byte-identical across repos. A framework test
     -- suite must not depend on any particular adopter existing.
     insert into road_permissions (permission_name, description, is_reserved)
     select 'test.appperm.reserved', 'road_admin test fixture, reserved', 'Y' from dual
@@ -359,11 +357,10 @@ create or replace package body road_admin_api_test as
     assert_eq('no framework permissions granted', '0', to_char(l_after));
 
     -- THE regression test for spec-patch-08 section 7.1. Until 2026-08-19 this procedure filtered
-    -- on the road. prefix ALONE, so a RESERVED application permission -- events.purge in road-cal,
-    -- todo.purge in the demo app, test.appperm.reserved here -- was handed to whatever role was
+    -- on the road. prefix ALONE, so a RESERVED application permission -- todo.purge
+    -- in the demo app, test.appperm.reserved here -- was handed to whatever role was
     -- named. That is the exact inference spec-patch-07 section 3.1 exists to forbid, in the package
-    -- spec-patch-07 amended. road-cal hit the symptom, hand-listed its user grants in 95_data.sql
-    -- to route around it, and left the cause shipping. This assertion is what stops it returning.
+    -- spec-patch-07 amended. This assertion is what stops it returning.
     select count(*) into l_after
       from road_role_permissions
      where role_name = 'test.ordinary' and permission_name = 'test.appperm.reserved';

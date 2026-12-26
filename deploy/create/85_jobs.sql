@@ -7,7 +7,7 @@ whenever sqlerror exit failure rollback
 -- Reason: spec-patch-20 part 2 -- emails are queued by a request and sent outside it.
 -- Expected objects: scheduler job ROAD_SEND_EMAIL, if the schema has CREATE JOB.
 -- Risk: Low. A run in progress is stopped; its email is tried again.
--- Prior history checked: road-blogger db/scheduler/scheduler_jobs.sql.
+-- Prior history checked: none in this repository.
 -- END INTENT
 
 prompt === deploy scheduler jobs ===

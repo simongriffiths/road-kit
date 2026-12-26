@@ -1,4 +1,4 @@
--- Wrong-password counts for the scaffold login's lockout (atlas B-03). One row per username and
+-- Wrong-password counts for the scaffold login's lockout. One row per username and
 -- source address. No foreign key on purpose: unknown usernames are counted too, so a lock does not
 -- reveal which usernames exist. See JWT_SCAFFOLD_AUTH_API.RESOLVE_PRINCIPAL.
 --
@@ -26,7 +26,7 @@ end;
 /
 
 comment on table jwt_scaffold_login_failures is
-  'Wrong-password count and lock for one username from one source address, for the scaffold login''s lockout (authentication-spec-v1 section 11.5.1; atlas B-03). Five wrong passwords in a row lock the pair for 15 minutes. Unknown usernames are counted too, so there is no foreign key. To clear a lock, delete the username''s rows and commit, or set the password again with bin/set-principal-password.sh.';
+  'Wrong-password count and lock for one username from one source address, for the scaffold login''s lockout (authentication-spec-v1 section 11.5.1). Five wrong passwords in a row lock the pair for 15 minutes. Unknown usernames are counted too, so there is no foreign key. To clear a lock, delete the username''s rows and commit, or set the password again with bin/set-principal-password.sh.';
 comment on column jwt_scaffold_login_failures.username is
   'Username as sent at login, trimmed and in upper case. May name no principal.';
 comment on column jwt_scaffold_login_failures.source is

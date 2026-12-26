@@ -29,7 +29,7 @@ create or replace package body error_api_test as
     assert_eq('ora_code', 'ORA-20001', json_value(l_response, '$.ora_code'));
   end test_handle_known_validation;
 
-  -- Ledger D-05: a business rule is not an error. -20003 used to map to 422; it must now be
+  -- A business rule is not an error. -20003 used to map to 422; it must now be
   -- treated like any other unmapped code -- a logged 500 -- so a package that still raises a
   -- business rejection fails loudly instead of quietly returning the old contract.
   procedure test_business_rule_code_not_mapped is
@@ -126,7 +126,7 @@ create or replace package body error_api_test as
     end if;
 
     -- write_error_log commits autonomously; the outer SAVEPOINT/ROLLBACK in run_all cannot
-    -- undo it, so clean up explicitly (per calendar-build-instructions.md's standing rule).
+    -- undo it, so clean up explicitly.
     delete from error_log where sqlcode = -20050;
     commit;
   end test_handle_known_unmapped_escalates;

@@ -2,7 +2,7 @@
 // The todo demo's commands for road-cli (spec-patch-15 section 4.7, rebuilt for the governed
 // surface in spec-patch-16): the worked example of what an application puts here. Each command is
 // one step of the work, prints one line per answer, and uses the core's kit for calls, fresh reads
-// and refusals. road-tracker's rt is a fuller example.
+// and refusals.
 
 module.exports = {
   app: 'road-kit-demo',

@@ -2,7 +2,7 @@ create or replace package body road_decision_api_test as
 
   -- The tests that carry this package are test_accept_rolls_back_with_caller and
   -- test_reject_survives_rollback: together they are GSC definition section 6.7.3 and 6.7.4, and
-  -- ledger D-05's reason for an autonomous refusal record.
+  -- the reason the refusal record is autonomous.
 
   c_issuer  constant varchar2(64)  := 'urn:road:test:decision';
   c_action  constant varchar2(200) := 'test.road_decision.action';

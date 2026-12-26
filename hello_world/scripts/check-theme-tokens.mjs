@@ -1,10 +1,7 @@
 // Enforces ADR 01's one styling rule: tokens.css is the only place a colour, radius or
 // font-family literal may appear.
 //
-// This is what ui-theme-standards-v1.md section 6 specified as bin/check-theme-parity.sh and what
-// nobody ever wrote in any repository -- which is precisely why quorate's styles.css grew to 497
-// lines against road-kit's 259 while the standard said the file was byte-identical. The ADR keeps
-// the half of that design that addresses the failure which actually occurs.
+// Without this check, an application's styles can move away from the shared tokens unnoticed.
 //
 // ADR 02 adds src/brand.css (the app's own look) and a dark theme, so the checks are now:
 //   - parity of tokens.css AND theme.css with road-kit's copies; brand.css is the app's and is not compared;

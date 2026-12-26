@@ -6,7 +6,7 @@ create or replace package body jwt_scaffold_crypto_test as
   -- itself rather than against its own output.
   --
   -- The c=1 vector was independently confirmed against this database on 2026-08-26 before any of
-  -- this package existed (road-cal run 20260826_221310_probe_pbkdf2), which is what makes it safe
+  -- this package existed, which is what makes it safe
   -- to treat a disagreement here as a defect in the code rather than a typo in the constant.
   c_v1_c1     constant varchar2(80) := '120FB6CFFCF8B32C43E7225256C4F837A86548C92CCC35480805987CB70BE17B';
   c_v2_c2     constant varchar2(80) := 'AE4D0C95AF6B46D32D0ADFF928F06DD02A303F8EF3C251DFD6E2D85A95474C43';

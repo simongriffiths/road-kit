@@ -10,7 +10,7 @@
 -- Never purged by the framework. The rows double as the idempotency store, so purging them also
 -- ends replay for the keys they hold.
 --
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this table's own drop.sql.
 begin
   execute immediate q'[
     create table road_decisions (

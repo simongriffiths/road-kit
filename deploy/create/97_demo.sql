@@ -82,7 +82,7 @@ update road_permissions
 
 prompt --- todo_admin role ---
 
--- An application role, mirroring road-cal's calendar_admin. is_reserved = 'N': the role is the
+-- An application role. is_reserved = 'N': the role is the
 -- application's to compose, unlike the road.* roles. It holds todo.list_all and todo.purge and
 -- NOTHING ELSE -- an administrator of todos is not thereby a user of them, the same separation
 -- rule 2 of spec patch 06 applies to road.system_admin.

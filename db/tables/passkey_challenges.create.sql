@@ -1,6 +1,6 @@
 -- Random values that a device signs to create or use a passkey (spec-patch-20). A row is deleted when
 -- its challenge is accepted, so a challenge works once, and expired rows go when a new one is made.
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table passkey_challenges (

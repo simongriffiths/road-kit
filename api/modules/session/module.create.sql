@@ -73,9 +73,8 @@ begin
           return;
         end if;
         -- No require_permission: reading your own identity is inherently self-scoped, and road-kit
-        -- ships no application permissions to gate it with. An adopting application may add one --
-        -- road-cal gates this on session.read as part of its own taxonomy -- but the framework only
-        -- requires that a session exists.
+        -- ships no application permissions to gate it with. An adopting application may add one,
+        -- such as session.read, but the framework only requires that a session exists.
         l_principal_id := road_ctx_pkg.principal_id;
 
         -- Built as locals rather than inline scalar subqueries: NVL does not accept JSON-typed

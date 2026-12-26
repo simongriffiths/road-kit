@@ -4,7 +4,7 @@
 --
 -- subject is opaque and email is a mutable attribute, never the key -- people change addresses and
 -- principal_id must survive that (section 4.2). Nothing outside this table stores subject or email.
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this table's own drop.sql.
 begin
   execute immediate q'[
     create table road_principals (

@@ -1,21 +1,20 @@
 -- Password credentials for the ords_local_jwt_scaffold provider profile (spec-patch-09 section 3).
 --
 -- Replaces three usernames, three salts and three SHA-256 digests that were compiled into
--- JWT_SCAFFOLD_AUTH_API's package body as constants. That arrangement is why both repositories'
--- git histories had to be rewritten on 2026-08-18: a password change was a code change, so a
--- password lived in version control by construction.
+-- JWT_SCAFFOLD_AUTH_API's package body as constants. A password change was then a
+-- code change, so password digests were kept in version control.
 --
 -- SCAFFOLD-NAMESPACED, AND THAT IS THE DESIGN. This table drops with the scaffold when a
 -- deployment selects external_oidc. Credentials are an identity-provider concern; ROAD_PRINCIPALS
 -- stays keyed on (issuer, subject) and stays ignorant of how a subject was authenticated. That
--- ignorance is what let road-blogger change provider without touching the framework, and it is the
+-- ignorance is what lets an application change provider without touching the framework, and it is the
 -- property the profile switch depends on. This table references ROAD_PRINCIPALS; nothing in the
 -- ROAD_* surface may ever reference this table.
 --
 -- NO USERNAME COLUMN. The username IS the principal's subject. Login resolves
 -- (issuer from the JWT profile, subject) against ROAD_PRINCIPALS and arrives here by principal_id,
 -- so there is one identity namespace rather than two that can disagree.
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10. The comment on
+-- ORA-955-tolerant, matching this table's own drop.sql. The comment on
 -- statements below stay outside the wrap: they are already idempotent on their own.
 begin
   execute immediate q'[

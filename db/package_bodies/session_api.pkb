@@ -68,8 +68,7 @@ create or replace package body session_api as
   -- column null on purpose -- a permission-less principal must not inherit a fixed scope -- but
   -- this function was not moved with it, so session/me reported null for everybody and the
   -- endpoint suite's scope assertion failed on any schema built after that change. Found on the
-  -- first deploy of the Quorate fork, 28 August 2026; phase 6, the conformance pass, is the phase
-  -- that would otherwise have caught it.
+  -- first deploy to a new schema, 28 August 2026.
   --
   -- Reads the established context, so it is correct under both authentication profiles and needs
   -- no argument: the handler has already called begin_request.

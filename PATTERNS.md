@@ -1,7 +1,7 @@
 The ROAD core: React, ORDS, PL/SQL and Oracle AI Database, with no middleware. Apps copy from here.
 
-The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
-`../road-atlas/bin/check-patterns.sh .`
+Each entry has a slug that never changes, a summary, a location and a status. When a pattern is replaced, its
+status becomes `superseded` and the entry names the replacement.
 
 ## Database
 
@@ -17,7 +17,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** Tables for principals, roles and permissions, plus an admin API to grant and revoke roles. Granting a reserved role needs an extra permission, so a user admin cannot promote anyone, themselves included, to system admin.
 - **Location:** `db/tables/road_principals.create.sql`, `db/tables/road_roles.create.sql`, `db/tables/road_permissions.create.sql`, `db/tables/road_role_permissions.create.sql`, `db/tables/road_principal_roles.create.sql`, `db/package_specs/road_admin_api.pks`, `db/package_bodies/road_admin_api.pkb`, `api/modules/admin/module.create.sql`
 - **Status:** in-use
-- **Notes:** Depends on `road-session-context`. quorate holds a more advanced auth model that is owed back to road-kit (road-atlas ledger B-01).
+- **Notes:** Depends on `road-session-context`.
 
 ### SQL assertions that guard the role model
 - **Slug:** road-rbac-assertions
@@ -45,14 +45,14 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** A governed action returns an outcome with HTTP 200, accepted or rejected, and never raises a business rejection. `road_decision_api` writes the decision record and builds the outcome: accepted records in the caller's transaction, rejected records in an autonomous one so they survive the rollback. The same table replays an earlier outcome for a repeated idempotency key.
 - **Location:** `db/tables/road_decisions.create.sql`, `db/indexes/road_decisions_idempotency.create.sql`, `db/package_specs/road_decision_api.pks`, `db/package_bodies/road_decision_api.pkb`, `db/package_bodies/road_decision_api_test.pkb`, `spec/error-handling-contract-v1.md`
 - **Status:** experimental
-- **Notes:** Implements GSC definition 0.1.0 sections 6.4 to 6.7 and ledger D-05. `demo_todo_api` and `road_agent_api` use it over HTTP, through `road_surface_api` (`surface-contract-served`). Depends on `road-session-context` for the principal. Records decisions, not field changes (ledger F-12).
+- **Notes:** Implements GSC definition 0.1.0 sections 6.4 to 6.7. `demo_todo_api` and `road_agent_api` use it over HTTP, through `road_surface_api` (`surface-contract-served`). Depends on `road-session-context` for the principal. Records decisions, not field changes.
 
 ### Contract served from the database, version on every response
 - **Slug:** surface-contract-served
 - **Summary:** `scripts/contract-to-sql.mjs` validates the application's contract (with the framework fragments it includes) and loads it into `road_contract`. `GET /contract/` serves that document without a token. `road_surface_api` reads the version from the same row and stamps it on every body, errors included, and answers a wrong `Accept-Version` major with a 400. The file, the table, the served document and the responses cannot disagree.
 - **Location:** `db/tables/road_contract.create.sql`, `db/package_specs/road_surface_api.pks`, `db/package_bodies/road_surface_api.pkb`, `scripts/contract-to-sql.mjs`, `scripts/lib/contract-merge.mjs`, `contract/fragments/`, `api/modules/contract/module.create.sql`
 - **Status:** in-use
-- **Notes:** From road-tracker's `rt_rest_pkg`, `rt_contract` and `rt_action_pkg` (ledger B-05). `error_api` is unchanged: `road_surface_api.fail` wraps it. Framework fragments (`road-agents`, `road-session`) are merged by the application's `x-road-include`, so a surface has one contract (ledger D-04). Depends on `governed-decision-record`.
+- **Notes:** `error_api` is unchanged: `road_surface_api.fail` wraps it. Framework fragments (`road-agents`, `road-session`) are merged by the application's `x-road-include`, so a surface has one contract. Depends on `governed-decision-record`.
 
 ### Read-token natural key
 - **Slug:** read-token-natural-key
@@ -75,7 +75,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** `error_api` turns an application error in the -20000 to -20999 range into a fixed JSON body and HTTP status. Any other exception is logged in full to `error_log` and returned as a generic 500, so no raw exception reaches a client.
 - **Location:** `db/package_specs/error_api.pks`, `db/package_bodies/error_api.pkb`, `db/tables/error_log.create.sql`, `spec/error-handling-contract-v1.md`
 - **Status:** in-use
-- **Notes:** Wrong calls only (4xx). Since spec-patch-12 (ledger D-05) a business rejection is not an error: it returns 200 with an outcome through `governed-decision-record`. `-20003`/422 was removed.
+- **Notes:** Wrong calls only (4xx). Since spec-patch-12 a business rejection is not an error: it returns 200 with an outcome through `governed-decision-record`. `-20003`/422 was removed.
 
 ### JSON in, JSON out packages
 - **Slug:** json-package-boundary
@@ -112,7 +112,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** A request adds a row that names only the kind of email and the person, so it takes the same time and gives the same answer for a known and an unknown address. A scheduler job writes the email as it sends it with `UTL_SMTP`, and makes any link then, storing only its hash. If sending fails, a rollback takes the link back.
 - **Location:** `db/package_specs/email_api.pks`, `db/package_bodies/email_api.pkb`, `db/package_bodies/email_api_test.pkb`, `db/tables/email_queue.create.sql`, `db/jobs/road_send_email.create.sql`, `api/modules/auth/module.create.sql`, `bin/grant-email-privileges.sh`, `bin/set-mail-credential.sh`, `bin/send-test-email.sh`, `bin/set-person-email.sh`, `spec/authentication-spec-v1.md`
 - **Status:** experimental
-- **Notes:** Adapted from road-blogger's `sub_email`. It sends through OCI Email Delivery on dev. OCI adds its own one-click unsubscribe link to an email with no `https` address in `List-Unsubscribe`, so each email names a page that explains the emails. Bodies are base64, so a link is not changed on the way, and header text that is not plain is encoded, so a name cannot add a header. Email never goes to a reserved domain such as `.test`; test people have addresses there. The job uses the class `DBMS_JOB$`, because the other classes on Autonomous Database log every run whatever the job's own logging level says.
+- **Notes:** It sends through OCI Email Delivery on dev. OCI adds its own one-click unsubscribe link to an email with no `https` address in `List-Unsubscribe`, so each email names a page that explains the emails. Bodies are base64, so a link is not changed on the way, and header text that is not plain is encoded, so a name cannot add a header. Email never goes to a reserved domain such as `.test`; test people have addresses there. The job uses the class `DBMS_JOB$`, because the other classes on Autonomous Database log every run whatever the job's own logging level says.
 
 ### PBKDF2 in PL/SQL
 - **Slug:** plsql-pbkdf2
@@ -126,7 +126,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** An agent that connects as its own database user calls a definer's-rights wrapper, which calls `road_ctx_pkg.begin_database_request`. That maps `SESSION_USER` to the principal with issuer `urn:oracle-db`. Identity is never a parameter, ORDS's own users are refused, and a database user is never auto-provisioned as a principal.
 - **Location:** `db/package_specs/road_ctx_pkg.pks`, `db/package_bodies/road_ctx_pkg.pkb`, `db/package_bodies/road_ctx_pkg_test.pkb`, `spec/database-session-context-v1.md`
 - **Status:** experimental
-- **Notes:** From road-planner's `plan_agent_api` (ledger B-02). Each application writes its own wrapper; the pattern is in section 4 of the patch. The accepted path is not tested in road-kit because its dev schema cannot create a user. Depends on `road-session-context`.
+- **Notes:** Each application writes its own wrapper; the pattern is in section 4 of the patch. The accepted path is not tested in road-kit because its dev schema cannot create a user. Depends on `road-session-context`.
 
 ### Setting a password without sending it to the database
 - **Slug:** set-password-offline
@@ -147,28 +147,28 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** `AUTH_PROFILE` chooses between the local JWT scaffold and an external OIDC provider such as Auth0 at deploy time. The script renders the ORDS JWT profile registration, and decides whether the scaffold's login endpoint is deployed at all.
 - **Location:** `bin/render-auth-config.sh`, `deploy/create/80_standalone.sql.tmpl`, `deploy/create/80_standalone.external_oidc.sql.tmpl`, `spec/authentication-spec-v1.md`
 - **Status:** in-use
-- **Notes:** road-blogger runs `external_oidc` in production. quorate holds the end-user Auth0 flow for single-page apps (ledger L-01).
+- **Notes:** Another ROAD application uses `external_oidc` with Auth0. road-kit's own copy has not been tested with a live provider.
 
 ### Agents with API keys, traded for short-lived tokens
 - **Slug:** api-key-exchange
 - **Summary:** A person makes an agent of their own, a separate principal they own that holds only the application's agent role, and makes API keys for it. A key is shown once and stored as a SHA-256 hash, and is added to the answer only after the decision is recorded, so the decision record never holds it. A tool trades the key at a public endpoint for a short-lived JWT that ORDS validates like any other; revoking the key, retiring the agent or suspending its owner stops new tokens at once.
 - **Location:** `db/package_bodies/road_agent_api.pkb`, `db/tables/road_agents.create.sql`, `db/tables/road_api_keys.create.sql`, `api/modules/agents/`, `api/modules/api_auth/`, `hello_world/src/pages/AgentsPage.tsx`, `spec/authentication-spec-v1.md`
 - **Status:** experimental
-- **Notes:** From road-tracker (ledger B-04), where keys sit under its tenant isolation policy. ORDS accepts only JWTs as bearer tokens, hence the exchange. Scaffold profile only (`spec/authentication-spec-v1.md` 11.6). An agent role should include `session.me.read`.
+- **Notes:** ORDS accepts only JWTs as bearer tokens, hence the exchange. Scaffold profile only (`spec/authentication-spec-v1.md` 11.6). An agent role should include `session.me.read`.
 
 ### A command-line core applications extend
 - **Slug:** road-cli-core
 - **Summary:** `tools/road-cli/road-cli` signs in with an agent's API key, keeps the token, makes calls, turns a governed outcome into a result or a refusal (exit 3), reads a record before changing it and retries once on a stale read. Each application adds task commands in `commands.js` beside it, one per step of the work, each printing one line, so an agent spends few turns and no tokens on bookkeeping.
 - **Location:** `tools/road-cli/`, `test/agents/road-cli.test.mjs`
 - **Status:** experimental
-- **Notes:** road-tracker's `rt` is the fuller example (`next`, `claim`, `done`, `file`). Read standard input as a stream: `readFileSync(0)` fails with EAGAIN on a pipe. Ask for a key with echo off, never on the command line.
+- **Notes:** Read standard input as a stream: `readFileSync(0)` fails with EAGAIN on a pipe. Ask for a key with echo off, never on the command line.
 
 ### Agent skill generated from the contract
 - **Slug:** skill-from-contract
 - **Summary:** `scripts/generate-skill.mjs` writes an application's Claude Code skill around its road-cli commands from its Governed Surface Contract and the agent role's permissions. It fails when a command calls a resource the contract lacks or the agent may not use, leaves out what the contract keeps from consumers, and `--check` fails when the skill is stale.
 - **Location:** `scripts/generate-skill.mjs`, `test/skill/generate-skill.test.mjs`, `skills/hello_world/skill.config.mjs`, `skills/hello_world/SKILL.md`, `bin/run-skill-acceptance.sh`
 - **Status:** in-use
-- **Notes:** Meets the gsc checklist's items 33 and 34 without MCP. `bin/run-skill-acceptance.sh` is the acceptance test: a fresh headless session uses the generated skill (about 0.16 USD, 9 turns, 25 seconds on the demo). In road-tracker a fresh headless Claude Code session using the skill worked an item end to end for about 0.31 USD; the cost of an agent task is mostly its number of turns.
+- **Notes:** Meets the gsc checklist's items 33 and 34 without MCP. `bin/run-skill-acceptance.sh` is the acceptance test: a fresh headless session uses the generated skill (about 0.16 USD, 9 turns, 25 seconds on the demo). In another application a fresh headless Claude Code session using the skill worked an item end to end for about 0.31 USD; the cost of an agent task is mostly its number of turns.
 
 ### Check that every handler loads the session context
 - **Slug:** handler-coverage-check
@@ -182,7 +182,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** Reads the deployed ORDS handlers from `USER_ORDS_HANDLERS` and the contract, and fails unless each handler has a contract entry and each entry a handler. It also checks that the contract version is the same in the file, the table and the served document. Public and framework endpoints are listed as outside the surface, each with a reason.
 - **Location:** `test/contract/check-contract-coverage.mjs`, `test/contract/read-deployed-surface.sql`
 - **Status:** in-use
-- **Notes:** GSC definition 9.5. From road-tracker. Read-only, through `bin/run-sql.sh`. Pairs with `generated-thin-handlers`.
+- **Notes:** GSC definition 9.5. Read-only, through `bin/run-sql.sh`. Pairs with `generated-thin-handlers`.
 
 ### Thin ORDS handlers generated from a route list
 - **Slug:** generated-thin-handlers
@@ -211,21 +211,21 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** A page that proposes governed actions and reads the answers in one place. `utils/outcome.ts` reads a decision; `hooks/useTodos.ts` holds the list, its read token and one `settle` function: accepted reloads the list, a rejection shows the database's own message, a stale token keeps the person's edit in the form and says so. A create keeps its Idempotency-Key until an accepted answer replaces it.
 - **Location:** `hello_world/src/api/todos.ts`, `hello_world/src/hooks/useTodos.ts`, `hello_world/src/utils/outcome.ts`, `hello_world/src/components/todos/`, `hello_world/src/pages/TodosPage.tsx`, `hello_world/e2e/todos.smoke.spec.ts`
 - **Status:** in-use
-- **Notes:** spec-patch-17. Follows road-tracker's `settle`. Depends on `governed-decision-record` and `read-token-concurrency`. The browser test covers the stale-token path, a keyboard-only add and a 320-pixel width.
+- **Notes:** spec-patch-17. Depends on `governed-decision-record` and `read-token-concurrency`. The browser test covers the stale-token path, a keyboard-only add and a 320-pixel width.
 
 ### Theme tokens and their check
 - **Slug:** theme-token-check
 - **Summary:** Colours and fonts live only in `tokens.css` and the app's `brand.css`, and the Tailwind and shadcn theme reads from them. `tokens.css` holds the light and dark values, the derived shades and the chart colours. A script fails the build if a colour appears anywhere else, if `brand.css` sets a name `tokens.css` does not define, if `tokens.css` or `theme.css` differs from road-kit's, or if a text, status or chart colour falls below its contrast ratio in either theme.
 - **Location:** `hello_world/src/tokens.css`, `hello_world/src/theme.css`, `hello_world/src/brand.css`, `hello_world/scripts/check-theme-tokens.mjs`
 - **Status:** in-use
-- **Notes:** Written after quorate's stylesheet drifted to nearly twice the size of road-kit's while the standard said they were identical. Ledger D-02. Extended by spec-patch-18 (ADR 02). The contrast check computes the `color-mix()` shades itself, in OKLab, so it needs no browser.
+- **Notes:** Extended by spec-patch-18 (ADR 02). The contrast check computes the `color-mix()` shades itself, in OKLab, so it needs no browser.
 
 ### Per-app look in one file
 - **Slug:** road-brand-override
 - **Summary:** An app changes its colours, fonts and corner radius in `src/brand.css`, which may set only tokens that `tokens.css` defines. The derived shades (hover, selected tint, primary hover) follow from what it sets. The app's name, mark, layout and nav are in `src/config/app.ts` and `components/road/AppMark.tsx`.
 - **Location:** `hello_world/src/brand.css`, `hello_world/src/config/app.ts`, `hello_world/src/components/road/AppMark.tsx`
 - **Status:** in-use
-- **Notes:** ADR 02. ai-live-hub's `theme/brand.ts` does the same job from a database row. Dark values go under `:root.dark` in `brand.css`; a value set only in `:root` does not reach the dark theme.
+- **Notes:** ADR 02. Dark values go under `:root.dark` in `brand.css`; a value set only in `:root` does not reach the dark theme.
 
 ### App shell with top bar or sidebar
 - **Slug:** road-app-shell
@@ -278,7 +278,6 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** Deployment runs numbered stages in a fixed order, from types and tables through packages, REST modules, seed data and assertions to a final verify. Each object's create script tolerates the object already existing, so a deploy can be rerun.
 - **Location:** `deploy/create/00_full.sql`, `deploy/create/99_verify.sql`, `db/tables/road_config.create.sql`, `db/tables/road_config.drop.sql`
 - **Status:** in-use
-- **Notes:** Ledger F-10 records which of road-kit's own scripts still lacked the error tolerance.
 
 ### Check that every table and column has a comment
 - **Slug:** schema-comment-check
@@ -299,21 +298,21 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** The built React app is uploaded into a database table, and an ORDS module serves it: real files by path, with `index.html` for any other route. A missing asset returns a real 404, not the app shell.
 - **Location:** `bin/deploy-react.sh`, `db/tables/ui_assets.create.sql`, `db/package_specs/ui_assets_api.pks`, `db/package_bodies/ui_assets_api.pkb`, `api/modules/ui/module.create.sql`, `spec/file-upload-and-ui-delivery-spec-v1.md`
 - **Status:** in-use
-- **Notes:** ORDS retries a wildcard GET with a trailing slash when the first attempt returns no rows. The module strips it so the retry resolves to the same file (ledger F-11). Uploads use the one-time-token upload route (`one-time-token-upload`).
+- **Notes:** ORDS retries a wildcard GET with a trailing slash when the first attempt returns no rows. The module strips it so the retry resolves to the same file. Uploads use the one-time-token upload route (`one-time-token-upload`).
 
 ### One-time-token upload route
 - **Slug:** one-time-token-upload
 - **Summary:** A deploy script mints a short-lived, single-app token through SQLcl (only its hash is stored), sends files over HTTPS to an ORDS route with the token in a header, then cancels it. Between deploys the route refuses everything. The database hashes each file and refuses one that differs from the build's hash.
 - **Location:** `db/tables/road_deploy_tokens.create.sql`, `db/package_specs/road_deploy_api.pks`, `db/package_bodies/road_deploy_api.pkb`, `api/modules/deploy/module.create.sql`, `bin/deploy-react.sh`, `test/endpoint/deploy-upload.endpoint.sh`
 - **Status:** in-use
-- **Notes:** Over 100 times faster than SQLcl hex blocks (ai-live-hub `spike/blob-upload/`). Send the body as `application/octet-stream`: with curl's default form type ORDS answers 500 before the handler runs. Dropping a REST-enabled user can fail with ORA-01940 while an ORDS pool session is still connected; end those sessions first.
+- **Notes:** Over 100 times faster than SQLcl hex blocks. Send the body as `application/octet-stream`: with curl's default form type ORDS answers 500 before the handler runs. Dropping a REST-enabled user can fail with ORA-01940 while an ORDS pool session is still connected; end those sessions first.
 
 ### Parity check between copied repos
 - **Slug:** repo-parity-check
-- **Summary:** Compares the files that road-kit and road-cal are meant to hold identically, and reports any that differ.
+- **Summary:** Compares the files that road-kit and an application built from it are meant to hold identically, and reports any that differ.
 - **Location:** `bin/check-road-kit-parity.sh`
 - **Status:** experimental
-- **Notes:** Ledger F-08 records a case it misses. road-cal is parked, so the script may only be worth reusing as a template for other copied pairs.
+- **Notes:** The list of files is kept by hand, so a shared file that is not on it is not compared.
 
 ## Testing
 

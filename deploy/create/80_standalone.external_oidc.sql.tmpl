@@ -10,8 +10,8 @@ whenever sqlerror exit failure rollback
 --   later step to seed a key into, unlike the scaffold's JWT_SCAFFOLD_CONFIG.
 -- Reason: spec-patch-09 section 2. This is the second of the two template bodies
 --   render-auth-config.sh chooses between on AUTH_PROFILE -- the scaffold's twin is
---   80_standalone.sql.tmpl. Rendered from road-blogger's proven Auth0 registration
---   (build-plan-01-auth0-adoption.md phase 1), which is the worked example this was adapted from.
+--   80_standalone.sql.tmpl. Adapted from an Auth0 registration that another ROAD
+--   application uses.
 -- Expected objects:
 --   ORDS JWT profile (schema-level, one per schema) -- registered against the external provider
 -- Risk: Medium. Re-registering the JWT profile invalidates nothing already issued, but a wrong
@@ -68,11 +68,11 @@ begin
 
     -- Maximum token age from iat. Must be at least the provider's own access-token lifetime, or
     -- valid unexpired tokens are refused once they pass this age. Auth0's default is 86400 seconds
-    -- (road-blogger, confirmed 2026-08-21); shorten both together, never one alone.
+    -- (confirmed 2026-08-21); shorten both together, never one alone.
     p_allowed_age     => 86400,
 
     -- NULL means scope-based: ORDS looks for the required privilege name in the token's scope or
-    -- scp claim. Confirmed against road-blogger's real Auth0 tenant that RBAC populates scope,
+    -- scp claim. Confirmed against a real Auth0 tenant that RBAC populates scope,
     -- filtered per user by role. Set this to a claim name only if switching to role-based
     -- authorisation, which would be a different design.
     p_role_claim_name => null

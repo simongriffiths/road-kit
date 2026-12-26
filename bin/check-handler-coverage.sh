@@ -10,9 +10,8 @@ set -euo pipefail
 # a handler that omits it runs on whatever the pooled connection was last left holding
 # (spec-patch-06 section 6.3). Reviewer discipline is not a mitigation; this is.
 #
-# Crude by design. It compares two counts per module file rather than parsing PL/SQL, and the build
-# plan is explicit that crude is enough: the equivalent check would have caught the Quorate bug where
-# 13_public_endpoints.sql has three handlers, zero pre-hook calls, and queries VPD-protected tables.
+# Crude by design. It compares two counts per module file rather than parsing PL/SQL. That is
+# enough to find a module whose handlers never establish session context.
 #
 # Fails closed: a module that is not on the public allowlist must be covered. A new module added
 # later is therefore required to be covered unless somebody deliberately exempts it here.

@@ -10,11 +10,9 @@ set -euo pipefail
 # path and body, and -- the point of spec section 5.5 -- that ORA-08601 never has a live path to
 # reach the caller as a 500 rather than the intended 403.
 
-# ADAPTED FROM road-cal, and deliberately NOT byte-identical to it (build-plan-08 section 7 Q2,
-# decided 2026-08-19: the endpoint test files stay per-repo). road-cal's fixture names events.purge
-# and calendar_admin; road-kit's names todo.purge and todo_admin, from the demo application. The
-# assertions are the same assertions -- what differs is which application supplies the reserved
-# permission that does not start with road., which is the whole point of spec patch 08.
+# Each application keeps its own copy of this file. This one names todo.purge and todo_admin, from
+# the demo application. An application changes them to a reserved permission and a role of its own;
+# the permission must not start with road.
 
 source bin/assert-http.sh
 

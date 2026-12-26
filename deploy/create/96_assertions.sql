@@ -13,7 +13,7 @@ prompt === composition guard assertions (spec patch 07) ===
 -- admin/grant-schema-privileges.sql.
 
 -- The invariant is PROVENANCE, not state: road.system_admin legitimately holds road.role.grant,
--- and calendar_admin legitimately holds events.purge -- both are reserved permissions attached to
+-- and todo_admin legitimately holds todo.purge -- both are reserved permissions attached to
 -- roles. What is forbidden is a reserved permission attached BY A SESSION. attached_by is null for
 -- a deploy (no session context to read a principal from) and always non-null for
 -- road_admin_api.attach_permission, which takes it from road_ctx_pkg.principal_id -- so the audit
@@ -28,7 +28,7 @@ prompt === composition guard assertions (spec patch 07) ===
 -- an existing row's is_reserved to 'Y' out from under an already session-attached grant. A trigger
 -- on the child table would never fire for that case.
 --
--- ORA-955-tolerant, matching this file's own drop.sql (-13650 there) -- see road-atlas F-10. That
+-- ORA-955-tolerant, matching this file's own drop.sql (-13650 there). That
 -- finding wrapped every table and index create and stopped there, so assertions kept the bare
 -- shape and this file alone still failed a second 00_full.sql run.
 begin
@@ -58,7 +58,7 @@ end;
 -- not the role, because the invariant is "somebody can still grant roles", not "this particular
 -- role still exists" (spec-patch-07 section 5.3). Together with revoke_role's refusal to remove
 -- the last road.system_admin holder, administration stays reachable from both directions.
--- ORA-955-tolerant, matching this file's own drop.sql (-13650 there) -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this file's own drop.sql (-13650 there).
 begin
   execute immediate q'[
     create assertion road_admin_reachable check (

@@ -5,7 +5,7 @@ create or replace package jwt_scaffold_crypto as
   -- WHY THIS PACKAGE EXISTS AT ALL: this database has no PBKDF2. DBMS_CRYPTO on Oracle AI Database
   -- 26ai (23.26.3.2.0) exposes HASH, HASH_LEN, MAC, KMACXOF, RANDOMBYTES, RANDOMINTEGER,
   -- RANDOMNUMBER, SIGN, VERIFY, the cipher calls and the ECDH pair -- and no key-derivation
-  -- function of any kind. Verified 2026-08-26, road-cal run 20260826_221152_probe_crypto.
+  -- function of any kind. Verified 2026-08-26.
   -- Do not replace this with a DBMS_CRYPTO call that "must be in there somewhere". It is not.
   --
   -- SCAFFOLD-NAMESPACED DELIBERATELY. This drops with the scaffold when a deployment selects the
@@ -13,7 +13,7 @@ create or replace package jwt_scaffold_crypto as
   -- framework must stay ignorant of how a subject was authenticated (spec-patch-09 section 3.1).
 
   -- 10,000 costs 80ms on this database; 1,000 costs 10ms and 50,000 costs 410ms. Measured, not
-  -- guessed -- road-cal run 20260826_221310_probe_pbkdf2. Raise it freely: JWT_SCAFFOLD_CREDENTIALS
+  -- guessed. Raise it freely: JWT_SCAFFOLD_CREDENTIALS
   -- stores the iteration count per row, so existing rows keep verifying with the count they were
   -- written with.
   c_default_iterations constant pls_integer := 10000;

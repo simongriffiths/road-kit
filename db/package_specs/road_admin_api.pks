@@ -92,13 +92,11 @@ create or replace package road_admin_api as
   -- permission that is legitimately unreserved should still not be swept into an application role
   -- by a blanket grant, and an APPLICATION permission that is reserved (events.purge, todo.purge)
   -- does not start with road. at all -- which is precisely the case spec-patch-07 section 3.1 says
-  -- a prefix rule gets wrong. This filter read the prefix ALONE until 2026-08-19; road-cal noticed
-  -- the symptom when events.purge arrived and worked around it by hand-listing its user grants
-  -- (95_data.sql), leaving the cause shipping. Do not "simplify" the two conditions back into one.
+  -- a prefix rule gets wrong. This filter read the prefix ALONE until 2026-08-19. Do not "simplify" the two conditions back into one.
   --
   -- Even correct, it is only a convenience for the simple case. Any application with an admin-only
   -- permission, or with an unreserved permission not every role should hold, spells its grants out
-  -- in 95_data.sql instead -- as road-cal does, and as the demo app in spec patch 08 does.
+  -- in 95_data.sql instead -- as the demo app in spec patch 08 does.
   --
   -- attached_by is written NULL explicitly (spec-patch-07 section 10 question 3), not by omission
   -- -- this is the deploy-attached case road_reserved_composition's guard depends on being able to

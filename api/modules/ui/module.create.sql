@@ -79,7 +79,7 @@ begin
         -- as e.g. 'assets/nope.js/'. Stripping the trailing slash before the extension check is
         -- what makes that retry resolve to the SAME candidate path as the original request,
         -- rather than falling through to the SPA branch and silently serving index.html for a
-        -- missing asset instead of a real 404. See road-atlas F-11.
+        -- missing asset instead of a real 404.
         select rtrim(:requested_path, '/') as requested_path from dual
       ),
       request_path as (

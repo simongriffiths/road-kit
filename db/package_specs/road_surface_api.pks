@@ -1,7 +1,6 @@
 create or replace package road_surface_api as
 
-  -- What every governed surface's handlers and packages share (spec-patch-16 section 3.2), made
-  -- generic from road-tracker's rt_action_pkg and rt_rest_pkg. A governed action follows the shape
+  -- What every governed surface's handlers and packages share (spec-patch-16 section 3.2). A governed action follows the shape
   -- in road_decision_api's header: prior_outcome, savepoint, re-read, test the rules, then accept,
   -- or roll back to the savepoint and reject. This package holds only the parts every surface
   -- shares. It owns no business rule, and error_api is unchanged: fail wraps it.

@@ -1,4 +1,4 @@
--- ORA-955-tolerant, matching this table's own drop.sql -- see road-atlas F-10.
+-- ORA-955-tolerant, matching this table's own drop.sql.
 begin
   execute immediate q'[
     create table road_api_log (
@@ -22,7 +22,7 @@ end;
 /
 
 comment on table road_api_log is
-  'One read token issued to a client, or one administrative action (spec-patch-01-concurrency sections 5 and 6, in road-cal). A later write passes the read token back; road_audit_api.check_fresh compares the record''s updated_at with issued_at and writes the result to the same row. Rows are written in autonomous transactions.';
+  'One read token issued to a client, or one administrative action (spec-patch-01-concurrency sections 5 and 6). A later write passes the read token back; road_audit_api.check_fresh compares the record''s updated_at with issued_at and writes the result to the same row. Rows are written in autonomous transactions.';
 comment on column road_api_log.log_id is
   'Generated GUID. For a read token this is the token itself; the client receives it as hex.';
 comment on column road_api_log.issued_at is

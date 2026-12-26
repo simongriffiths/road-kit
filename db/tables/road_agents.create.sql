@@ -4,7 +4,7 @@
 -- (road_config agents.role), is attributed to itself in road_decisions, and stops when its owner
 -- is not ACTIVE. owner_principal_id is null for a shared agent an administrator made. A principal
 -- is an agent if and only if it has a row here; road_principals itself is unchanged.
--- ORA-955-tolerant, matching its drop script (road-atlas F-10).
+-- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
     create table road_agents (

@@ -1,5 +1,5 @@
 create or replace package road_agent_api as
-  -- Agents and their API keys (spec-patch-15, ledger B-04).
+  -- Agents and their API keys (spec-patch-15).
   --
   -- A person makes an agent of their own (self-serve): a principal of its own, owned by them, that
   -- holds the application's agent role (road_config agents.role) and never its owner's roles. They
