@@ -72,6 +72,20 @@ Key architectural decisions:
 | Automated Testing Strategy | `automated-testing-strategy-v1.md` | SQL tests, HTTP endpoint tests (curl), browser tests (Playwright) |
 | CI/CD Pipeline | `cicd-pipeline-v1.md` | Three-environment sequence, promotion gates and manual prod approval. Run by hand: `bin/pipeline.sh` is not implemented |
 
+### 3.5 Decisions, Standards and Lessons
+
+| Document | File | Purpose |
+|---|---|---|
+| Coding Standards | `coding-standards-v1.md` | Style and default patterns for SQL, PL/SQL, ORDS, React and Bash |
+| ADR 01: Front-End UI Stack | `adr-01-front-end-ui-stack.md` | Why road-kit uses shadcn/ui and Tailwind CSS |
+| ADR 02: Default Look and Components | `adr-02-default-look-and-components.md` | Why road-kit ships a default look, and which libraries it uses |
+| Identity Model: Known Gaps | `identity-model-gaps.md` | What an application must add for social sign-in or several tenants |
+| Build Lessons | `road-stack-build-lessons.md` | Problems met with Oracle, ORDS, SQLcl, npm and React, and what to do about each |
+
+Code comments and some documents mention "spec-patch NN". These are road-kit's design notes, which are kept privately. The specs listed here hold the current rules.
+
+---
+
 ## 4. How the Specs Relate
 
 ```text
@@ -196,4 +210,4 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 | 1.1 | 2026-04-21 | Integrated authentication, ORDS security configuration, and database session context into the suite; external list reduced to file upload |
 | 1.2 | 2026-04-21 | Integrated file upload and UI delivery into the suite; external specification list removed |
 | 1.3 | 2026-04-21 | Added frozen specification baseline control document and formalised the current build baseline |
-| 1.4 | 2026-12-26 | Added the Governed Surface Contract and UI Theme and Shell specs. Corrected entries that no longer matched the code |
+| 1.4 | 2026-12-26 | Added the Governed Surface Contract and UI Theme and Shell specs, and section 3.5. Corrected entries that no longer matched the code |
