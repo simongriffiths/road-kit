@@ -9,11 +9,10 @@ screen. You then deploy it to a new schema.
 Follow [Getting started](getting-started.md) first. It has the tools you need, and it lets you see the todo
 application running before you replace it.
 
-The steps in sections 2 to 6 were run on a fresh copy of road-kit on 26 December 2026. The checks passed,
-the interface built, and the new screen worked in a browser with test answers in place of the API. The
-SQL and PL/SQL in section 5 were then run in a schema that already had road-kit, and the API passed its
-tests. The contract was checked but not loaded. The deployment to a new schema in section 7 has not yet
-been run.
+The steps in sections 2 to 7 were run on 26 December 2026, on a fresh copy of road-kit and a new, empty
+schema. The checks and tests passed, and the new screen worked in a browser against the deployed API. Two
+steps were done another way: the schema was created without a password, for a deploy user to connect
+through, and `bin/set-principal-password.sh` was not run.
 
 ## 1. Choose the names
 
@@ -744,10 +743,10 @@ application's first address:
 sed -i '' -e '/TodosPage/d' -e 's/HomePage/BooksPage/g' reading_list/src/router.tsx
 ```
 
-The browser sign-in test looks for the todo application's greeting. Change it to look for the new heading:
+The browser sign-in tests look for the todo application's greeting. Change them to look for the new heading:
 
 ```bash
-sed -i '' 's#/Good (morning|afternoon|evening)/#/Books/#' reading_list/e2e/login.smoke.spec.ts
+sed -i '' 's#/Good (morning|afternoon|evening)/#/Books/#' reading_list/e2e/login.smoke.spec.ts reading_list/e2e/passkeys.smoke.spec.ts
 ```
 
 Run the checks that need no database:

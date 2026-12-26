@@ -178,7 +178,15 @@ await test('a signed-in person adds and removes a passkey', async () => {
   refused(await pub('passkey/login', signIn(extra, await signinOptions())), 'UNKNOWN_PASSKEY');
 });
 
-await test('an agent cannot add a passkey, and nobody can without a token', async () => {
+await test('nobody can list passkeys without a token', async () => {
+  assert.equal((await call('GET', `${ORDS_BASE_URL}/passkeys/`)).status, 401);
+});
+
+// Agents are off until an application sets agents.role (deploy/create/95_data.sql), and then nobody can make one.
+const agentsOn = /AGENTS=on/.test(sql(`select 'AGENTS=' || case when max(config_value) is null then 'off' else 'on' end
+  from road_config where config_key = 'agents.role';`));
+if (!agentsOn) console.log('[INFO] Agents are off (agents.role is not set) - the agent passkey test is skipped');
+else await test('an agent cannot add a passkey', async () => {
   const auth = { Authorization: `Bearer ${tokenOne}` };
   const agent = await call('POST', `${ORDS_BASE_URL}/agents/`, { display_name: 'Passkey test agent' }, { ...auth, 'Idempotency-Key': crypto.randomUUID() });
   assert.equal(agent.json?.decision, 'accepted', agent.text);
@@ -191,7 +199,6 @@ await test('an agent cannot add a passkey, and nobody can without a token', asyn
     const res = await as(session.json.access_token)(method, route, method === 'POST' ? {} : undefined);
     assert.ok([401, 403].includes(res.status), `agent ${method}: HTTP ${res.status}`);
   }
-  assert.equal((await call('GET', `${ORDS_BASE_URL}/passkeys/`)).status, 401);
 });
 
 sql(`update road_config set config_value = 'off' where config_key = 'signin.password';
