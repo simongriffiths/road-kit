@@ -86,8 +86,10 @@ application, with a small reading list as the example.
 road-kit is in use as the base for several applications and is still changing. Check these points
 before you rely on it:
 
-- The password sign-in is for development. A profile for an external provider (Auth0) is included, but
-  it has not been tested with a live provider.
+- The password sign-in is for development. Passkey sign-in is included and tested.
+- The profile for an external provider (Auth0) is experimental. A full deployment with it has not been
+  tested, and a first deployment is expected to stop at `deploy/create/99_verify.sql`, which looks for
+  settings that only the built-in sign-in creates.
 - No single script runs the whole deployment and all the tests. Run the steps by hand, in the order in
   the [pipeline spec](spec/cicd-pipeline-v1.md).
 - There is no row-level security and no support for several tenants.

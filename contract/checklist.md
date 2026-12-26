@@ -1,11 +1,11 @@
 # GSC conformance checklist: the road-kit todo demo
 
-The 35 items of the gsc skill's checklist (`gsc/skills/governed-surface-contract/references/checklist.md`),
+The 35 items of the Governed Surface Contract checklist, which is kept in a separate repository,
 checked against road-kit's reference surface: `contract/hello_world.gsc.json` (contract 0.2.0) with the
 framework fragments `road-agents`, `road-passkeys` and `road-session`. 6 actions and 2 views of its own,
 plus 6 actions and 4 views from the fragments. Written for spec-patch-16 and updated whenever the surface changes.
 
-**Status as of 25 December 2026.** Built and tested on `ROAD_KIT_DEV`. The demo is small on purpose: it
+**Status as of 26 December 2026.** Built and tested on a development database. The demo is small on purpose: it
 shows each part of a governed surface once, so items about parts it does not use say so.
 
 | Status | Meaning |
@@ -17,7 +17,7 @@ shows each part of a governed surface once, so items about parts it does not use
 | Deferred | Wanted, and left until a named condition is met |
 
 Tests named below: `demo_todo_api_test` (PL/SQL, 19), `road_surface_api_test` (PL/SQL, 8),
-`road_agent_api_test` (PL/SQL, 8), `passkey_api_test` (PL/SQL, 9), `test/agents/surface.test.mjs` (HTTP, 26), `agents.test.mjs` (HTTP, 19),
+`road_agent_api_test` (PL/SQL, 8), `passkey_api_test` (PL/SQL, 11), `test/agents/surface.test.mjs` (HTTP, 26), `agents.test.mjs` (HTTP, 19),
 `road-cli.test.mjs` (15). The HTTP and CLI ones run with `bin/run-agent-tests.sh --env dev`; the PL/SQL
 ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`.
 

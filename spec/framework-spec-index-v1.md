@@ -1,5 +1,5 @@
 # Oracle ADB + ORDS + React Framework — Specification Index
-**Version:** 1.4  
+**Version:** 1.5  
 **Status:** Mixed (Approved + Draft)
 
 ---
@@ -31,12 +31,6 @@ Key architectural decisions:
 ---
 
 ## 3. Specification Suite
-
-### 3.0 Baseline Control
-
-| Spec | File | Purpose |
-|---|---|---|
-| Specification Baseline | `spec-baseline-v1.md` | Historical record of the spec set that the first build started from |
 
 ### 3.1 Database & Deployment
 
@@ -177,7 +171,7 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 | `bin/run-endpoint-tests.sh` | Run all HTTP endpoint tests |
 | `bin/get-test-token.sh` | Obtain a JWT for endpoint test use |
 | `bin/assert-http.sh` | Assertion helper for endpoint test scripts |
-| `bin/verify-connection.sql` | Smoke test for SQLcl + wallet connectivity |
+| `examples/verify-connection.sql` | Smoke test for SQLcl + wallet connectivity |
 
 ---
 
@@ -210,3 +204,4 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 | 1.2 | 2026-04-21 | Integrated file upload and UI delivery into the suite; external specification list removed |
 | 1.3 | 2026-04-21 | Added frozen specification baseline control document and formalised the current build baseline |
 | 1.4 | 2026-12-26 | Added the Governed Surface Contract and UI Theme and Shell specs, and section 3.5. Corrected entries that no longer matched the code |
+| 1.5 | 2026-12-26 | Removed the April 2026 baseline record, which described the first build |

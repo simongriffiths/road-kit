@@ -214,14 +214,10 @@ expect_db=<database name>
 After provisioning, verify the connection:
 
 ```bash
-run-sql.sh --env dev --script bin/verify-connection.sql
+bin/run-sql.sh --env dev --script examples/verify-connection.sql
 ```
 
-`bin/verify-connection.sql` contains:
-
-```sql
-select 'connected' as status from dual;
-```
+The script selects the connected user and the time.
 
 A successful run confirms SQLcl, the wallet, and the saved connection are all correctly configured.
 
@@ -415,9 +411,8 @@ Each project must include:
 | `.env.development` | Dev ORDS base URL | Yes |
 | `.env.test` | Test ORDS base URL | Yes |
 | `.env.production` | Prod ORDS base URL | Yes |
-| `.env.example` | Documents all required variables | Yes |
 | `bin/deploy-react.sh` | React build and upload script | Yes |
-| `bin/verify-connection.sql` | Connection smoke test | Yes |
+| `examples/verify-connection.sql` | Connection smoke test | Yes |
 
 Wallet files, credentials, and CONNMGR configuration are never committed.
 

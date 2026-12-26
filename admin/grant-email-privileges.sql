@@ -33,7 +33,7 @@ prompt
 -- UTL_SMTP and DBMS_SCHEDULER need no grant: PUBLIC can already execute them.
 --
 -- Not granted here: what saving the mail server's user name and password needs. On 25 December 2026, on
--- RoadkitDB, "grant create credential" to ROAD_KIT_DEV printed "Grant succeeded", but the privilege was
+-- Autonomous Database, "grant create credential" to the schema printed "Grant succeeded", but the privilege was
 -- in none of DBA_SYS_PRIVS, USER_SYS_PRIVS and SESSION_PRIVS, and DBMS_CREDENTIAL.CREATE_CREDENTIAL in
 -- the schema failed with ORA-27486 (insufficient privileges). admin/README.md says what to use instead.
 
