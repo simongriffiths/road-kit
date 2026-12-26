@@ -1,14 +1,12 @@
 # CI/CD Pipeline
-**Version:** 1.0  
-**Status:** Approved as a design. `bin/pipeline.sh` is not implemented, and the stages are run by hand (Section 5.1)
+**Version:** 1.1  
+**Status:** Approved. The stages are run by hand (Section 5)
 
 ---
 
 ## 1. Purpose
 
-This document defines the deployment pipeline for applications built on this framework. It covers environment promotion rules, test gates, and the deployment sequence for both database objects and React applications. The design has no dependency on an external CI platform, and GitHub Actions or OCI DevOps could run the same steps.
-
-The commands in Section 4 exist unless the section says otherwise. A developer or an agent runs them in order. The automatic promotion, the entry point script and the pipeline log in Sections 4.9, 5 and 8 are a design that no code implements.
+This document defines the deployment pipeline for applications built on this framework. It covers environment promotion rules, test gates, and the deployment sequence for both database objects and React applications. A developer or an agent runs the commands in Section 4 in order. No script runs the whole sequence, and there is no dependency on an external CI platform.
 
 ---
 
@@ -16,9 +14,9 @@ The commands in Section 4 exist unless the section says otherwise. A developer o
 
 1. **Three environments.** All applications have dev, test, and prod environments. No shortcuts to prod.
 2. **Tests gate promotion.** Promotion to the next environment requires all tests to pass in the current environment.
-3. **Manual gate before prod.** Promotion from test to prod requires explicit manual approval. Automated promotion stops at test.
-4. **Pipeline is a sequence of existing tools.** The pipeline calls `run-sql.sh`, `bin/deploy-react.sh`, and `bin/run-endpoint-tests.sh`. It adds orchestration, not new behaviour.
-5. **Non-zero exits halt the pipeline.** Any failure at any step stops execution. There is no "continue on error" mode.
+3. **Manual gate before prod.** Promotion from test to prod requires explicit manual approval.
+4. **Pipeline is a sequence of existing tools.** The stages use `bin/run-sql.sh`, `bin/deploy-react.sh` and the test scripts in `bin/`.
+5. **Non-zero exits halt the pipeline.** Stop at the first command that returns a non-zero exit code.
 
 ---
 
@@ -59,7 +57,7 @@ Each environment maps to:
                       │
 ┌─────────────────────▼───────────────────┐
 │  PROMOTE (if env != prod)               │
-│  8. If dev → test: auto-promote         │
+│  8. If dev → test: all tests passed      │
 │  9. If test → prod: await approval      │
 └─────────────────────────────────────────┘
 ```
@@ -101,7 +99,7 @@ Environment mapping for the UI build:
 ### 4.4 Stage 3 — Deploy Test Utilities
 
 ```bash
-run-sql.sh --env <env> --script deploy/test/00_test_setup.sql
+bin/run-sql.sh --env <env> --script deploy/test/00_test_setup.sql
 ```
 
 A place for objects that only tests need. In road-kit the script creates nothing, so this stage can be left out until an application adds such objects. Must not run in prod (see Section 6).
@@ -109,7 +107,7 @@ A place for objects that only tests need. In road-kit the script creates nothing
 ### 4.5 Stage 4 — SQL Smoke Tests
 
 ```bash
-run-sql.sh --env <env> --script test/smoke/00_smoke.sql
+bin/run-sql.sh --env <env> --script test/smoke/00_smoke.sql
 ```
 
 Fast post-deploy check that calls the health package. The target is under 30 seconds, which nothing measures.
@@ -144,54 +142,18 @@ React component tests with Vitest are not present in road-kit. `automated-testin
 
 ### 4.9 Stage 8 — Promotion
 
-This section is a design. Today, promotion means running stages 1 to 7 by hand against the next environment.
+Promotion means running the stages against the next environment.
 
-**dev → test (automatic)**
-
-If all stages 1–7 pass against `dev`, the pipeline automatically re-runs stages 1–7 against `test`.
-
-**test → prod (manual gate)**
-
-If all stages 1–7 pass against `test`, the pipeline pauses and emits a promotion request:
-
-```
-[PIPELINE] All tests passed in test environment.
-[PIPELINE] Awaiting manual approval to promote to prod.
-[PIPELINE] Run: bin/pipeline.sh --env prod --app <app_name> to proceed.
-```
-
-Prod deployment only proceeds when explicitly invoked. It runs stages 1–2 only (no test utilities, no test execution in prod — see Section 6).
+- **dev → test:** when stages 1 to 7 pass against `dev`, run stages 1 to 7 against `test`.
+- **test → prod:** when stages 1 to 7 pass against `test`, ask for approval. After approval, run stages 1 and 2 against `prod`. No test utilities or tests run there (see Section 6).
 
 ---
 
-## 5. Pipeline Entry Point
+## 5. Running the Stages
 
-The design has a single script that drives the pipeline:
+Run the commands in Section 4 by hand, in order, and stop at the first one that returns a non-zero exit code. Investigate the failure before you try again.
 
-```bash
-bin/pipeline.sh --env <env> --app <app_name>
-```
-
-Arguments:
-
-- `--env` (required): target environment (`dev`, `test`, `prod`)
-- `--app` (required): application name
-
-Behaviour:
-
-- `dev`: runs all stages 1–7, then triggers `test` automatically if all pass
-- `test`: runs all stages 1–7, then emits prod promotion request if all pass
-- `prod`: runs stages 1–2 only (deploy only, no tests)
-
-`bin/pipeline.sh` logs to:
-
-```
-logs/<env>/runs/<timestamp>_pipeline_<app>_<pid>.log
-```
-
-### 5.1 Implementation Status
-
-`bin/pipeline.sh` exists, but it only prints its usage and the message `bin/pipeline.sh is scaffolded but not implemented yet.`, and exits with code 1. Run the commands in Section 4 by hand, in order, and stop at the first one that returns a non-zero exit code.
+Each command that runs SQL through a normal run writes its own log under `logs/<env>/runs/`, as do the endpoint and browser suites.
 
 ---
 
@@ -207,11 +169,11 @@ The following must never run against prod:
 - `bin/run-browser-smoke.sh`
 - `bin/run-agent-tests.sh`
 
-This is a convention for whoever runs the commands. The endpoint and browser scripts accept `--env prod`. The one check in place is the connection guard in `bin/run-sql.sh`, which refuses a production connection unless `ALLOW_PROD_SQL=yes` is set. The design for `bin/pipeline.sh` skips the test stages when `--env prod` is specified.
+This is a convention for whoever runs the commands. The endpoint and browser scripts accept `--env prod`. The one check in place is the connection guard in `bin/run-sql.sh`, which refuses a production connection unless `ALLOW_PROD_SQL=yes` is set.
 
 ### 6.2 Teardown
 
-Teardown is never part of an automated pipeline run. It must always be invoked manually:
+Teardown is never part of a deployment. Run it separately:
 
 ```bash
 bin/run-sql.sh --env <env> --script deploy/drop/97_demo.sql   # only if the demo is installed
@@ -226,58 +188,29 @@ Use teardown for dev and test only. It deletes all data in the schema. No separa
 
 ## 7. Failure Handling
 
-The table describes the design. When the stages are run by hand, the person or agent running them applies the same rules.
+The person or agent running the stages applies these rules.
 
-| Failure Point | Behaviour |
+| Failure Point | What to do |
 |---|---|
-| Database deploy fails | Pipeline halts, no React deploy attempted |
-| React deploy fails | Pipeline halts, no tests run |
-| Any test stage fails | Pipeline halts, no promotion attempted |
-| Prod promotion invoked without prior test pass | Not enforced in v1 — agent responsibility |
-
-Each command that runs SQL through a normal run writes its own log under `logs/<env>/runs/`, as do the endpoint and browser suites. The agent must treat any non-zero exit as a hard failure requiring investigation before retry.
+| Database deploy fails | Stop. Do not deploy the React app |
+| React deploy fails | Stop. Do not run the tests |
+| Any test stage fails | Stop. Do not promote |
+| The tests have not passed in `test` | Do not deploy to prod. No script enforces this |
 
 ---
 
-## 8. Pipeline Log
+## 8. Future Extensions (Not in v1)
 
-This log is part of the design and is not written today. Each pipeline run would produce a top-level log at:
-
-```
-logs/<env>/runs/<timestamp>_pipeline_<app>_<pid>.log
-```
-
-This log would contain:
-
-```
-[PIPELINE] START
-[PIPELINE] ENV=<env>
-[PIPELINE] APP=<app>
-[PIPELINE] TIMESTAMP=<timestamp>
-[PIPELINE] STAGE=<n> <stage_name> START
-[PIPELINE] STAGE=<n> <stage_name> EXIT=<code>
-...
-[PIPELINE] RESULT=PASS|FAIL
-[PIPELINE] END
-```
-
-Individual stage logs (from `run-sql.sh`, endpoint tests, etc.) are written to their own files, and the pipeline log would refer to them.
-
----
-
-## 9. Future Extensions (Not in v1)
-
-- Implementation of `bin/pipeline.sh`
+- One script that runs the stages in order
 - External CI platform integration (GitHub Actions, OCI DevOps)
 - Automated prod promotion with approval workflow (pull request gate, Slack approval)
 - Rollback on failed prod deployment
 - Parallel test execution
 - Deployment notifications
-- Pipeline status dashboard
 
 ---
 
-## 10. What This Spec Does Not Cover
+## 9. What This Spec Does Not Cover
 
 - OCI console setup for additional environments
 - Wallet provisioning for test and prod (manual prerequisite — see Local Development Environment Spec)

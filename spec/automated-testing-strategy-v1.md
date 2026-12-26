@@ -310,7 +310,7 @@ bin/run-browser-smoke.sh --env <env>
 bin/run-agent-tests.sh --env <env>
 ```
 
-All steps must pass before a deployment is considered successful. Stop at the first non-zero exit. No script runs the whole sequence (see `cicd-pipeline-v1.md` Section 5.1).
+All steps must pass before a deployment is considered successful. Stop at the first non-zero exit. No script runs the whole sequence (see `cicd-pipeline-v1.md` Section 5).
 
 ---
 

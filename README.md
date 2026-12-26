@@ -83,8 +83,8 @@ before you rely on it:
 
 - The password sign-in is for development. A profile for an external provider (Auth0) is included, but
   it has not been tested with a live provider.
-- `bin/pipeline.sh` is a placeholder. Run the deployment and test steps by hand, in the order that the
-  specs give.
+- No single script runs the whole deployment and all the tests. Run the steps by hand, in the order in
+  the [pipeline spec](spec/cicd-pipeline-v1.md).
 - There is no row-level security and no support for several tenants.
   [Known gaps](spec/identity-model-gaps.md) says what an application has to add.
 - The scripts are developed and run on macOS. They have not been tested on Linux or Windows.

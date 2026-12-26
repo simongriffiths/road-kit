@@ -70,7 +70,7 @@ Key architectural decisions:
 |---|---|---|
 | Local Development Environment | `local-dev-environment-v1.md` | ADB wallet setup, SQLcl CONNMGR, React build and deploy to ORDS, agent workflow |
 | Automated Testing Strategy | `automated-testing-strategy-v1.md` | SQL tests, HTTP endpoint tests (curl), browser tests (Playwright) |
-| CI/CD Pipeline | `cicd-pipeline-v1.md` | Three-environment sequence, promotion gates and manual prod approval. Run by hand: `bin/pipeline.sh` is not implemented |
+| CI/CD Pipeline | `cicd-pipeline-v1.md` | Three-environment sequence, promotion gates and manual prod approval. Run by hand |
 
 ### 3.5 Decisions, Standards and Lessons
 
@@ -173,7 +173,6 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 | Script | Purpose |
 |---|---|
 | `bin/run-sql.sh` | Execute a SQL script against a named environment |
-| `bin/pipeline.sh` | Not implemented. It prints a message and exits with an error |
 | `bin/deploy-react.sh` | Build React app and upload to ADB ORDS |
 | `bin/run-endpoint-tests.sh` | Run all HTTP endpoint tests |
 | `bin/get-test-token.sh` | Obtain a JWT for endpoint test use |
