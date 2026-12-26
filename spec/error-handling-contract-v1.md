@@ -1,9 +1,13 @@
 # Error Handling Contract
-**Version:** 2.0  
+**Version:** 2.1  
 **Status:** Approved
 
-**Changed in 2.0** (`planning/spec-patch-12-business-decisions-and-decision-record.md`, road-atlas
-ledger D-05): a business rule that rejects a proposal is no longer an error. It returns HTTP 200
+**Changed in 2.1** (26 December 2026): section 6 describes the client as built, without a global
+notification system. Section 4.1 states which handlers map `-8601`. Sections 3.2, 4.4 and 4.5 add
+the rules for hidden records, idempotent replay, failed decision records and a missing contract.
+Section 6.5 covers a 401 received without a token.
+
+**Changed in 2.0:** a business rule that rejects a proposal is no longer an error. It returns HTTP 200
 with a structured outcome and a decision record. HTTP 422 is no longer used. The error code
 mapping in section 4.1 now matches `error_api`.
 
@@ -81,6 +85,15 @@ Each rejection has a stable `rule_id`, a `message` safe to show, `retryable`, an
 
 Every decision is recorded in `road_decisions`. An accepted decision is recorded in the same transaction as the change. A rejected decision rolls back its changes and is recorded in an autonomous transaction, so the record survives the rollback. See section 4.4.
 
+A record that is hidden from the caller gets the same answer as a record that does not exist. Otherwise the difference would tell the caller that the hidden record exists.
+
+| Request | Answer for a missing or hidden record |
+|---|---|
+| A view | 404 `NOT_FOUND`, with the same message in both cases |
+| A governed action | 200 with a rejection, `retryable: false`, and no `ids` |
+
+`road_surface_api.record_not_found` builds the rejection. The action supplies the rule id, such as `TODO_NOT_FOUND`. In the demo, `demo_todo_api` gives this answer for a todo that is missing, deleted or owned by someone else. Each package has to apply the rule itself; no script checks it.
+
 ### 3.3 Unknown Errors (5xx)
 
 Errors that are not anticipated — unexpected exceptions, unhandled ORA- codes, infrastructure failures.
@@ -110,9 +123,11 @@ All packages must use `raise_application_error` for known errors (section 3.1), 
 | `-20004` | `NOT_FOUND` | 404 | Packages, for an unknown resource on a read |
 | `-20009` | `CONFLICT` | 409 | Packages, for a stale write on an endpoint that is not a governed action |
 | `-20403` | `FORBIDDEN` | 403 | `road_ctx_pkg.require_permission` and `require_role` (`road_ctx_pkg.c_forbidden`) |
-| `-8601` | `FORBIDDEN` | 403 | A SQL assertion violation, as defence in depth |
+| `-8601` | `FORBIDDEN` | 403 | A SQL assertion violation, as defence in depth. Reached from two handlers only; see below |
 
 `-20002` and `-20003` are not used. `-20003` mapped a business rule to 422 before version 2.0. Any code in the reserved range that is not in this table is treated as a coding mistake: it is logged to `error_log` and returned as a 500.
+
+`-8601` is outside the reserved range, so the handler pattern in section 4.3 does not send it to `handle_known`. Neither does `road_surface_api.fail`. Both log it and return 500. Only the two hand-written `admin` handlers that attach and detach a role's permissions test for `-8601` as well, and they return 403. `road_admin_api` checks the same rule first and raises `-20403`, so a request is not expected to reach the assertion. The 403 for `-8601` has not been tested over HTTP. A new handler whose package can violate an assertion must add the same test, or its callers get a 500.
 
 Packages raise known errors explicitly:
 
@@ -146,13 +161,16 @@ procedure handle_unknown(
   p_backtrace   in varchar2,
   p_context     in varchar2 default null,
   p_status_code out number,
-  p_response    out clob
+  p_response    out clob,
+  p_sqlcode     in number   default null
 );
 ```
 
+`p_sqlcode` is the error number to write to `error_log`. The body from `handle_unknown` has only `error` (`INTERNAL_ERROR`) and `message`.
+
 ### 4.3 Handler Exception Pattern
 
-Every ORDS handler must follow this exception structure:
+Every hand-written ORDS handler must follow this exception structure. Generated handlers call `road_surface_api.fail`, which does the same work (section 4.5).
 
 ```sql
 declare
@@ -219,6 +237,18 @@ end;
 
 The package specification of `road_decision_api` shows the full decision procedure, including idempotent replay and the race between two copies of one proposal.
 
+**Replay.** `prior_outcome` looks for an earlier decision with the same action, principal and idempotency key. By default it returns accepted decisions only, so a rejected proposal does not use up its key and can be sent again. With `p_replay_rejections => true` it returns the latest decision of either kind. The contract declares which applies, in `request.idempotency.replays`.
+
+**Two copies at once.** The unique index `road_decisions_idempotency_ux` allows one accepted row for each action, principal and key. The second copy's `accept` raises `dup_val_on_index`. The action must catch it, roll back to its savepoint and return `prior_outcome`, so both callers get the same answer.
+
+**A rejection that cannot be recorded.** `reject` raises if it cannot write its record, and the handler returns 500. An error log write behaves differently: it ignores its own failure (section 5.2).
+
+**Principal.** `road_decision_api` takes the principal from `road_ctx_pkg`, never from a parameter. It is null for a public action. All callers of a public action share one key space.
+
+**Misuse.** `road_decision_api` raises `-20090` when it is called wrongly, for example with a rejection that has no `rule_id`. That code is not in the mapping, so it is logged and returned as a 500.
+
+**Retention.** The framework never purges `road_decisions`. The rows are also the idempotency store. An application that deletes old rows ends replay for the keys they hold, and must state its retention in the contract.
+
 ### 4.5 The Contract Version on Every Body
 
 An application that publishes a Governed Surface Contract states its version in every response body, errors included (definition section 5.5). The handler does not do this itself: `road_surface_api.respond` and `road_surface_api.fail` do it for every handler.
@@ -231,7 +261,13 @@ An application that publishes a Governed Surface Contract states its version in 
 | 401 | `road_surface_api.unauthorized` |
 | `Accept-Version` with another major version | `road_surface_api.version_ok` answers 400 `VERSION_MISMATCH` |
 
-The version is read from `road_contract`, the table `GET /contract/` serves, so the contract file, the database and every response cannot disagree. `error_api` is unchanged: its output still has `error`, `message` and, for an unknown error, `error_id`. A body that is not a JSON object is returned as it was.
+The version is read from `road_contract`, the table `GET /contract/` serves, so `GET /contract/` and every response all state the version that was loaded. `test/contract/check-contract-coverage.mjs` compares it with the contract file. The body from `error_api` has `error` and `message`, and `ora_code` for a known error. A body that is not a JSON object is returned as it was.
+
+When no contract has been loaded, `GET /contract/` returns 404 `NOT_FOUND`. Other responses carry the constant `road_surface_api.c_framework_version` as their version.
+
+`road_surface_api.fail` also returns 400 `VALIDATION_ERROR` when the request body is not valid JSON (`-40441`, `-40587` or `-40834`). The pattern in section 4.3 returns 500 for these codes.
+
+The `admin`, `auth` and `api-auth` endpoints are outside the surface. Their responses need not carry a contract version.
 
 ---
 
@@ -291,63 +327,57 @@ Business decisions (200) are not logged to `error_log` either. They are recorded
 
 ## 6. Client-Side Error Handling
 
-### 6.1 Global Error Handler
+### 6.1 Central Fetch Wrapper
 
-All ORDS API calls must be made through a central fetch wrapper. The wrapper is responsible for:
+All ORDS API calls must be made through a central fetch wrapper. In the demo it is `apiRequest` in `hello_world/src/api/client.ts`. The wrapper is responsible for:
 
-- Detecting non-2xx HTTP responses
+- Sending the bearer token, when there is one, and the `Accept-Version` header
+- Detecting non-2xx HTTP responses and throwing a typed error (section 6.4)
 - Returning a 200 outcome to the caller unchanged, whether its `decision` is `accepted` or `rejected`
 - Parsing the JSON error body
-- Classifying the error (known 4xx vs unknown 5xx vs network failure)
-- Dispatching to the global notification system
+- Handling a 401 (section 6.5)
 
-Individual components must not implement their own error handling for API failures. They call the fetch wrapper and handle the success case only.
+The wrapper does not display anything. road-kit has no global error notification system. The hook or page that made the call catches the error and shows a notice where the person was working. `hello_world/src/hooks/useTodos.ts` is the example.
 
-A rejected outcome is not an API failure. The component that made the proposal shows each rejection's `message` where the user acted, and decides what to offer next from `retryable`. The wrapper must not turn a rejected outcome into an error or a toast.
+A rejected outcome is not an API failure. The component that made the proposal shows each rejection's `message` where the user acted, and decides what to offer next from `retryable` or the `rule_id`. The wrapper must not turn a rejected outcome into an error.
 
 ### 6.2 Error Classification on the Client
 
+This is what the todo page does. Other pages may word their notices differently.
+
 | Condition | Classification | UI Behaviour |
 |---|---|---|
-| 200, `decision: rejected` | Business decision | Returned to the proposing component, which shows the rejections |
-| 400 | Known — validation | Toast notification, show `message` |
-| 401 | Authentication | Redirect to login |
-| 403 | Authorisation | Toast notification, generic "not permitted" |
-| 404 | Not found | Toast notification, show `message` |
-| 409 | Conflict | Toast notification, show `message` |
-| 500 | Unknown server error | Error banner, generic message |
-| Network failure / no response | Network error | Error banner, "Unable to reach server" |
+| 200, `decision: rejected` | Business decision | Inline notice with the rejection messages. For `STALE_TOKEN`, the list reloads and the person's edit stays in the form |
+| 400 | Known, validation | Inline notice, show `message` |
+| 401 | Authentication | Redirect to login, when a token was sent (section 6.5) |
+| 403 | Authorisation | Inline notice, generic "not allowed" text |
+| 404, 409 | Known | Inline notice, generic message |
+| 500 | Unknown server error | Inline notice, generic message |
+| Network failure / no response | Network error | Inline notice, the same generic message |
+
+After a failed create, the page keeps the idempotency key and sends it again on the next attempt. It makes a new key once a create is accepted. If the first attempt did succeed and only its answer was lost, the second attempt returns the earlier outcome and creates nothing.
 
 ### 6.3 Notification Components
 
-**Toast** (non-blocking)
+**Inline notice**
 
-Used for: 400, 403, 404, 409
+Used for errors and rejections. It appears on the page that made the call. It shows the server's `message` only for a 400 or a rejection, and generic text otherwise.
 
-- Appears in a fixed corner of the viewport
-- Disappears automatically after 4 seconds
-- May be dismissed manually
-- Shows the `message` field from the error response for known errors
-- Queue-safe — multiple toasts may be visible simultaneously
+**Toast**
 
-**Error Banner** (persistent)
-
-Used for: 500, network failures
-
-- Appears at the top of the page content area
-- Requires explicit dismissal
-- Always shows a generic message — never exposes server detail
-- Only one banner visible at a time — subsequent errors replace it
+`AppShell` mounts one `Toaster` in the bottom right corner. The framework uses it for the result of copying text to the clipboard. API errors do not go to it.
 
 ### 6.4 Fetch Wrapper Contract
 
 The fetch wrapper must:
 
-- Accept the same arguments as `fetch` (URL, options)
+- Accept a path relative to the ORDS base URL, and the same options as `fetch`
 - Return the parsed response body on success
 - Throw a typed error object on failure containing: `status`, `error`, `message`
 - Never return a response object directly to the caller
-- Handle JSON parse failures on error responses gracefully (fall back to generic message)
+- Handle JSON parse failures on error responses gracefully (fall back to the error `HTTP_ERROR` and a message that gives the status)
+
+A network failure does not produce this typed error. The error from `fetch` reaches the caller unchanged, so a caller must check the type before it reads `status`.
 
 Example typed error:
 
@@ -361,11 +391,15 @@ interface ApiError {
 
 ### 6.5 401 Handling
 
-On a 401 response:
+On a 401 response to a request that carried a token:
 
 - The fetch wrapper must clear the stored JWT
 - Redirect to the login page
-- Not show a toast or banner — the redirect is the signal
+- Not show a notice, because the redirect tells the person what happened
+
+It still throws the typed error after starting the redirect.
+
+A 401 to a request without a token is a failed sign-in. The wrapper throws the typed error and leaves the page where it is, so the sign-in page can show the failure.
 
 ---
 
@@ -373,12 +407,12 @@ On a 401 response:
 
 | Scenario | Oracle | ORDS Handler | HTTP Status | Client Behaviour |
 |---|---|---|---|---|
-| Validation failure | `raise_application_error(-20001, ...)` | `handle_known` | 400 | Toast with message |
+| Validation failure | `raise_application_error(-20001, ...)` | `handle_known` | 400 | Inline notice with message |
 | Business rule rejects a proposal | `road_decision_api.reject` returns an outcome | Normal return | 200 | Proposing component shows the rejections |
-| Record not found on a read | `raise_application_error(-20004, ...)` | `handle_known` | 404 | Toast with message |
-| Unexpected ORA- error | Unhandled exception | `handle_unknown` + log | 500 | Error banner |
+| Record not found on a read | `raise_application_error(-20004, ...)` | `handle_known` | 404 | Inline notice, generic message |
+| Unexpected ORA- error | Unhandled exception | `handle_unknown` + log | 500 | Inline notice, generic message |
 | JWT expired | Auth middleware | ORDS 401 | 401 | Redirect to login |
-| Network timeout | — | — | None | Error banner |
+| Network timeout | — | — | None | Inline notice, generic message |
 
 ---
 

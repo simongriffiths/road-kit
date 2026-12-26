@@ -1,5 +1,5 @@
 # Oracle ADB + ORDS + React Framework — Specification Index
-**Version:** 1.3  
+**Version:** 1.4  
 **Status:** Mixed (Approved + Draft)
 
 ---
@@ -36,7 +36,7 @@ Key architectural decisions:
 
 | Spec | File | Purpose |
 |---|---|---|
-| Specification Baseline | `spec-baseline-v1.md` | Frozen implementation baseline, included spec set, draft-by-exception list, and change-control point |
+| Specification Baseline | `spec-baseline-v1.md` | Historical record of the spec set that the first build started from |
 
 ### 3.1 Database & Deployment
 
@@ -54,6 +54,7 @@ Key architectural decisions:
 | Authentication | `authentication-spec-v1.md` | Common authentication contract, JWT claim expectations, provider profiles, and client auth lifecycle |
 | ORDS Security Configuration | `ords-security-configuration-v1.md` | ORDS privileges, JWT trust configuration, and provider-specific security patterns |
 | Database Session Context | `database-session-context-v1.md` | PL/SQL-facing caller identity contract and session-context expectations |
+| Governed Surface Contract | `governed-surface-contract-v1.md` | One contract per application: its structure, validation, loading and versioning. The schema is `governed-surface-contract.schema.json` |
 | File Upload and UI Delivery | `file-upload-and-ui-delivery-spec-v1.md` | Database-backed UI asset upload, public ORDS delivery paths, content handling, and SPA fallback |
 
 ### 3.3 Frontend
@@ -61,14 +62,15 @@ Key architectural decisions:
 | Spec | File | Purpose |
 |---|---|---|
 | React Project Structure & Conventions | `react-project-structure-conventions-v1.md` | Directory layout, API client, auth conventions, component rules, TypeScript standards |
+| UI Theme and Shell | `ui-theme-and-shell-v1.md` | What an app edits to set its own look, theme tokens, dark theme, contrast checks, app shell |
 
 ### 3.4 Environment & Operations
 
 | Spec | File | Purpose |
 |---|---|---|
 | Local Development Environment | `local-dev-environment-v1.md` | ADB wallet setup, SQLcl CONNMGR, React build and deploy to ORDS, agent workflow |
-| Automated Testing Strategy | `automated-testing-strategy-v1.md` | SQL tests, HTTP endpoint tests (curl), React component tests (Vitest + RTL) |
-| CI/CD Pipeline | `cicd-pipeline-v1.md` | Three-environment pipeline, promotion gates, manual prod approval, pipeline entry point |
+| Automated Testing Strategy | `automated-testing-strategy-v1.md` | SQL tests, HTTP endpoint tests (curl), browser tests (Playwright) |
+| CI/CD Pipeline | `cicd-pipeline-v1.md` | Three-environment sequence, promotion gates and manual prod approval. Run by hand: `bin/pipeline.sh` is not implemented |
 
 ## 4. How the Specs Relate
 
@@ -86,16 +88,17 @@ Key architectural decisions:
 │                  │ │              │ │                 │
 │ run-sql.sh       │ │ Local Dev    │ │ SQL tests       │
 │ Artifact rules   │ │ Environment  │ │ Endpoint tests  │
-│ Precedence model │ │              │ │ Component tests │
+│ Precedence model │ │              │ │ Browser tests   │
 └─────────┬────────┘ └───────┬──────┘ └────────┬────────┘
           │                  │                  │
           │         ┌────────▼──────────────────▼────────┐
           │         │  React Project Structure            │
-          │         │  API Client, Auth, Error Handling   │
+          │         │  API Client, Auth, UI Theme, Errors │
           │         └────────────────┬───────────────────┘
           │                          │
           │         ┌────────────────▼───────────────────┐
           │         │  ORDS API Design Standards          │
+          │         │  Governed Surface Contract          │
           └────────►│  Error Handling Contract            │
                     │  Authentication                     │
                     │  ORDS Security Configuration        │
@@ -110,7 +113,7 @@ Key architectural decisions:
 
 ### For a new LLM agent starting work on an application:
 
-1. **Specification Baseline** — understand the frozen build baseline and draft-by-exception areas
+1. **This index** — see which specs exist and what each one covers
 2. **SQL Runner Framework** — understand the deployment model and directory structure
 3. **run-sql.sh** — understand how scripts are executed
 4. **Local Development Environment** — understand how to connect and deploy
@@ -119,10 +122,12 @@ Key architectural decisions:
 7. **Authentication** — understand provider profiles, token lifecycle, and auth boundary rules
 8. **ORDS Security Configuration** — understand privileges and JWT trust configuration
 9. **Database Session Context** — understand the intended PL/SQL-facing caller identity contract
-10. **React Project Structure & Conventions** — understand the frontend structure before writing any component
-11. **File Upload and UI Delivery** — understand how built UI assets are uploaded and served through ORDS
-12. **Automated Testing Strategy** — understand what tests are required at each layer
-13. **CI/CD Pipeline** — understand the full deployment and promotion flow
+10. **Governed Surface Contract** — understand how actions and views are declared before adding one
+11. **React Project Structure & Conventions** — understand the frontend structure before writing any component
+12. **UI Theme and Shell** — understand which files an app edits to set its look
+13. **File Upload and UI Delivery** — understand how built UI assets are uploaded and served through ORDS
+14. **Automated Testing Strategy** — understand what tests are required at each layer
+15. **CI/CD Pipeline** — understand the full deployment and promotion flow
 
 ### For reviewing or extending the framework:
 
@@ -134,9 +139,10 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 
 | Convention | Rule |
 |---|---|
-| SQL execution | Always via `run-sql.sh` — never direct SQLcl |
+| SQL execution | Via `run-sql.sh`, except the ADMIN bootstrap scripts in `admin/` |
 | Handler PL/SQL | Single package call only — no business logic |
-| API errors | HTTP status + JSON `{error, message}` body |
+| API errors | HTTP status + JSON `{error, message, contract_version}` body |
+| Governed actions | HTTP 200 with `decision` accepted or rejected; a refusal by a business rule is not an error |
 | React API calls | Via central fetch wrapper only — never raw `fetch` in components |
 | JWT storage | `sessionStorage` only, via `src/utils/auth.ts` only |
 | Environment variables | `VITE_` prefix; API URLs are accessed via the API client, while routing/build bootstrap may read approved frontend path variables |
@@ -153,7 +159,7 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 | Script | Purpose |
 |---|---|
 | `bin/run-sql.sh` | Execute a SQL script against a named environment |
-| `bin/pipeline.sh` | Run full deploy + test + promotion sequence |
+| `bin/pipeline.sh` | Not implemented. It prints a message and exits with an error |
 | `bin/deploy-react.sh` | Build React app and upload to ADB ORDS |
 | `bin/run-endpoint-tests.sh` | Run all HTTP endpoint tests |
 | `bin/get-test-token.sh` | Obtain a JWT for endpoint test use |
@@ -175,7 +181,6 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 | `test/contract/` | Behavioural assertion test scripts |
 | `test/endpoint/` | HTTP endpoint test scripts |
 | `src/api/` | React API client and per-resource modules |
-| `src/context/` | React auth and error context providers |
 | `src/hooks/` | React data and auth hooks |
 | `logs/` | All run logs, organised by environment |
 | `road.config` | Canonical project identity such as `APP_NAME` |
@@ -191,3 +196,4 @@ Read the relevant spec first, then check the "What This Spec Does Not Cover" sec
 | 1.1 | 2026-04-21 | Integrated authentication, ORDS security configuration, and database session context into the suite; external list reduced to file upload |
 | 1.2 | 2026-04-21 | Integrated file upload and UI delivery into the suite; external specification list removed |
 | 1.3 | 2026-04-21 | Added frozen specification baseline control document and formalised the current build baseline |
+| 1.4 | 2026-12-26 | Added the Governed Surface Contract and UI Theme and Shell specs. Corrected entries that no longer matched the code |

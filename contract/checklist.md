@@ -51,7 +51,7 @@ ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`
 | 19 | Locks, claims and leases declared | Not used | The demo has none; road-tracker's claims are the worked example |
 | 20 | Accepted audited in the transaction; rejected survives rollback | Pass | `road_decisions`; `road_decision_api_test` (`test_accept_rolls_back_with_caller`, `test_reject_survives_rollback`); the stale test reads the refusal after the rollback |
 | 21 | Events recorded in the transaction, delivered after commit | Not used | `events.emitted` is empty on every action: road-kit has no event outbox yet (road-atlas RK-12) |
-| 22 | Batches | Not used | No `state.batch`; spec-patch-14 is not ruled |
+| 22 | Batches | Not used | No `state.batch`. road-kit supplies no batch mechanism; a batch is application PL/SQL |
 
 ## C. Governed publication contract
 

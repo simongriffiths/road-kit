@@ -1,10 +1,12 @@
 # ROAD Specification Baseline
 **Version:** 1.0  
-**Status:** Frozen
+**Status:** Historical record of the April 2026 freeze
 
 ---
 
 ## 1. Purpose
+
+The specs have changed since this freeze and now follow the code. `framework-spec-index-v1.md` lists the current set. This document is kept as a record of what the first build started from.
 
 This document freezes the current ROAD specification baseline for implementation planning and build work.
 

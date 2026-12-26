@@ -91,7 +91,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** PL/SQL that signs RS256 JWTs, publishes a JWKS document and registers ORDS's trust in them, so an app has working login with no external identity provider. Token overrides let tests build expired, wrong-issuer and wrong-audience tokens.
 - **Location:** `db/package_specs/jwt_scaffold_auth_api.pks`, `db/package_bodies/jwt_scaffold_auth_api.pkb`, `db/tables/jwt_scaffold_config.create.sql`, `db/tables/jwt_scaffold_credentials.create.sql`, `db/tables/jwt_scaffold_login_failures.create.sql`, `api/modules/auth/module.create.sql`, `deploy/create/80_standalone.sql.tmpl`, `spec/authentication-spec-v1.md`
 - **Status:** in-use
-- **Notes:** Development only. It is dropped when a deployment switches to `external_oidc` (see `auth-provider-profiles`). Five wrong passwords lock a username and source for 15 minutes; `spec/authentication-spec-v1.md` 11.5.1 says how to clear it.
+- **Notes:** Development only. Under `external_oidc` the sign-in module is removed; the packages and tables stay deployed (see `auth-provider-profiles`). Five wrong passwords lock a username and source for 15 minutes; `spec/authentication-spec-v1.md` 11.5.1 says how to clear it.
 
 ### Passkey sign-in checked in PL/SQL
 - **Slug:** passkey-sign-in
@@ -255,7 +255,7 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** A JSON Schema for one contract per surface: a shared envelope (identity, versioning, bindings), a state section of governed actions and an optional batch, and a publication section of governed views. A dependency-free validator checks a contract against the schema and checks the cross-references the schema cannot express.
 - **Location:** `spec/governed-surface-contract.schema.json`, `scripts/validate-gsc-contract.mjs`, `scripts/lib/json-schema-subset.mjs`, `test/contract/validate-governed-surface-contract-schema.mjs`, `test/contract/fixtures/governed-surface-contract.valid.json`, `planning/spec-patch-13-governed-surface-contract-schema.md`
 - **Status:** experimental
-- **Notes:** Draft. Implements GSC definition 0.1.0; the publication section and batch are Provisional there. No surface has a contract written to it yet, and the MCP projector does not read it yet.
+- **Notes:** Draft. Implements GSC definition 0.1.0; the publication section and batch are Provisional there. `contract/hello_world.gsc.json` is written to it. The MCP projector does not read it yet. `spec/governed-surface-contract-v1.md` describes the document and the workflow.
 
 ### MCP tool descriptor from a contract
 - **Slug:** mcp-descriptor-projection
@@ -285,14 +285,14 @@ The rules for this file are in `road-atlas/patterns/SPEC.md`. Check it with
 - **Summary:** Each table's create script ends with `comment on` statements for the table and every column, so the data dictionary explains the schema. The final deploy step fails, listing each table or `table.column` with no comment, and covers every table in the schema except those Oracle makes for its own use.
 - **Location:** `deploy/create/99_verify.sql`, `db/tables/road_principals.create.sql`, `planning/spec-patch-19-schema-comments-and-deploy-record.md`
 - **Status:** experimental
-- **Notes:** Built but not yet run against a database; it first runs on the redeploy to the recreated roadkitdb (spec-patch-19 section 4). An application deployed with road-kit's chain must comment its own tables before adopting this version. Oracle's tables are skipped by name prefix (`BIN$`, `DR$`, `VECTOR$`, `MLOG$`, `RUPD$`, `SYS_`, `DBTOOLS$`) and by the nested, secondary, IOT overflow and dropped flags; a feature that makes tables with another prefix needs adding to the list.
+- **Notes:** First run on 20 December 2026. An application deployed with road-kit's chain must comment its own tables before adopting this version. Oracle's tables are skipped by name prefix (`BIN$`, `DR$`, `VECTOR$`, `MLOG$`, `RUPD$`, `SYS_`, `DBTOOLS$`) and by the nested, secondary, IOT overflow and dropped flags; a feature that makes tables with another prefix needs adding to the list.
 
 ### Deploy record of the commit that built the schema
 - **Slug:** deploy-record
 - **Summary:** The last step of a full deploy writes one row to `road_deploys`: the run id, the release tag if any, `git describe`, the full commit hash, whether the tree was dirty, the contract version and the session and proxy user. A shell script reads the git values and the contract version from the contract file, and writes them as SQLcl defines to a file named after the run id, which the deploy runs and removes, as the connection guard does. A row means the deploy reached the end and passed its checks.
 - **Location:** `db/tables/road_deploys.create.sql`, `bin/deploy-stamp.sh`, `deploy/create/98_deploy_record.sql`, `deploy/create/00_full.sql`, `planning/spec-patch-19-schema-comments-and-deploy-record.md`
 - **Status:** experimental
-- **Notes:** Built but not yet run against a database; it first runs on the redeploy to the recreated roadkitdb (spec-patch-19 section 4). Only a full deploy writes a row, so a targeted redeploy leaves the database newer than its last row. The stamp script refuses to run without `SQL_RUNNER_RUN_ID`, and refuses a git value containing a quote, `&` or a line break rather than escaping it. The SQL refuses to insert unless the stamp file set its last define.
+- **Notes:** First run on 20 December 2026. Only a full deploy writes a row, so a targeted redeploy leaves the database newer than its last row. The stamp script refuses to run without `SQL_RUNNER_RUN_ID`, and refuses a git value containing a quote, `&` or a line break rather than escaping it. The SQL refuses to insert unless the stamp file set its last define.
 
 ### React app served from the database
 - **Slug:** spa-from-database

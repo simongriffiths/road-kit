@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-This document defines the automated testing strategy for applications built on this framework. It covers three layers of testing: SQL-level contract tests, HTTP endpoint tests, and React component tests. Together these layers provide confidence that the database logic, the ORDS wiring, and the React UI all behave correctly.
+This document defines the automated testing strategy for applications built on this framework. It covers PL/SQL tests, contract checks, HTTP endpoint tests, browser tests and agent tests, all of which exist in road-kit. It also gives a design for React component tests, which road-kit does not have (Section 5).
 
 ---
 
@@ -14,10 +14,16 @@ This document defines the automated testing strategy for applications built on t
 
 | Layer | Tool | What It Tests | When It Runs |
 |---|---|---|---|
-| SQL smoke tests | SQLcl + `assert_true` | Objects exist, are accessible | After every deploy |
-| SQL contract tests | SQLcl + `assert_true` | Package behaviour, business logic | After every deploy |
+| Offline checks | Node and bash | Contracts, generated files, handler coverage, UI build | Before every deploy |
+| SQL smoke test | SQLcl | The health package answers | After every deploy |
+| PL/SQL tests | SQLcl + `*_test` packages | Package behaviour, business logic | After every deploy |
+| Contract coverage | Node + SQLcl | Deployed routes and the contract agree | After every deploy |
 | HTTP endpoint tests | curl + bash | ORDS wiring, HTTP status, response shape | After every deploy |
-| React component tests | Vitest + React Testing Library | Component rendering, interactions | During development, in CI |
+| Browser smoke tests | Playwright | Password sign-in and passkeys in the deployed application | After every deploy |
+| Agent tests | Node + Playwright | Agents, API keys, the API surface, `road-cli`, and the agent and todo pages | After every deploy |
+| React component tests | Vitest + React Testing Library | Component rendering, interactions | Not present in road-kit |
+
+No tool runs these suites automatically. The "When It Runs" column is a convention.
 
 ---
 
@@ -25,13 +31,20 @@ This document defines the automated testing strategy for applications built on t
 
 SQL-level testing is defined in the SQL Runner Framework Specification. Key points for reference:
 
-- Smoke tests live in `test/smoke/` — fast post-deploy sanity checks
-- Contract tests live in `test/contract/` — behavioural assertions using `assert_true`
+- The smoke test is `test/smoke/00_smoke.sql`
+- Behavioural tests are PL/SQL packages named `<object_name>_test`, each with a `run_all` procedure and its own assertion procedures
+- `test/plsql/run-framework-tests.sql` runs every suite, including the demo's, so the demo must be installed
 - All SQL tests run via `run-sql.sh`
-- Test utilities (`assert_true`) are deployed via `deploy/test/00_test_setup.sql`
-- Naming convention: `<object_name>.test.sql`
+- `deploy/test/00_test_setup.sql` is an empty place for objects that only tests need
 
-SQL tests are the primary test layer. They test all business logic directly.
+```bash
+bin/run-sql.sh --env dev --script test/smoke/00_smoke.sql
+bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql
+```
+
+SQL tests are the primary test layer for business logic.
+
+A new suite must be added to `run-framework-tests.sql` by hand.
 
 ---
 
@@ -65,7 +78,7 @@ Every endpoint test script must:
 
 ### 4.5 Assertion Helper
 
-A shared assertion helper must be defined in `bin/assert-http.sh`:
+`bin/assert-http.sh` defines the shared assertion helpers. `assert_body_contains` checks the response body, and `assert_http` checks the status:
 
 ```bash
 # Usage: assert_http <description> <expected_status> <actual_status> <response_body>
@@ -79,8 +92,8 @@ assert_http() {
   if [ "${actual}" -eq "${expected}" ]; then
     echo "[PASS] HTTP ${actual}"
   else
-    echo "[FAIL] Expected HTTP ${expected}, got HTTP ${actual}"
-    echo "[FAIL] Response: ${body}"
+    echo "[FAIL] Expected HTTP ${expected}, got HTTP ${actual}" >&2
+    echo "[FAIL] Response: ${body}" >&2
     exit 1
   fi
 }
@@ -118,14 +131,16 @@ Endpoint tests require a valid JWT for protected endpoints. The test token must 
 - Stored in a `TEST_TOKEN` variable
 - Not hardcoded or committed to source control
 
-A helper script `bin/get-test-token.sh` must obtain the token using test credentials from environment variables:
+`bin/run-endpoint-tests.sh` does this. No test password is stored, and none has to be set before a run. The script creates these users for one run, using `bin/test-principals.sh`:
 
-```bash
-TEST_TOKEN=$(bin/get-test-token.sh --env "${ENV}")
-export TEST_TOKEN
-```
+| User | Purpose |
+|---|---|
+| `TEST_ENDPOINT_ADMIN` | Administrator with a random password. The suite signs in as this user through `bin/get-test-token.sh` |
+| `TEST_ENDPOINT_USER` | User with only the default role, for the tests that expect 403 |
 
-Test credentials must be set as environment variables before running endpoint tests — never hardcoded in scripts.
+The script removes both users, and everything they created, when it exits. If a run is killed before that, the next run removes what is left of the administrator first.
+
+`bin/get-test-token.sh` can also create a token directly in the database with a chosen scope, issuer, audience or lifetime. The suite uses this for the tests that expect a refusal.
 
 ### 4.8 What to Test Per Endpoint
 
@@ -149,16 +164,22 @@ A governed action also needs, for each rejection it declares, a test that the re
 bin/run-endpoint-tests.sh --env dev
 ```
 
+The script needs `ROAD_ORDS_HOST` in the shell, so load `config/local.env` first. The deployment must use the `ords_local_jwt_scaffold` profile, and the demo must be installed.
+
 This script:
 
-1. Obtains a test token via `bin/get-test-token.sh`
-2. Runs `test/endpoint/00_endpoint.sh`
-3. Logs output to `logs/<env>/runs/<timestamp>_endpoint_tests_<pid>.log`
-4. Returns non-zero on any failure
+1. Creates the test users and obtains tokens (Section 4.7)
+2. Runs `bin/check-handler-coverage.sh`, which checks in the source that every ORDS handler sets or clears the session context
+3. Runs `test/endpoint/00_endpoint.sh`
+4. Logs output to `logs/<env>/runs/<timestamp>_endpoint_tests_<pid>.log`
+5. Removes the test users
+6. Returns non-zero on any failure
+
+The suite turns password sign-in off for a short time while it tests that setting. Do not run it at the same time as the browser smoke tests, or while a person is using the application. Nothing in the scripts prevents this.
 
 ### 4.10 Master Orchestration
 
-`test/endpoint/00_endpoint.sh` references all resource endpoint tests in explicit order:
+`test/endpoint/00_endpoint.sh` references all resource endpoint tests in explicit order. A new test file must be added to it by hand. For example:
 
 ```bash
 source bin/assert-http.sh
@@ -175,9 +196,11 @@ echo "[INFO] Endpoint tests complete"
 
 ## 5. React Component Tests
 
+**Status: not present in road-kit.** `package.json` has no Vitest dependency and no `test` or `test:ci` script, and there are no component test files. This section is a design for an application that adds them. The browser tests in Section 8 cover the deployed pages.
+
 ### 5.1 Purpose
 
-Component tests verify that React components render correctly and respond to user interactions as expected. They run against a local Vite build — not against ADB ORDS — and are the only context in which a local server is used.
+Component tests verify that React components render correctly and respond to user interactions as expected. They run against a local Vite build — not against ADB ORDS — and need no database.
 
 ### 5.2 Tool
 
@@ -187,7 +210,7 @@ Vitest is the natural choice for Vite-based React projects — it shares the sam
 
 ### 5.3 Local Test Server
 
-A local Vite dev server is used exclusively for component testing. It is never used for development or deployment. The local server:
+The test runner starts its own local Vite server. That server:
 
 - Runs only during test execution
 - Is started and stopped by the test runner
@@ -254,29 +277,79 @@ Or for CI:
 npm run test:ci   # runs once, no watch mode, exits with code
 ```
 
-`package.json` must define both `test` (watch mode) and `test:ci` (single run) scripts.
+When component tests are added, `package.json` must define both `test` (watch mode) and `test:ci` (single run) scripts.
 
 ---
 
 ## 6. Test Execution Order
 
-The full test suite runs in this order:
+Run the suites one at a time, in this order. The offline checks need no database:
 
-```
-1. run-sql.sh --env <env> --script deploy/test/00_test_setup.sql
-2. run-sql.sh --env <env> --script test/smoke/00_smoke.sql
-3. run-sql.sh --env <env> --script test/contract/00_contract.sql
-4. bin/run-endpoint-tests.sh --env <env>
-5. npm run test:ci  (in app directory)
+```bash
+node scripts/validate-gsc-contract.mjs contract/<app_name>.gsc.json
+node scripts/generate-modules.mjs --check
+node scripts/generate-skill.mjs skills/<app_name>/skill.config.mjs --check
+node test/skill/generate-skill.test.mjs
+node test/contract/validate-governed-surface-contract-schema.mjs
+node test/contract/validate-governed-state-contract-schema.mjs
+node test/mcp/validate-mcp-descriptor-projection.mjs
+node --test test/cloudflare/worker.test.mjs
+bin/check-handler-coverage.sh
+(cd <app_name> && npm run build)
 ```
 
-All steps must pass before a deployment is considered successful. Any non-zero exit halts the sequence.
+The remaining suites run against a deployed environment that has the demo:
+
+```bash
+source config/local.env
+bin/run-sql.sh --env <env> --script test/smoke/00_smoke.sql
+bin/run-sql.sh --env <env> --script test/plsql/run-framework-tests.sql
+node test/contract/check-contract-coverage.mjs --env <env>
+bin/run-endpoint-tests.sh --env <env>
+bin/run-browser-smoke.sh --env <env>
+bin/run-agent-tests.sh --env <env>
+```
+
+All steps must pass before a deployment is considered successful. Stop at the first non-zero exit. No script runs the whole sequence (see `cicd-pipeline-v1.md` Section 5.1).
 
 ---
 
 ## 7. What This Spec Does Not Cover
 
-- End-to-end browser automation (out of scope for v1)
+- Browser tests of complete user journeys, beyond the smoke tests in Section 8
 - Performance or load testing (out of scope for v1)
 - Test data management beyond existing `95_data.sql` conventions
 - CI pipeline orchestration (see CI/CD Pipeline Spec)
+
+---
+
+## 8. Browser and Agent Tests
+
+### 8.1 Browser Smoke Tests
+
+```bash
+source config/local.env
+bin/run-browser-smoke.sh --env dev
+```
+
+The script runs the Playwright tests `login.smoke.spec.ts` and `passkeys.smoke.spec.ts` from `hello_world/e2e/` against the deployed application. It creates `TEST_ENDPOINT_ADMIN` with a random password for the run. When passkeys are on, it also creates `TEST_PASSKEY_BROWSER` with a setup link. When they are off, the passkey tests are skipped. It removes both users when it exits, and writes the output to `logs/<env>/runs/<timestamp>_browser_smoke_<pid>.log`.
+
+Playwright needs a browser. The scripts look for it in `.playwright-browsers/` in the project root unless `PLAYWRIGHT_BROWSERS_PATH` names another folder. From the project root, install one with:
+
+```bash
+(cd hello_world && PLAYWRIGHT_BROWSERS_PATH=../.playwright-browsers npx playwright install chromium)
+```
+
+The endpoint tests and the browser tests both create `TEST_ENDPOINT_ADMIN`, and each removes it on exit. This is a second reason to run them one after the other (Section 4.9).
+
+### 8.2 Agent Tests
+
+```bash
+bin/run-agent-tests.sh --env dev
+```
+
+The script reads `config/local.env` itself and needs the demo. `test/agents/10_setup.sql` creates the test users. The script then creates short-lived tokens, runs the agent, API surface and `road-cli` tests in `test/agents/`, and runs the browser tests for the agent page, the todo page and the application shell. `test/agents/90_cleanup.sql` removes the test users when the script exits.
+
+### 8.3 Skill Acceptance Test
+
+`bin/run-skill-acceptance.sh --env dev` starts a Claude Code session that uses the generated skill to work with todos, and checks the result through the API. Each run uses a paid model session, so it is not part of the sequence in Section 6.

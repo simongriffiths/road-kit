@@ -15,6 +15,7 @@ It must provide:
 - Strict propagation of SQLcl exit codes
 - Environment-to-connection resolution
 - Two log levels: `normal` and `debug`
+- A query mode for reading values
 
 It is intended to be used by developers, Codex, and CI/CD automation.
 
@@ -28,6 +29,8 @@ It is intended to be used by developers, Codex, and CI/CD automation.
 - Resolving the target environment to a SQLcl connection name
 - Creating run log files
 - Invoking SQLcl in a consistent way
+- Checking the connection against the connection map before use
+- Recompiling the schema and failing the run if any object is invalid
 - Ensuring SQL and OS errors return non-zero
 - Returning the final process exit code to the caller
 
@@ -45,8 +48,11 @@ It is intended to be used by developers, Codex, and CI/CD automation.
 ## 3. Command-Line Interface
 
 ```bash
-run-sql.sh --env <env> --script <file.sql> [--log-level normal|debug]
+bin/run-sql.sh --env <env> --script <file.sql> [--log-level normal|debug]
+bin/run-sql.sh --query (--env <env> | --connection <saved connection>) [--script <file.sql>] [--allow-errors] [-- <args>]
 ```
+
+Sections 3.1 to 3.3 describe a normal run. Section 3.4 describes query mode.
 
 ### 3.1 Required Arguments
 
@@ -54,12 +60,12 @@ run-sql.sh --env <env> --script <file.sql> [--log-level normal|debug]
 Logical environment name.
 
 `--script <file.sql>`  
-Path to the SQL script to execute, relative to project root.
+Path to the SQL script to execute, absolute or relative to project root.
 
 ### 3.2 Optional Arguments
 
 `--log-level normal|debug`  
-Controls console verbosity and SQLcl session verbosity.  
+Controls whether SQLcl output is also shown on the console.  
 Default: `normal`
 
 ### 3.3 Invalid Usage
@@ -68,6 +74,23 @@ If required arguments are missing, unknown options are supplied, or values are i
 
 - Print usage to stderr
 - Exit with code 2
+
+### 3.4 Query Mode
+
+`--query` runs a script or short statement and returns its output to the caller. Use it to read a value, or for a short statement in a shell script. Use a normal run for a script that changes the database, because query mode writes no log and no run history.
+
+```bash
+bin/run-sql.sh --query --env dev <<'SQL'
+select health_api.get_status from dual;
+SQL
+```
+
+- The SQL comes from standard input, or from the file named by `--script`.
+- `--env` names an environment in the connection map. `--connection` names a saved connection, which must also be in the map.
+- Values after `--` become `&1`, `&2` and so on. A value cannot contain a double quote or a line break.
+- Query output goes to stdout. Connection messages go to stderr.
+- The connection guard (Section 5.1) and the failure rules (Section 9) apply. Query mode does not recompile the schema or check for invalid objects.
+- `--allow-errors` continues after SQL errors. A failed connection still fails the run.
 
 ---
 
@@ -90,18 +113,31 @@ The script must not accept raw connection strings.
 
 It must resolve logical environments to stored SQLcl saved connections.
 
-Mapping (isolated in one section for easy refactoring):
+The mapping is in `config/connections.conf`, which is not in git. `config/connections.conf.example` is a template:
 
 ```
-dev   -> app_dev
-test  -> app_test
-prod  -> app_prod
+dev=app_dev
+test=app_test
+prod=app_prod
 ```
 
-If the environment is unknown, the script must:
+The environment variable `SQL_RUNNER_CONFIG` can name a different file. The keys `protected` and `expect_db` are settings and cannot be used as environment names.
+
+If the file is missing, or the environment is unknown or has no connection, the script must:
 
 - Print a clear error to stderr
 - Exit with code 2
+
+### 5.1 Connection Guard
+
+`bin/sql/guard.sh` checks the connection before SQLcl starts. `bin/sql/connect.sql` runs the same check before each connect in the session. The guard refuses:
+
+- a connection that is not in the map
+- a protected connection, unless the environment variable `ALLOW_PROD_SQL` is `yes`
+
+A connection is protected when its environment is named `prod` or starts with `prod_`, or when the map contains `protected=yes`.
+
+When the map contains `expect_db=<database name>`, `bin/sql/connect.sql` compares it with the database that was reached, and raises ORA-20992 if they differ. The guard prints a warning when the setting is absent.
 
 ---
 
@@ -110,18 +146,22 @@ If the environment is unknown, the script must:
 Before attempting execution, the script must verify in this order:
 
 1. Required arguments are present and valid
-2. Log parent directory exists or can be created
+2. The connection map exists and contains the environment
 3. The target SQL script exists and is a regular file
 4. `$SQLCL_BIN` is available on PATH (`command -v`)
+5. The log directory and `tmp/` exist or can be created
+6. The connection guard accepts the connection
 
 If any check fails:
 
 | Condition | Exit Code |
 |---|---|
 | Invalid arguments | 2 |
-| Log directory creation failure | 2 |
+| Missing connection map or unknown environment | 2 |
 | Missing or invalid script | 2 |
 | SQLcl binary not found | 127 |
+| Log directory creation failure | 2 |
+| Connection refused by the guard | 2 |
 
 All errors must print a clear message to stderr. No SQLcl invocation must occur if any precondition fails.
 
@@ -140,13 +180,15 @@ logs/<env>/runs/<timestamp>_<script_base>_<pid>.log
 Example:
 
 ```
-logs/dev/runs/20260418_131455_customer_summary_v.create_12345.log
+logs/dev/runs/20260418_131455_customer_summary_v_create_12345.log
 ```
 
 Where:
 - `<timestamp>` = `YYYYMMDD_HHMMSS`
-- `<script_base>` = `basename` of script path, `.sql` extension stripped
-- `<pid>` = `$$` (shell PID, guarantees collision-free filenames under parallel CI execution)
+- `<script_base>` = `basename` of script path, `.sql` extension stripped, with every character other than a letter, digit or `_` replaced by `_`
+- `<pid>` = `$$` (shell PID, which keeps the names of parallel runs different)
+
+The file name without `.log` is the run id. The runner exports it to the session as `SQL_RUNNER_RUN_ID`. The deploy record uses it (`sql-runner-framework-spec-v2.md` Section 6.2).
 
 ### 7.2 Log Directory Creation
 
@@ -164,11 +206,22 @@ Required markers:
 
 ```
 [INFO] START
+[INFO] RUN_ID=<run id>
 [INFO] ENV=<env>
 [INFO] CONNECTION=<connection_name>
-[INFO] SCRIPT=<script_path>
+[INFO] SCRIPT=<path as given>
+[INFO] SCRIPT_PATH=<absolute path>
+[INFO] SCRIPT_SHA256=<hash>
+[INFO] GIT_COMMIT=<short hash>
+[INFO] GIT_DIRTY=true|false
 [INFO] LOG_LEVEL=<level>
 [INFO] TIMESTAMP=<timestamp>
+[INFO] LOG_FILE=<path>
+[ACTION]
+<SQLcl output>
+[OUTCOME]
+STATUS=SUCCESS|FAILURE
+SQLCL_EXIT=<code>
 [INFO] SQLCL_EXIT=<code>
 [INFO] END
 ```
@@ -186,13 +239,16 @@ Console output is concise. The runner prints lifecycle messages via `echo`:
 - Script path
 - Log file path
 - Final success or failure
+- On failure, the failed step, the first error and the log path
 - Final exit code
+
+The failed step is known only when the script marks its steps with `bin/sql/log.sql`, as the deploy scripts do.
 
 SQLcl output is written to the log file only — not to the console in normal mode.
 
 **debug**
 
-Console output additionally includes full SQLcl output via `tee`. Internal runner details and resolved paths may also be printed.
+Console output additionally includes full SQLcl output via `tee`.
 
 ---
 
@@ -200,37 +256,38 @@ Console output additionally includes full SQLcl output via `tee`. Internal runne
 
 ### 8.1 Invocation Pattern
 
-SQLcl must be driven via a here-doc to ensure the session settings and error handling are injected before the target script runs:
+The runner starts SQLcl in the project root without a connection, and drives it with a here-doc. Every run is one session:
 
 ```bash
-"${SQLCL_BIN}" -name "${CONNECTION}" 2>&1 <<EOF | tee "${LOG_FILE}"
-whenever oserror exit failure rollback
-whenever sqlerror exit sql.sqlcode rollback
-set feedback on
-set timing on
-set serveroutput on size unlimited
-set define off
-set sqlblanklines on
-${ECHO_SETTING}
-@${SCRIPT}
+"${SQLCL_BIN}" /nolog 2>&1 <<EOF
+@bin/sql/session
+@bin/sql/connect ${CONNECTION}
+@bin/sql/compile_schema
+@bin/sql/check_invalid WARN
+@${SCRIPT_PATH}
+@bin/sql/compile_schema
+@bin/sql/check_invalid FAIL
 exit success
 EOF
-SQLCL_EXIT=$?
 ```
 
-Where `ECHO_SETTING` is:
-- `set echo on` in debug mode
-- `set echo off` in normal mode
+| Script | What it does |
+|---|---|
+| `session.sql` | Sets `whenever oserror` and `whenever sqlerror` to `exit failure rollback`, `feedback on`, `timing on`, `serveroutput off`, `define off` and `sqlblanklines on` |
+| `connect.sql` | Runs the guard, connects, checks `expect_db` and disables parallel DML for the session |
+| `compile_schema.sql` | Recompiles the schema |
+| `check_invalid.sql WARN` | Lists objects that are invalid before the script runs |
+| `check_invalid.sql FAIL` | Raises ORA-20990 if any object is invalid, including one that was invalid before the run |
+
+A script that prints with `dbms_output` turns `serveroutput` on itself.
 
 ### 8.2 stderr Handling
 
-stderr must be merged into stdout before the pipe (`2>&1`) so that all output — including connection errors and OS-level failures — is captured in the log.
+stderr must be merged into stdout before the pipe (`2>&1`) so that all output, including connection errors and OS-level failures, is captured in the log.
 
 ### 8.3 Exit Code Capture
 
-`SQLCL_EXIT=$?` must be assigned immediately after the here-doc closes, before any other shell command executes.
-
-`set -o pipefail` must be set at the top of the script to ensure the exit code of the pipeline reflects SQLcl's exit code, not `tee`'s.
+The output of the session is piped to `tee`. The runner reads SQLcl's exit code from `PIPESTATUS[0]` immediately after the pipeline, before any other shell command executes.
 
 ### 8.4 tee Behaviour by Log Level
 
@@ -240,33 +297,36 @@ stderr must be merged into stdout before the pipe (`2>&1`) so that all output �
 
 ### 8.5 set define off
 
-`set define off` is injected unconditionally. This is a framework constraint. Scripts must not rely on SQLcl substitution variables (`&var`). Any script that genuinely requires substitution variable behaviour must explicitly include `set define on` at its own top.
+`session.sql` sets `set define off` for every normal run. Scripts must not rely on SQLcl substitution variables (`&var`). Any script that genuinely requires substitution variable behaviour must explicitly include `set define on` at its own top.
 
 ---
 
 ## 9. Exit Code Semantics
 
-The runner must preserve the final SQLcl exit status without modification.
+The runner returns a non-zero SQLcl exit status unchanged. When SQLcl returns 0 but the log contains an error, the runner returns 1.
 
 | Condition | Exit Code |
 |---|---|
 | Success | 0 |
-| SQL/PLSQL error | SQLCODE (from `exit sql.sqlcode`) |
+| SQL/PLSQL error | non-zero (from `exit failure`) |
+| Invalid object in the schema after the run | non-zero |
+| Error in the output while SQLcl returned 0 | 1 |
 | OS error | non-zero |
 | Invalid arguments | 2 |
 | Missing script | 2 |
-| Unknown environment | 2 |
+| Missing connection map or unknown environment | 2 |
+| Connection refused by the guard before SQLcl starts | 2 |
 | Log directory creation failure | 2 |
 | SQLcl binary not found | 127 |
 | Saved connection failure | non-zero (treated as SQL/OS error) |
 
 Rules:
 
-- Runner must return SQLcl exit code unchanged
-- `set -o pipefail` ensures the pipe does not swallow SQLcl's exit code
+- The exit code does not carry the Oracle error number. An exit code keeps only the low 8 bits, so `exit sql.sqlcode` returns 0 for an error whose number is a multiple of 256, such as ORA-01536. Read the error in the log
+- `PIPESTATUS[0]` gives SQLcl's exit code and not `tee`'s
 - No "success with warnings" mode
 - No mode where a non-zero SQLcl result is reported as success
-- If SQLcl reports SQL*Plus-style session errors such as `SP2-` messages or `Unknown connection` while still returning `0`, the runner must treat the run as failed and return non-zero
+- The runner treats a run as failed if SQLcl returns 0 and a line of the log starts with an `ORA-`, `PLS-` or `SP2-` error, `Unknown connection`, `Unknown Command`, or a guard or connection failure message
 
 ---
 
@@ -274,7 +334,7 @@ Rules:
 
 If the named saved connection does not exist or the connection attempt fails:
 
-- SQLcl will raise an error caught by `whenever oserror` or `whenever sqlerror`
+- `bin/sql/connect.sql` prints `[ERROR] CONNECT FAILED` and ends the session with a failure
 - The runner will receive a non-zero exit code
 - The error output will be captured in the log
 - The runner will report failure with the SQLcl exit code
@@ -288,7 +348,7 @@ Saved SQLcl connections are a prerequisite. The runner does not create or valida
 
 The runner executes exactly one target script per invocation.
 
-It does not inspect the contents of the script beyond existence checks.
+It does not inspect the contents of the script beyond recording its SHA-256. It does check the state of the schema before and after the script (Section 8.1).
 
 The runner may execute:
 
@@ -309,7 +369,7 @@ The runner must not:
 
 The runner must use named SQLcl CONNMGR connections only.
 
-Debug output must not expose secrets. If `set echo on` is active, scripts that print sensitive values are responsible for suppressing them.
+Output is written to the log in both modes. A script that handles a sensitive value must not print it. If a statement that contains the value could fail, use query mode, which writes no log, because SQLcl prints a failing statement.
 
 ---
 
@@ -319,7 +379,7 @@ Version 1 assumes:
 
 - Unix-like shell environment
 - Bash available
-- `set -o pipefail` supported (bash 3.1+)
+- `set -o pipefail` and `PIPESTATUS` supported (bash 3.1+)
 - SQLcl installed and resolvable via `$SQLCL_BIN`
 - Writable local filesystem for logs
 
@@ -342,21 +402,24 @@ These are the minimum observability requirements and are satisfied by the log co
 
 ---
 
-## 15. Recommended Internal Structure
+## 15. Internal Structure
+
+`bin/run-sql.sh` works in this order:
 
 ```
-1.  set -euo pipefail
-2.  Configuration block (SQLCL_BIN etc.)
-3.  usage()
-4.  Argument parsing
-5.  Validation (arguments, log-level values)
-6.  Environment resolution
-7.  Precondition checks (log dir, script exists, SQLCL_BIN available)
-8.  Log path construction (timestamp, basename, PID)
-9.  SQLcl settings preparation (ECHO_SETTING)
-10. SQLcl invocation (here-doc + tee)
-11. SQLCL_EXIT=$? capture
-12. Final summary echo and exit $SQLCL_EXIT
+1.  set -euo pipefail, configuration, usage()
+2.  Hand over to bin/sql/query.sh when --query is given
+3.  Argument parsing and validation
+4.  Environment resolution from the connection map
+5.  Checks that the script and SQLcl exist
+6.  Run id and log path; log directory and tmp/ created
+7.  Connection guard
+8.  Log header
+9.  SQLcl session (here-doc and tee)
+10. Exit code from PIPESTATUS[0], then the search for errors in the log
+11. Outcome written to the log and the console
+12. Run indexed in .codex/db-history.sqlite when sqlite3 is installed
+13. Exit with the result
 ```
 
 ---
@@ -373,11 +436,11 @@ Expected outcome:
 
 1. Arguments validated
 2. `dev` resolved to `app_dev`
-3. Log directory created if needed
-4. Script existence confirmed
-5. `$SQLCL_BIN` confirmed on PATH
-6. Log path constructed: `logs/dev/runs/20260418_131455_customer_summary_v.create_12345.log`
-7. SQLcl invoked via here-doc
+3. Script existence confirmed
+4. `$SQLCL_BIN` confirmed on PATH
+5. Log directory created if needed, with the log path `logs/dev/runs/20260418_131455_customer_summary_v_create_12345.log`
+6. Connection accepted by the guard
+7. SQLcl session run: connect, recompile, script, recompile, check for invalid objects
 8. `SQLCL_EXIT=0` captured
 9. Concise success summary printed to console
 10. Exit 0
@@ -392,7 +455,7 @@ Suppose script fails with ORA-00942.
 
 Expected outcome:
 
-1. SQLcl exits non-zero via `whenever sqlerror exit sql.sqlcode rollback`
+1. SQLcl exits non-zero via `whenever sqlerror exit failure rollback`
 2. Full output captured in log including ORA- error
 3. `SQLCL_EXIT=<non_zero>` captured
 4. `[INFO] SQLCL_EXIT=<non_zero>` written to log
@@ -409,10 +472,11 @@ Expected outcome:
 - It resolves logical environments to named SQLcl saved connections
 - It writes logs to `logs/<env>/runs/<timestamp>_<script_base>_<pid>.log`
 - It supports `normal` and `debug` log levels
-- It enforces `WHENEVER SQLERROR` and `WHENEVER OSERROR` via here-doc injection
-- It uses `set -o pipefail` to ensure accurate exit code capture through `tee`
-- It captures `SQLCL_EXIT=$?` immediately after here-doc closes
-- It returns the exact SQLcl exit code on execution failure
+- It sets `WHENEVER SQLERROR` and `WHENEVER OSERROR` before the target script runs
+- It takes the exit code from `PIPESTATUS[0]` immediately after the pipeline
+- It returns a non-zero SQLcl exit code unchanged
+- It fails a run that leaves an invalid object, or whose log contains an error
+- It refuses a protected connection, or one that is not in the connection map
 - It never reports success on a non-zero SQLcl result
 - It exposes enough information for offline diagnosis (Section 7.3)
 - It never embeds or prints credentials
@@ -425,7 +489,6 @@ Expected outcome:
 - Expected-failure mode
 - Retries for transient connection failures
 - Multi-script execution in one call
-- External config file for environment mapping
 - Artifact metadata awareness
 - Structured parsing of `[PASS]`/`[FAIL]` markers
 - `bin/setup-connections.sh` for CONNMGR provisioning
@@ -434,4 +497,4 @@ Expected outcome:
 
 ## 19. Minimal Behaviour Summary
 
-`run-sql.sh` is a strict SQLcl wrapper that executes one script against one named environment, writes a timestamped collision-free log, and returns the true success or failure status without ambiguity.
+`run-sql.sh` is a strict SQLcl wrapper that executes one script against one named environment, checks the schema for invalid objects, writes a log for the run, and returns zero only when the run succeeded. Its query mode reads values without writing a log.

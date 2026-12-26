@@ -1,12 +1,14 @@
 # CI/CD Pipeline
 **Version:** 1.0  
-**Status:** Approved
+**Status:** Approved as a design. `bin/pipeline.sh` is not implemented, and the stages are run by hand (Section 5.1)
 
 ---
 
 ## 1. Purpose
 
-This document defines the deployment pipeline for applications built on this framework. It covers environment promotion rules, test gates, and the deployment sequence for both database objects and React applications. The pipeline is agent-driven in v1 with no external CI platform dependency, but is designed to be adoptable by GitHub Actions or OCI DevOps without structural changes.
+This document defines the deployment pipeline for applications built on this framework. It covers environment promotion rules, test gates, and the deployment sequence for both database objects and React applications. The design has no dependency on an external CI platform, and GitHub Actions or OCI DevOps could run the same steps.
+
+The commands in Section 4 exist unless the section says otherwise. A developer or an agent runs them in order. The automatic promotion, the entry point script and the pipeline log in Sections 4.9, 5 and 8 are a design that no code implements.
 
 ---
 
@@ -50,9 +52,9 @@ Each environment maps to:
 │  TEST                                   │
 │  3. Deploy test utilities               │
 │  4. Run SQL smoke tests                 │
-│  5. Run SQL contract tests              │
+│  5. Run PL/SQL and contract tests       │
 │  6. Run HTTP endpoint tests             │
-│  7. Run React component tests           │
+│  7. Run browser and agent tests         │
 └─────────────────────┬───────────────────┘
                       │
 ┌─────────────────────▼───────────────────┐
@@ -65,10 +67,22 @@ Each environment maps to:
 ### 4.2 Stage 1 — Deploy Database Objects
 
 ```bash
-run-sql.sh --env <env> --script deploy/create/00_full.sql
+bin/run-sql.sh --env <env> --script deploy/create/00_full.sql
 ```
 
-On first deploy this creates all objects. On subsequent deploys, drop scripts must be run first (or objects must be created with `create or replace` where supported).
+Run a full deploy only through `bin/run-sql.sh`. The last step writes a row to `road_deploys` with the commit that was deployed, and it fails without the run id that the runner sets. `sql-runner-framework-spec-v2.md` Sections 6 and 6.2 give the order of the scripts and the content of the row.
+
+Before the deploy, render the files for the target environment with `bin/render-auth-config.sh --env <env>`. A first deploy to an empty schema has more steps, which `local-dev-environment-v1.md` Section 9.2 lists.
+
+The same script runs on an empty schema and on one that already has the objects. It replaces packages and views, and it leaves existing tables unchanged. A change to an existing table needs its own `ALTER TABLE` script, run before the full deploy.
+
+If the application's contract has changed, load it after the full deploy:
+
+```bash
+bin/run-sql.sh --env <env> --script deploy/create/generated/96_contract.sql
+```
+
+`deploy/create/97_demo.sql` installs the optional demo and loads the contract itself. The full deploy runs neither script.
 
 ### 4.3 Stage 2 — Deploy React App
 
@@ -90,7 +104,7 @@ Environment mapping for the UI build:
 run-sql.sh --env <env> --script deploy/test/00_test_setup.sql
 ```
 
-Deploys `assert_true` and any other test-only utilities. Must not run in prod (see Section 6).
+A place for objects that only tests need. In road-kit the script creates nothing, so this stage can be left out until an application adds such objects. Must not run in prod (see Section 6).
 
 ### 4.5 Stage 4 — SQL Smoke Tests
 
@@ -98,15 +112,16 @@ Deploys `assert_true` and any other test-only utilities. Must not run in prod (s
 run-sql.sh --env <env> --script test/smoke/00_smoke.sql
 ```
 
-Fast post-deploy sanity checks. Must complete in under 30 seconds.
+Fast post-deploy check that calls the health package. The target is under 30 seconds, which nothing measures.
 
-### 4.6 Stage 5 — SQL Contract Tests
+### 4.6 Stage 5 — PL/SQL and Contract Tests
 
 ```bash
-run-sql.sh --env <env> --script test/contract/00_contract.sql
+bin/run-sql.sh --env <env> --script test/plsql/run-framework-tests.sql
+node test/contract/check-contract-coverage.mjs --env <env>
 ```
 
-Behavioural assertions against packages and views.
+The first command runs the PL/SQL test packages. It needs the demo. The second checks that the deployed ORDS routes and the contract agree.
 
 ### 4.7 Stage 6 — HTTP Endpoint Tests
 
@@ -116,15 +131,20 @@ bin/run-endpoint-tests.sh --env <env>
 
 Verifies ORDS wiring, HTTP status codes, and response shapes.
 
-### 4.8 Stage 7 — React Component Tests
+### 4.8 Stage 7 — Browser and Agent Tests
 
 ```bash
-cd <app_name> && npm run test:ci
+bin/run-browser-smoke.sh --env <env>
+bin/run-agent-tests.sh --env <env>
 ```
 
-Runs Vitest component tests. Does not require ADB connectivity.
+These run Playwright tests against the deployed application, and the agent tests over HTTP. Start the browser tests only after the endpoint tests have finished, because the endpoint tests turn password sign-in off for a short time.
+
+React component tests with Vitest are not present in road-kit. `automated-testing-strategy-v1.md` Section 5 describes the design, and Section 6 gives the order of all the suites.
 
 ### 4.9 Stage 8 — Promotion
+
+This section is a design. Today, promotion means running stages 1 to 7 by hand against the next environment.
 
 **dev → test (automatic)**
 
@@ -146,7 +166,7 @@ Prod deployment only proceeds when explicitly invoked. It runs stages 1–2 only
 
 ## 5. Pipeline Entry Point
 
-The pipeline is driven by a single script:
+The design has a single script that drives the pipeline:
 
 ```bash
 bin/pipeline.sh --env <env> --app <app_name>
@@ -169,6 +189,10 @@ Behaviour:
 logs/<env>/runs/<timestamp>_pipeline_<app>_<pid>.log
 ```
 
+### 5.1 Implementation Status
+
+`bin/pipeline.sh` exists, but it only prints its usage and the message `bin/pipeline.sh is scaffolded but not implemented yet.`, and exits with code 1. Run the commands in Section 4 by hand, in order, and stop at the first one that returns a non-zero exit code.
+
 ---
 
 ## 6. Environment-Specific Rules
@@ -180,23 +204,29 @@ The following must never run against prod:
 - `deploy/test/00_test_setup.sql` — test utilities must not exist in prod
 - Any script under `test/`
 - `bin/run-endpoint-tests.sh`
-- `npm run test:ci`
+- `bin/run-browser-smoke.sh`
+- `bin/run-agent-tests.sh`
 
-`bin/pipeline.sh` enforces this — when `--env prod` is specified, test stages are skipped unconditionally.
+This is a convention for whoever runs the commands. The endpoint and browser scripts accept `--env prod`. The one check in place is the connection guard in `bin/run-sql.sh`, which refuses a production connection unless `ALLOW_PROD_SQL=yes` is set. The design for `bin/pipeline.sh` skips the test stages when `--env prod` is specified.
 
 ### 6.2 Teardown
 
 Teardown is never part of an automated pipeline run. It must always be invoked manually:
 
 ```bash
-run-sql.sh --env <env> --script deploy/drop/00_full.sql
+bin/run-sql.sh --env <env> --script deploy/drop/97_demo.sql   # only if the demo is installed
+bin/run-sql.sh --env <env> --script deploy/drop/00_full.sql
 ```
 
-Teardown is available for dev and test only. There is no automated teardown for prod.
+Drop the demo first. Otherwise its remaining objects become invalid, and the runner fails the run.
+
+Use teardown for dev and test only. It deletes all data in the schema. No separate rule in the drop scripts prevents a run against prod: only the connection guard does (Section 6.1).
 
 ---
 
 ## 7. Failure Handling
+
+The table describes the design. When the stages are run by hand, the person or agent running them applies the same rules.
 
 | Failure Point | Behaviour |
 |---|---|
@@ -205,19 +235,19 @@ Teardown is available for dev and test only. There is no automated teardown for 
 | Any test stage fails | Pipeline halts, no promotion attempted |
 | Prod promotion invoked without prior test pass | Not enforced in v1 — agent responsibility |
 
-All failures are logged to the pipeline log file. The agent must treat any non-zero pipeline exit as a hard failure requiring investigation before retry.
+Each command that runs SQL through a normal run writes its own log under `logs/<env>/runs/`, as do the endpoint and browser suites. The agent must treat any non-zero exit as a hard failure requiring investigation before retry.
 
 ---
 
 ## 8. Pipeline Log
 
-Each pipeline run produces a top-level log at:
+This log is part of the design and is not written today. Each pipeline run would produce a top-level log at:
 
 ```
 logs/<env>/runs/<timestamp>_pipeline_<app>_<pid>.log
 ```
 
-This log contains:
+This log would contain:
 
 ```
 [PIPELINE] START
@@ -231,12 +261,13 @@ This log contains:
 [PIPELINE] END
 ```
 
-Individual stage logs (from `run-sql.sh`, endpoint tests, etc.) are written to their own files as normal and referenced from the pipeline log.
+Individual stage logs (from `run-sql.sh`, endpoint tests, etc.) are written to their own files, and the pipeline log would refer to them.
 
 ---
 
 ## 9. Future Extensions (Not in v1)
 
+- Implementation of `bin/pipeline.sh`
 - External CI platform integration (GitHub Actions, OCI DevOps)
 - Automated prod promotion with approval workflow (pull request gate, Slack approval)
 - Rollback on failed prod deployment

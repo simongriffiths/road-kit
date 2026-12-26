@@ -1,5 +1,5 @@
 # ORDS Security Configuration
-**Version:** 1.0  
+**Version:** 1.2  
 **Status:** Draft
 
 ---
@@ -114,6 +114,25 @@ The ROAD default is:
 - the token carries the same privilege name in `scope` or `scp`
 - ORDS allows access only if token validation succeeds and the required privilege is satisfied
 
+Under the scaffold profile, a principal's scope is the list of their permissions whose names are also the names of ORDS privileges (`road_ctx_pkg.effective_ords_scope`). Each ORDS privilege therefore needs:
+
+- a row in `road_permissions` with exactly the same name
+- that permission attached to every role whose holders must reach the endpoint
+
+If either is missing, ORDS answers `401` even though the principal may hold the permission that the package checks. The deploy does not check for this.
+
+`road.admin.rw` is an example. It is the ORDS privilege on `/api/v1/admin/*`. The admin packages then check a specific permission, such as `road.role.grant`. A role that holds `road.role.grant` without `road.admin.rw` cannot reach the endpoint, so the seeded roles `road.system_admin` and `road.user_admin` hold both. Any role you make for administrators also needs `road.admin.rw`.
+
+road-kit defines these privileges:
+
+| Privilege | Paths |
+|---|---|
+| `road.admin.rw` | `/api/v1/admin/*` |
+| `road.agents.rw` | `/api/v1/agents/*` |
+| `road.passkey.self_serve` | `/api/v1/passkeys/*` |
+| `session.me.read` | `/api/v1/session/me/*` |
+| `todo.rw` (demo) | `/api/v1/todos/*` |
+
 ### 6.3 Role-Based Variant
 
 Where role-based JWT profiles are used:
@@ -148,11 +167,21 @@ Typical public endpoints:
 - login endpoints
 - JWKS endpoints
 - selected health or bootstrap endpoints where intentionally public
+
+road-kit's public endpoints are:
+
+- `/jwt-auth/*`: login, JWKS, the list of sign-in methods, passkey sign-in, setup links and the page about emails. They exist under the scaffold profile only (`authentication-spec-v1.md` section 11.5.2)
+- `POST /api-auth/tokens`, where an agent exchanges an API key for a token. The key is the credential
+- `GET /api/v1/health/`
+- `GET /api/v1/contract/`, because a consumer reads the contract before it has a token
+- the files of the user interface, under the UI base path
 - the deploy upload route `POST /deploy/ui/{app}`, which has no ORDS privilege but accepts nothing without a one-time token minted through SQLcl (`file-upload-and-ui-delivery-spec-v1.md` section 7.4)
+
+A new public module must also be added to the list in `bin/check-handler-coverage.sh`, with the reason. The check treats every other module as protected.
 
 ### 7.3 Handler Responsibility
 
-ORDS handlers must assume ORDS has already applied the correct security gate. Handlers must not parse tokens or decide whether the request is authenticated.
+ORDS handlers must assume ORDS has already applied the correct security gate. Handlers must not parse tokens. Each protected handler calls `road_ctx_pkg.begin_request(:current_user)` to establish the session context, and answers `401` if it returns false (`database-session-context-v1.md` section 9.1).
 
 ### 7.4 Status Expectations
 
@@ -160,6 +189,8 @@ At the ORDS security boundary:
 
 - invalid or missing authentication yields `401`
 - valid authentication without sufficient ORDS privilege/scope also yields `401` in the v1 ORDS-first profile
+
+After ORDS has admitted the request, the application answers `403` when the principal lacks the permission that the action needs. The check is `road_ctx_pkg.require_permission`. See `authentication-spec-v1.md` section 4.3.
 
 ---
 
@@ -181,9 +212,11 @@ Some deployments use pool-level JWT settings instead of schema-level profiles.
 
 If pool-level JWT trust is configured, ROAD must treat it as the active source of truth. Schema-level assumptions must not silently override or conflict with pool-level configuration.
 
+road-kit supports schema-level trust only. `road_ctx_pkg.begin_request` reads the issuer from the schema's JWT profile, and refuses every request if there is none.
+
 ### 8.5 One Active Schema-Level Profile
 
-Only one schema-level JWT trust profile is assumed per schema in v1.
+Only one schema-level JWT trust profile is assumed per schema in v1. A schema therefore trusts one issuer at a time.
 
 ---
 
@@ -234,6 +267,8 @@ This profile requires:
 - correct JWKS URL
 - explicit privilege / scope alignment
 
+`bin/render-auth-config.sh` works out these values from `ROAD_AUTH0_DOMAIN` and `ROAD_AUTH0_AUDIENCE` when `AUTH_PROFILE=external_oidc`. The deploy sets an allowed skew of 30 seconds and an allowed age of 86,400 seconds. The allowed age must be at least the provider's access-token lifetime, or ORDS refuses tokens that have not expired.
+
 ### 10.4 Common Failure Modes
 
 Typical problems include:
@@ -250,7 +285,7 @@ Typical problems include:
 
 ### 11.1 Model
 
-ORDS issues and validates the token through its native OAuth model.
+ORDS issues and validates the token through its native OAuth model. road-kit does not build this profile (`authentication-spec-v1.md` section 10).
 
 ### 11.2 OAuth Clients
 
@@ -258,14 +293,14 @@ OAuth clients must be registered as code or through an explicit administrative p
 
 ### 11.3 Grant Types
 
-Supported grant types depend on the application use case, but the framework source prototype demonstrates:
+Supported grant types depend on the application use case. They include:
 
 - `client_credentials`
 - `authorization_code`
 
 ### 11.4 Legacy API Caution
 
-The source prototype uses older `OAUTH` package examples. ROAD examples should prefer current ORDS-supported security APIs when formalising this profile.
+Older ORDS examples use the `OAUTH` package. ROAD examples should use the security APIs that ORDS currently supports.
 
 ---
 
@@ -320,6 +355,8 @@ Security drop scripts must:
 
 Environment-specific details such as issuer, audience, JWKS URL, and ORDS URL base paths must be externalised through placeholders or deployment-time configuration.
 
+`bin/render-auth-config.sh` does this for the profile named in `AUTH_PROFILE`, which has no default (`authentication-spec-v1.md` section 8.1). It also sets the origins that every ORDS module allows. They come from `ORIGINS_ALLOWED`, or from `ROAD_ORDS_HOST` if that is not set. If neither is set, which is possible only under `external_oidc`, ORDS accepts any origin and the script prints a warning.
+
 ---
 
 ## 14. Testing Requirements
@@ -331,6 +368,7 @@ At minimum, ORDS security configuration must be validated with tests covering:
 | Protected endpoint without token | 401 |
 | Protected endpoint with valid token | 200 |
 | Valid token with wrong scope or missing privilege | 401 in the v1 ORDS-first profile |
+| Valid token and scope, but the principal lacks the permission the action needs | 403 |
 | Wrong issuer / audience / signature | 401 |
 | Public login endpoint reachable where intended | 200 or profile-specific success |
 | Public JWKS endpoint reachable where intended | 200 |
@@ -354,3 +392,4 @@ Where key rotation is supported, tests should also verify post-rotation behaviou
 |---|---|---|
 | 1.0 | 2026-04-21 | Initial draft based on external OIDC, ORDS OAuth, and ORDS local JWT scaffold source implementations |
 | 1.1 | 2026-12-03 | Section 7.2 lists the token-protected deploy upload route |
+| 1.2 | 2026-12-26 | Section 6.2: a permission for each privilege, and the `road.admin.rw` example. Section 7.2 lists every public endpoint. Application-level 403 (section 7.4). Schema-level trust only (section 8.4). Profile and origin settings (section 13.3) |

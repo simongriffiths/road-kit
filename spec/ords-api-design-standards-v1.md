@@ -1,9 +1,12 @@
 # ORDS API Design Standards
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** Approved
 
-**Changed in 1.1** (`planning/spec-patch-12-business-decisions-and-decision-record.md`, road-atlas
-ledger D-05): governed actions return an outcome with HTTP 200 (section 6.5). A business rule
+**Changed in 1.2** (26 December 2026): added query parameter names (section 3.5) and idempotency keys
+and read tokens (section 6.6). Corrected the method table for governed actions and the error code in
+the section 7.1 example.
+
+**Changed in 1.1:** governed actions return an outcome with HTTP 200 (section 6.5). A business rule
 violation is no longer a 422.
 
 ---
@@ -77,6 +80,13 @@ Where a non-CRUD action is genuinely required, use a noun-based sub-resource rat
 /ords/myapp/api/v1/invoices/{id}/approval        ← POST to approve
 ```
 
+### 3.5 Query Parameters
+
+- Field names follow section 6.4: `snake_case`
+- Do not name a parameter `q`. ORDS reserves it for its own filter syntax. Use another name, such as `query`, which the demo's `GET /todos/` uses for its title search
+
+No script checks parameter names.
+
 ---
 
 ## 4. Versioning
@@ -114,16 +124,16 @@ The ORDS module base path must include the version:
 | Method | Usage |
 |---|---|
 | `GET` | Retrieve a resource or collection. Must be read-only and idempotent. |
-| `POST` | Create a new resource, or trigger an action. Not idempotent. |
+| `POST` | Create a new resource, or trigger an action. A governed `POST` is safe to repeat with the same key (section 6.6). Any other `POST` is not idempotent. |
 | `PUT` | Replace a resource in full. Idempotent. |
 | `PATCH` | Partial update of a resource. |
-| `DELETE` | Remove a resource. Idempotent. |
+| `DELETE` | Remove a resource. Idempotent. A governed `DELETE` replays its outcome for the same key (section 6.6). |
 
 Rules:
 
 - `GET` handlers must never modify data
 - `POST` is acceptable for complex queries that cannot be expressed as a `GET` (e.g. large filter sets), but this must be documented
-- All methods may return a body except `DELETE`, which should return `204 No Content` on success
+- All methods may return a body. A `DELETE` that is not a governed action should return `204 No Content` on success, or 200 when it has a result to report. A governed `DELETE` always returns 200 with an outcome (section 6.5)
 
 ---
 
@@ -208,6 +218,26 @@ A governed action that removes something may use `DELETE` on the record's resour
 - Boolean fields: `true` / `false` (not `Y`/`N` or `1`/`0`)
 - Number fields: unquoted JSON numbers (not strings)
 
+### 6.6 Idempotency Keys and Read Tokens
+
+Every governed action has a key, so a client that loses an answer can send the same proposal again. A repeated key returns the earlier accepted outcome and changes nothing. A rejected proposal does not use up its key, unless the contract says that rejections are replayed too.
+
+| Action | Key | Where it is sent |
+|---|---|---|
+| Creates a record, or does not act on one existing record | A value the client makes up, such as a UUID | `Idempotency-Key` header. A missing key is a 400 |
+| Changes an existing record that has a read token | The principal, the record id and the read token | `read_token` in the JSON body. A missing or malformed token is a 400 |
+
+These are the two forms the demo uses. An action that always leads to the same end state, such as retiring an agent, can use the header and needs no read token (`governed-surface-contract-v1.md` section 7).
+
+Rules for read tokens:
+
+- A view that returns records a governed action can change returns a `read_token` with them
+- The client sends `read_token` in the JSON body for every method, `DELETE` included
+- A token issued before the record last changed is refused with a rejection, `STALE_TOKEN` in the demo, with `retryable: true`. The client reads the record again before it proposes again
+- An accepted change returns a fresh `read_token` in `result`, so the client can make another change without a second read. An accepted delete does not, because there is nothing left to change
+
+The order of checks inside the action is fixed: reject malformed input with a 400, look for an earlier outcome, lock and re-read the record, then test the rules. `demo_todo_api` shows it. The package must follow this order; the handler generator and the contract validator cannot check it.
+
 ---
 
 ## 7. Error Responses
@@ -220,7 +250,7 @@ All application-level errors must return a consistent JSON body with an appropri
 {
   "error": "NOT_FOUND",
   "message": "Customer with id 123 not found",
-  "ora_code": "ORA-20001"
+  "ora_code": "ORA-20004"
 }
 ```
 
@@ -230,7 +260,8 @@ Fields:
 |---|---|---|
 | `error` | Yes | Machine-readable error code, uppercase with underscores |
 | `message` | Yes | Human-readable description safe to display or log |
-| `ora_code` | No | ORA- error code where applicable |
+| `ora_code` | No | ORA- error code, on known errors only. For diagnostics; clients must not parse it |
+| `contract_version` | On a governed surface | Added by `road_surface_api` (`error-handling-contract-v1.md` section 4.5) |
 
 ### 7.2 HTTP Status Code Mapping
 
@@ -255,7 +286,7 @@ Handlers emit errors by calling `owa_util.status_line` to set the HTTP status, t
 - unknown server errors must be mapped through `error_api.handle_unknown`
 - handlers must not concatenate `sqlerrm` or other internal details into the response body
 
-Example handler pattern (see Section 9):
+Example handler pattern (see Section 8):
 
 ```sql
 declare
@@ -370,7 +401,7 @@ exception
 end;
 ```
 
-`road_surface_api.fail` does what 8.2 does with `error_api` and adds the contract version. No rule can live in a handler, because there is nowhere to put one. `node scripts/generate-modules.mjs --check` fails when a generated file was edited by hand, and `test/contract/check-contract-coverage.mjs` fails unless every handler has a contract entry and every entry a handler. Privileges stay hand-written. Public modules and handlers that assemble one answer from several queries (such as `session`) stay hand-written, and the coverage check lists the endpoints outside the surface with a reason.
+`road_surface_api.fail` does what 8.2 does with `error_api`, returns 400 for a body that is not valid JSON, and adds the contract version. No rule can live in a handler, because there is nowhere to put one. `node scripts/generate-modules.mjs --check` fails when a generated file was edited by hand, and `test/contract/check-contract-coverage.mjs` fails unless every handler has a contract entry and every entry a handler. Privileges stay hand-written. Public modules and handlers that assemble one answer from several queries (such as `session`) stay hand-written, and the coverage check lists the endpoints outside the surface with a reason.
 
 ### 8.3 Package Responsibility
 
@@ -439,3 +470,4 @@ Each module owns one resource. If a module grows to cover multiple unrelated res
 - Public UI asset delivery and upload tooling (see `file-upload-and-ui-delivery-spec-v1.md`)
 - ORDS security configuration and privilege management (see `ords-security-configuration-v1.md`)
 - How the React client consumes these endpoints (see `react-project-structure-conventions-v1.md`)
+- The Governed Surface Contract document and how it is loaded (see `governed-surface-contract-v1.md`)

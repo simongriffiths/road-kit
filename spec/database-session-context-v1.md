@@ -1,49 +1,35 @@
 # Database Session Context
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Draft
 
 ---
 
 ## Provenance
 
-*Added 2026-08-17.*
-
-**This spec is not implemented in road-kit or road-cal.** Neither repo contains any application
-`SYS_CONTEXT` namespace, `DBMS_SESSION.SET_CONTEXT` call, ORDS pre-hook, or `DBMS_RLS` policy.
-Identity is passed as a `p_current_user` parameter and reaches only the `/session` endpoint.
-
-The working implementation of this contract is **quorate-zero**, at its `db/02_schema_ddl.sql`
-(checked out at `~/Projects/Quorate`; the repository was renamed from `quorate` on 28 August 2026):
-
-- `CREATE OR REPLACE CONTEXT QT_CTX USING QT_SESSION_PKG` — the namespace is **secured to one
-  package**, so application code cannot spoof identity.
-- `QT_PREHOOK` — resolves the validated JWT `sub` to a user row and sets the context.
-- `QT_VPD_COUNCIL` — a `DBMS_RLS` policy function that returns `'1=0'` when context is unset, so the
-  default is **no rows**. This is §10.3's requirement, implemented.
-
-See `spec/authentication-spec-v1.md` Provenance for the full repo lineage, and
-`planning/identity-and-session-context-design.md` for the adoption design.
+road-kit implements this contract in the package `road_ctx_pkg` and an Oracle application context that only that package can write. Every protected ORDS handler that road-kit ships uses it. road-kit does not include VPD policies (section 12.3).
 
 ---
 
 ## 1. Purpose
 
-This document defines the intended ROAD contract for exposing authenticated request identity to PL/SQL and database policy logic after ORDS has accepted a request.
-
-It describes the target session-context interface for application code, even where the underlying implementation is not yet fully standardised across all supported authentication provider profiles.
+This document defines the ROAD contract for exposing authenticated request identity to PL/SQL and database policy logic after ORDS has accepted a request. It also describes road-kit's implementation of that contract.
 
 ---
 
 ## 2. Status of This Spec
 
-This is a contract-first v1 document.
+The contract is normative, and road-kit implements it.
 
-It defines the target behavioural interface for ROAD, but the current source implementations reviewed for ROAD do not yet provide one complete, standardised session-context solution across all auth profiles.
+| Part | State |
+|---|---|
+| Identity for ORDS requests (section 9.1) | Built, and used by every protected handler |
+| Roles and permissions in the context (section 6) | Built |
+| Creating a principal at first sign-in (section 9.6) | Built, and off by default |
+| Identity for database users (section 9.5) | Function built. The wrapper package is a convention, and road-kit ships none |
+| Principal in the error log (section 11.1) | Not built |
+| VPD (section 12.3) | Not included |
 
-For that reason:
-
-- the contract in this spec is normative
-- the concrete implementation details remain partially open in v1
+Section 13 gives the state for each authentication profile.
 
 ---
 
@@ -61,9 +47,9 @@ For that reason:
 
 This spec covers:
 
-- the target application-context contract for PL/SQL
+- the application-context contract for PL/SQL
 - what business logic should be able to read about the current caller
-- where session-context setup belongs conceptually
+- where and how the session context is set up
 - interaction with error logging and downstream authorisation
 
 This spec does not cover:
@@ -71,7 +57,7 @@ This spec does not cover:
 - token issuance or validation mechanics (see `authentication-spec-v1.md`)
 - ORDS privilege or JWT profile DDL details (see `ords-security-configuration-v1.md`)
 - full VPD policy design
-- user lifecycle and provisioning models
+- user lifecycle, apart from creating a principal at first sign-in (section 9.6)
 
 ---
 
@@ -82,28 +68,32 @@ ROAD applications need more than a binary authenticated/not-authenticated outcom
 After ORDS has accepted a protected request, business PL/SQL commonly needs to know:
 
 - who the caller is
-- what auth profile or issuer authenticated them
-- what scopes or privileges they hold
+- which issuer authenticated them
+- what roles and permissions they hold
 - what audit identity should be recorded
 
-The source implementations reviewed for ROAD demonstrate token issuance and token validation patterns, but they do not yet yield one proven framework-wide standard for propagating that identity into a reusable Oracle session context.
+ORDS validates the token and gives the handler the token's subject in `:current_user`. It does not look up the application's own record of that person or load their permissions. The session context does this once for each request.
 
 ---
 
-## 6. Target ROAD Session-Context Contract
+## 6. ROAD Session-Context Contract
 
-For an authenticated protected request, ROAD business PL/SQL should be able to obtain, at minimum:
+For an authenticated protected request, business PL/SQL can obtain these values from `road_ctx_pkg`:
 
-| Value | Meaning |
-|---|---|
-| principal identifier | Stable caller identity, typically derived from `sub` or equivalent |
-| issuer/profile name | Which auth profile accepted the request |
-| audience/resource id | Intended protected resource identifier |
-| granted scopes or effective privileges | The privileges available to the caller |
-| authenticated flag | Whether a valid ROAD auth context exists |
-| correlation id | Request correlation identifier where available |
+| Value | Function | Meaning |
+|---|---|---|
+| principal identifier | `principal_id` | Key of the caller's row in `road_principals`. Other tables refer to the caller by this value |
+| subject | `subject` | The caller's identifier at the issuer: the token's `sub`, or the database user name |
+| issuer | `issuer` | The issuer that authenticated the caller |
+| roles and permissions | `has_role`, `has_permission` | Whether the caller holds a role or permission |
+| authenticated flag | `is_authenticated` | Whether a context has been established |
 
-For unauthenticated or public requests, the context contract must still behave predictably and return a safe unauthenticated state.
+These values are not in the context:
+
+- **Audience and token scope.** ORDS checks both before the handler runs. `effective_ords_scope` works out the principal's scope from their permissions, and gives the same answer under every profile.
+- **Correlation id.** road-kit does not have one.
+
+When no context is established, the accessors return null, `is_authenticated`, `has_role` and `has_permission` return false, and `require_role` and `require_permission` raise an error. A public request is in this state.
 
 ---
 
@@ -111,18 +101,29 @@ For unauthenticated or public requests, the context contract must still behave p
 
 ### 7.1 Central Accessor Package
 
-ROAD should expose a central accessor package or equivalent utility layer for session context.
-
-Illustrative interface:
+`road_ctx_pkg` is the only interface to the session context:
 
 ```sql
-procedure assert_authenticated;
-function is_authenticated return boolean;
-function get_principal return varchar2;
-function get_issuer return varchar2;
-function get_audience return varchar2;
-function get_scopes return varchar2;
+function  begin_request(p_subject in varchar2, p_issuer in varchar2 default null) return boolean;
+function  begin_database_request return boolean;
+procedure end_request;
+
+function  principal_id     return number;
+function  subject          return varchar2;
+function  issuer           return varchar2;
+function  is_authenticated return boolean;
+
+function  has_role(p_role_name in varchar2) return boolean;
+function  has_permission(p_permission_name in varchar2) return boolean;
+procedure require_role(p_role_name in varchar2);
+procedure require_permission(p_permission_name in varchar2);
+
+function  effective_ords_scope(p_principal_id in number default null) return varchar2;
 ```
+
+`require_role` and `require_permission` raise `road_ctx_pkg.c_forbidden` (`-20403`) when the caller lacks the role or permission. `error_api` maps it to `403 Forbidden`.
+
+Prefer permission checks to role checks. An administrator can then change what a role may do without a code change.
 
 ### 7.2 No Direct JWT Parsing in Business Packages
 
@@ -146,53 +147,104 @@ Depending on the selected auth profile, the effective caller identity may origin
 - externally issued JWT claims validated by ORDS
 - locally issued scaffold JWT claims validated by ORDS
 
-ROAD must present those through one consistent application-facing session-context contract, even if the extraction mechanism differs underneath.
+A database user who connects directly is a further source (section 9.5).
+
+ROAD must present all of these through one application-facing session-context contract. road-kit supports externally issued claims, scaffold claims and database users. It does not support the ORDS-native OAuth context (section 13).
 
 ---
 
-## 9. Context Establishment Strategies
-
-The following are architectural strategies available to ROAD. The exact v1 implementation is not yet standardised.
+## 9. Context Establishment
 
 ### 9.1 ORDS-Provided Request Context
 
-Where ORDS exposes reliable request or authentication metadata to PL/SQL, ROAD may normalise that into the framework session context.
+ORDS supplies the subject of the validated JWT as the implicit bind `:current_user`. ORDS on Autonomous Database has no API that a schema can use to register a pre-hook, so nothing runs automatically before a handler.
 
-**Constraint, confirmed on ADB (added 2026-08-17).** ORDS supplies the validated JWT `sub` as the
-`:current_user` implicit bind automatically. It does **not** automatically fire a schema-level
-pre-hook: per quorate-zero's finding (its `db/02_schema_ddl.sql` §9), ORDS 26.1 on ADB does not expose
-a PL/SQL API for pre-hook registration because `ORDS_METADATA` is locked.
-
-The pre-hook must therefore be **called explicitly at the top of every protected handler**:
+Every protected handler must therefore begin with this call:
 
 ```plsql
-l_ok := QT_PREHOOK(:current_user);
-IF NOT l_ok THEN :status_code := 403; RETURN; END IF;
+if not road_ctx_pkg.begin_request(:current_user) then
+  road_surface_api.unauthorized;   -- answers 401
+  return;
+end if;
 ```
 
-Two consequences ROAD must design for:
+A handler that omits the call could run with the identity that an earlier request left in the pooled connection. Two measures guard against this:
 
-1. Context establishment is **opt-in per handler**. A handler that omits the call runs with whatever
-   context the pooled connection was left holding. The mitigation is §10.3's fail-closed default —
-   a policy or predicate that yields nothing when context is unset — not reviewer discipline.
-2. §9.1 is therefore **partial**, and must be combined with §9.3 (request bootstrap layer). It is not
-   an alternative to it.
+1. `bin/check-handler-coverage.sh` fails if a handler on a protected module does not call `begin_request`. It also requires every PL/SQL handler on a public module to call `road_ctx_pkg.end_request` first, which clears the context. It compares counts in each module file and does not parse the PL/SQL.
+2. An unset context grants nothing (section 6).
 
 ### 9.2 Application Context Package
 
-ROAD may establish an Oracle application context and populate it through a central package before business logic executes.
+`road_ctx_pkg` is the trusted package of the application context (`create context ... using road_ctx_pkg`), so no other code can write identity into it.
+
+Oracle contexts are shared by the whole database. The namespace is therefore `ROAD_CTX_` followed by the schema name, cut to 30 bytes, so that two ROAD applications on one database do not take over each other's context. Code must get the name from `road_ctx_pkg.namespace`.
 
 ### 9.3 Request Bootstrap Layer
 
-ROAD may introduce a request bootstrap step that:
+`begin_request` does the following, in this order:
 
-- reads the effective request identity
-- validates the minimum required fields for business use
-- exposes them through the session-context API
+1. It clears any existing context.
+2. It finds the issuer. Handlers pass only the subject, so the issuer comes from the schema's ORDS JWT profile. ORDS has already checked the token's `iss` against that profile. If the schema has no profile, or more than one, the call fails.
+3. It finds the principal by issuer and subject, and requires the status `ACTIVE`. An unknown subject is refused unless section 9.6 applies.
+4. It loads the principal's roles and permissions into the context. Later checks read the context and not the tables.
+5. It marks the context as established, as the last step.
+
+It returns false on any failure and never raises an error. A change to a principal's roles or status takes effect at their next request.
 
 ### 9.4 Prohibited Pattern
 
 ROAD must not require every package procedure to rediscover or reinterpret request identity independently.
+
+### 9.5 Database Users (spec-patch-14)
+
+An agent or batch process may connect with a database user of its own instead of calling ORDS. `road_ctx_pkg.begin_database_request` establishes the context for it:
+
+- It maps `SESSION_USER` to the principal with the issuer `urn:oracle-db` and that user name as the subject. The caller cannot pass an identity.
+- It refuses `ORDS_PUBLIC_USER` and the schema owner, because REST calls run as those users.
+- It requires an `ACTIVE` principal and never creates one, whatever `auto_provision_principals` says. An administrator adds the principal deliberately.
+- It returns false on refusal, with the context cleared, and never raises an error.
+
+The automated tests cover refusals only. Acceptance of an `ACTIVE` principal has been checked once, by hand.
+
+The database user reaches the application through a wrapper package. road-kit ships no wrapper, so this pattern is a convention that nothing enforces:
+
+```sql
+create or replace package body item_agent_api as
+
+  function claim_item(p_request in json) return json is
+    l_outcome json;
+  begin
+    if not road_ctx_pkg.begin_database_request then
+      raise_application_error(road_ctx_pkg.c_forbidden, 'No principal for this database user');
+    end if;
+    l_outcome := item_api.request_claim(p_request);  -- the function the REST handler calls
+    commit;
+    road_ctx_pkg.end_request;
+    return l_outcome;
+  exception
+    when others then
+      rollback;
+      road_ctx_pkg.end_request;
+      raise;
+  end claim_item;
+
+end item_agent_api;
+```
+
+- The wrapper has definer's rights, which is the default. The database user has `EXECUTE` on the wrapper and no other privilege on the schema.
+- The wrapper calls the same function as the REST handler, so both routes apply the same rules.
+- Each call is one transaction, and only the wrapper commits.
+- A database session never takes on the identity of an end user. A process that acts for no particular person runs as a principal of its own.
+
+road-kit supplies no batch framework. A batch job is application PL/SQL that follows the same pattern.
+
+### 9.6 Creating Principals at First Sign-In
+
+By default an unknown subject is refused, even with a valid token. The `road_config` setting `auto_provision_principals` controls this. It is seeded as `N`, and any value other than `Y` refuses.
+
+With `Y`, `begin_request` creates the principal and grants it the role in `default_principal_role`, which is seeded as `user`. If that role is missing, the principal exists but has no permissions. The new principal is committed in its own transaction, so it stays even if the request then fails.
+
+Set it to `Y` only where everyone the issuer can authenticate may use the application. The issuer then decides who has an account, which is a risk when several applications share it.
 
 ---
 
@@ -210,7 +262,7 @@ Public requests may have no authenticated principal, but the context API must st
 
 ### 10.3 Context Establishment Failure
 
-If a request is authenticated at the ORDS level but ROAD cannot establish the required session context, the request must fail explicitly rather than falling back to an ambiguous anonymous state.
+If a request is authenticated at the ORDS level but ROAD cannot establish the required session context, the request must fail explicitly rather than falling back to an ambiguous anonymous state. The handler answers `401` and calls no business code.
 
 ### 10.4 Logging Compatibility
 
@@ -222,11 +274,13 @@ The effective principal should be available to logging and diagnostics where pos
 
 ### 11.1 Error Logging
 
-Where session context is available, error logging should record the effective principal or equivalent caller identity in addition to the database session user.
+Where session context is available, error logging should record the effective principal in addition to the database session user. road-kit does not do this yet: `error_log` has a `session_user` column and no column for the principal.
 
 ### 11.2 Known vs Unknown Errors
 
-Session-context establishment failures are framework or infrastructure failures, not ordinary business validation failures. They must therefore be treated as server-side errors unless a clearer framework-specific error classification is introduced later.
+A handler answers `401` when `begin_request` returns false. The usual causes are an unknown subject and a principal that is not `ACTIVE`. A schema without exactly one JWT profile gives the same `401`, although that is a configuration fault. `begin_request` does not say which cause applied and writes nothing to `error_log`.
+
+A permission that the caller lacks is a separate case and gives `403` (section 7.1).
 
 ### 11.3 No Silent Degradation
 
@@ -249,33 +303,41 @@ Once session context is established, business PL/SQL may use it for:
 - audit attribution
 - optional VPD integration
 
+Business packages check permissions with `road_ctx_pkg.require_permission`. A principal needs both the permission that ORDS checks to reach the endpoint and the permission that the package checks for the action. `ords-security-configuration-v1.md` section 6.2 has an example.
+
 ### 12.3 VPD in v1
 
-VPD and row-level security integration are optional in v1 and are not fully standardised by the current source implementations.
+VPD is optional, and road-kit ships no VPD policies. An application that adds one should read the context through `road_ctx_pkg`, and its policy function must return a predicate that matches no rows, such as `1=0`, when no context is established.
 
 ---
 
 ## 13. Implementation Status by Provider
 
-| Profile | Session-Context Contract Target | Implementation Status in Reviewed Sources |
-|---|---|---|
-| `external_oidc` | Supported conceptually | Not fully standardised in source repos |
-| `ords_oauth` | Supported conceptually | Not fully standardised in source repos |
-| `ords_local_jwt_scaffold` | Supported conceptually | Not fully standardised in source repos |
+| Profile | Session context in road-kit |
+|---|---|
+| `ords_local_jwt_scaffold` | Built. The endpoint and PL/SQL test suites cover it |
+| `external_oidc` | The same code, which reads the issuer from the schema's JWT profile. Not tested against a live provider |
+| `ords_oauth` | Not built. This profile has no JWT profile in the schema, so `begin_request` cannot find an issuer and refuses every request |
+| Database users | `begin_database_request` is built. The application writes the wrapper (section 9.5) |
 
-The reviewed source repositories demonstrate auth issuance and validation patterns, but do not yet provide one framework-ready, reusable session-context implementation that ROAD can adopt unchanged.
+A deployment that sets JWT trust at pool level only, without a schema-level profile, is refused for the same reason as `ords_oauth`.
 
 ---
 
 ## 14. Open Questions
 
-The following questions remain open for a later revision:
+These earlier questions are settled by the implementation:
 
-1. Which ORDS or ADB request metadata is reliably available to PL/SQL across all ROAD deployment modes?
-2. Should ROAD standardise an Oracle application-context namespace and key set in v1 or v2?
-3. Should scope lists be normalised into the session context at request start?
-4. What is the precise handoff point between ORDS-authenticated request handling and business package execution?
-5. What is the standard VPD integration pattern, if any?
+- ORDS provides the token's subject in `:current_user`, and `begin_request` relies on nothing else from the request.
+- The namespace and accessors are standard (sections 6, 7.1 and 9.2).
+- Permissions are loaded into the context at the start of the request. Token scope is not.
+- The handler hands over to business code after `begin_request` returns true.
+
+These remain open:
+
+1. How should `ords_oauth` clients map to principals?
+2. Should road-kit supply a standard VPD pattern?
+3. Should `error_log` record the principal, and should a request have a correlation id?
 
 ---
 
@@ -293,3 +355,4 @@ The following questions remain open for a later revision:
 | Version | Date | Notes |
 |---|---|---|
 | 1.0 | 2026-04-21 | Initial contract-first draft based on reviewed auth source implementations; implementation details remain partially open |
+| 1.1 | 2026-12-26 | Describes the built implementation in `road_ctx_pkg`. Provenance and sections 2, 6, 7.1, 9, 11, 13 and 14 rewritten. Sections 9.5 (database users) and 9.6 (creating principals at first sign-in) added. A failure to establish the context is a 401 |
