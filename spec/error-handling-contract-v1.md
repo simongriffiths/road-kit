@@ -361,11 +361,11 @@ After a failed create, the page keeps the idempotency key and sends it again on 
 
 **Inline notice**
 
-Used for errors and rejections. It appears on the page that made the call. It shows the server's `message` only for a 400 or a rejection, and generic text otherwise.
+Used for errors and rejections. It appears on the page that made the call, beside what it concerns: under the form, or in the row. A failed read, or an answer about a row that is no longer shown, appears at the top of the page. It shows the server's `message` only for a 400 or a rejection, and generic text otherwise.
 
 **Toast**
 
-`AppShell` mounts one `Toaster` in the bottom right corner. The framework uses it for the result of copying text to the clipboard. API errors do not go to it.
+`AppShell` mounts one `Toaster` in the bottom right corner. Below 768 pixels the toasts appear above the tab bar. The framework uses it for the result of copying text to the clipboard. The todo pages also use it to offer Undo after a todo is completed or reopened. API errors do not go to it.
 
 ### 6.4 Fetch Wrapper Contract
 

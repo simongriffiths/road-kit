@@ -4,10 +4,14 @@ import { createAgent, createKey, listAgents, newKey, retireAgent, revokeKey } fr
 import type { Agent, AgentKey } from '../api/agents';
 import { Bot } from 'lucide-react';
 
+import { ConfirmDialog } from '../components/road/ConfirmDialog';
+import type { ConfirmRequest } from '../components/road/ConfirmDialog';
 import { EmptyState } from '../components/road/EmptyState';
 import { Notice } from '../components/road/Notice';
+import { PageColumn } from '../components/road/PageColumn';
 import { PageHeader } from '../components/road/PageHeader';
 import { StatusBadge } from '../components/road/StatusBadge';
+import { control, panel } from '../components/road/styles';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Skeleton } from '../components/ui/skeleton';
@@ -15,12 +19,13 @@ import { pageTitle } from '../config/app';
 import { getOrdsBaseUrl } from '../config/runtime';
 import { isApiError } from '../types/api';
 import type { GovernedOutcome } from '../types/api';
+import { showDateTime } from '../utils/dates';
 
-// My agents (spec-patch-15 section 4.6). A person makes agents of their own, each its own identity
+// My agents (spec-patch-15 section 4.6). A person creates agents of their own, each its own identity
 // that they own, and keys for them; a key is shown once and never again. Holders of
 // road.api_key.manage switch to All agents, to see and revoke everyone's.
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
+const when = (iso: string | null) => (iso ? showDateTime(iso) : 'never');
 const refusal = (o: GovernedOutcome) => (o.decision === 'rejected' ? o.rejections.map((r) => r.message).join(' ') : null);
 
 export function AgentsPage() {
@@ -32,6 +37,7 @@ export function AgentsPage() {
   const [name, setName] = useState('');
   const [agentKey, setAgentKey] = useState(newKey());
   const [keyNames, setKeyNames] = useState<Record<number, string>>({});
+  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
   const [made, setMade] = useState<{ agent: string; name: string; key: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -66,7 +72,7 @@ export function AgentsPage() {
 
   async function handleAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const o = await act(() => createAgent(name.trim(), agentKey), `Made ${name.trim()}.`);
+    const o = await act(() => createAgent(name.trim(), agentKey), `Created ${name.trim()}.`);
     if (o?.decision === 'accepted') {
       setName('');
       setAgentKey(newKey());
@@ -85,19 +91,25 @@ export function AgentsPage() {
   }
 
   function handleRevoke(agent: Agent, k: AgentKey) {
-    if (window.confirm(`Revoke "${k.name}" (${k.key_prefix}...)? Tools using it stop within 15 minutes.`)) {
-      void act(() => revokeKey(agent.agent_id, k.key_id), `Revoked "${k.name}".`);
-    }
+    setConfirming({
+      title: `Revoke "${k.name}" (${k.key_prefix}...)?`,
+      text: 'Tools using it stop within 15 minutes.',
+      confirmLabel: 'Revoke',
+      onConfirm: () => void act(() => revokeKey(agent.agent_id, k.key_id), `Revoked "${k.name}".`)
+    });
   }
 
   function handleRetire(agent: Agent) {
-    if (window.confirm(`Retire ${agent.display_name}? Its keys stop working and it cannot be used again.`)) {
-      void act(() => retireAgent(agent.agent_id), `Retired ${agent.display_name}.`);
-    }
+    setConfirming({
+      title: `Retire ${agent.display_name}?`,
+      text: 'Its keys stop working and it cannot be used again.',
+      confirmLabel: 'Retire',
+      onConfirm: () => void act(() => retireAgent(agent.agent_id), `Retired ${agent.display_name}.`)
+    });
   }
 
   return (
-    <>
+    <PageColumn>
       <PageHeader
         description="An agent, such as Claude Code, is its own identity that you own. Give it an API key for its command-line tool, one key for each place it runs, so you can revoke one without the others."
         title={all ? 'All agents' : 'My agents'}
@@ -127,22 +139,22 @@ export function AgentsPage() {
       ) : null}
 
       {selfServe && !all ? (
-        <form className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-5" onSubmit={(e) => void handleAgent(e)}>
+        <form className={`flex flex-wrap items-end gap-3 p-4 sm:p-5 ${panel}`} onSubmit={(e) => void handleAgent(e)}>
           <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-sm font-medium">
             New agent
-            <Input maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="My Claude Code" required value={name} />
+            <Input className={control} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="My Claude Code" required value={name} />
           </label>
-          <Button type="submit">Make agent</Button>
+          <Button className={`${control} px-4`} type="submit">Create agent</Button>
         </form>
       ) : null}
       {!selfServe ? <p className="m-0 text-sm text-muted-foreground">Agents are not switched on in this application.</p> : null}
 
       {agents === null ? <Skeleton className="h-32 w-full rounded-xl" /> : null}
       {agents?.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card"><EmptyState icon={<Bot className="size-5" />}>No agents yet.</EmptyState></div>
+        <div className={panel}><EmptyState icon={<Bot className="size-5" />}>No agents yet.</EmptyState></div>
       ) : null}
       {agents?.map((a) => (
-        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5" data-testid={`agent-${a.agent_id}`} key={a.agent_id}>
+        <section className={`flex flex-col gap-4 p-4 sm:p-5 ${panel}`} data-testid={`agent-${a.agent_id}`} key={a.agent_id}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 className="m-0 text-base font-semibold [overflow-wrap:anywhere]">{a.display_name}</h2>
             <StatusBadge kind={a.status === 'ACTIVE' ? 'success' : 'neutral'}>{a.status.toLowerCase()}</StatusBadge>
@@ -169,6 +181,7 @@ export function AgentsPage() {
                 Where the key will be used
                 <Input
                   aria-label={`Key name for ${a.display_name}`}
+                  className={control}
                   maxLength={80}
                   onChange={(e) => setKeyNames({ ...keyNames, [a.agent_id]: e.target.value })}
                   placeholder="the MacBook"
@@ -176,11 +189,12 @@ export function AgentsPage() {
                   value={keyNames[a.agent_id] ?? ''}
                 />
               </label>
-              <Button type="submit">Make a key</Button>
+              <Button className={`${control} px-4`} type="submit">Create a key</Button>
             </form>
           ) : null}
         </section>
       ))}
-    </>
+      <ConfirmDialog onClose={() => setConfirming(null)} request={confirming} />
+    </PageColumn>
   );
 }

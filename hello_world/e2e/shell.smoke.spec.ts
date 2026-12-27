@@ -44,7 +44,7 @@ test.describe('App shell', () => {
     await page.goto(url(''));
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)/);
     for (const label of ['Open', 'Due today', 'Overdue']) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('region', { name: /^Due today/ })).toContainText(title);
+    await expect(page.getByRole('region', { name: 'Due now' })).toContainText(title);
   });
 
   test('keyboard: account menu, session drawer, and focus returns', async ({ page }) => {

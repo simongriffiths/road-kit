@@ -34,9 +34,9 @@ test('browser login reaches the protected session page', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   // After sign-in the person lands on Home (spec-patch-18 7.1), and finds the session facts in the
-  // account menu, in the session drawer.
+  // account menu, in the session drawer. A person with no todos sees the welcome instead of the greeting.
   await expect(page).toHaveURL(/\/ui\/[^/]+\/?$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)|Welcome to/);
   await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByRole('menuitem', { name: 'Session details' }).click();
   const drawer = page.getByRole('dialog', { name: 'Session details' });

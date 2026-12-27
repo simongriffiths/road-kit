@@ -1,59 +1,64 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { listAgents } from '../api/agents';
 import type { Agent } from '../api/agents';
-import { completeTodo, listTodos } from '../api/todos';
-import type { Todo } from '../api/todos';
-import { isApiError } from '../types/api';
+import { listTodos } from '../api/todos';
 import { dueBucket } from '../utils/dates';
-import { isAccepted, refusalText } from '../utils/outcome';
+import { useTodos } from './useTodos';
 
 // What Home shows (spec-patch-18 section 7.2): the counts and the due list come from one read of
 // up to 100 open todos, the API's maximum, so a long list is said to be cut off, not guessed at.
 
 export const HOME_LIMIT = 100;
 
-export function useHomeSummary() {
-  const [todos, setTodos] = useState<Todo[] | null>(null);
-  const [readToken, setReadToken] = useState('');
-  const [more, setMore] = useState(false);
-  const [agents, setAgents] = useState<Agent[] | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+// 'off' means that this person cannot have agents here, or that the list could not be read.
+export type HomeAgents = Agent[] | 'reading' | 'off';
 
-  const load = useCallback(async () => {
-    try {
-      const r = await listTodos('OPEN', '', 0, HOME_LIMIT);
-      setTodos(r.items);
-      setReadToken(r.read_token);
-      setMore(r.hasMore);
-    } catch (e) {
-      setNotice(isApiError(e) ? 'Could not read your todos.' : 'Something went wrong reading your todos.');
-      setTodos([]);
-    }
-    try {
-      const a = await listAgents();
-      setAgents(a.agents.filter((x) => x.status === 'ACTIVE'));
-    } catch {
-      setAgents([]);
-    }
+export function useHomeSummary() {
+  const todos = useTodos(HOME_LIMIT);
+  const [agents, setAgents] = useState<HomeAgents>('reading');
+  // Null until it is decided. It is decided once, so the welcome stays while the person tries its
+  // steps, until they leave the page.
+  const [firstVisit, setFirstVisit] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    listAgents()
+      .then((r) => setAgents(r.agents.length === 0 && !r.self_serve ? 'off' : r.agents))
+      .catch(() => setAgents('off'));
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
-
-  async function complete(id: number) {
-    try {
-      const o = await completeTodo(id, readToken);
-      setNotice(isAccepted(o) ? null : refusalText(o));
-    } catch {
-      setNotice('Something went wrong. Nothing was changed; try again.');
+  // A first visit is a person with no open todos, no done todos and no agents. Done todos are read
+  // only when the other two are empty. If todos cannot be read, it is not taken for a first visit.
+  const { items, readProblem } = todos;
+  useEffect(() => {
+    if (firstVisit !== null) return undefined;
+    if (readProblem || (items && items.length > 0) || (Array.isArray(agents) && agents.length > 0)) {
+      setFirstVisit(false);
+      return undefined;
     }
-    await load();
-  }
+    if (items === null || agents === 'reading') return undefined;
+    let current = true;
+    listTodos('DONE', '', 0, 1)
+      .then((r) => { if (current) setFirstVisit(r.items.length === 0); })
+      .catch(() => { if (current) setFirstVisit(false); });
+    return () => { current = false; };
+  }, [agents, firstVisit, items, readProblem]);
 
-  const open = todos ?? [];
+  const open = items ?? [];
   const overdue = open.filter((t) => dueBucket(t.due_at) === 'overdue');
   const today = open.filter((t) => dueBucket(t.due_at) === 'today');
-  const dueList = [...overdue, ...today].slice(0, 8);
 
-  return { todos, more, agents, notice, complete, counts: { open: open.length, today: today.length, overdue: overdue.length }, dueList };
+  // The first eight, overdue first. A todo that is being edited stays in the list until the edit ends.
+  const due = [
+    ...open.filter((t) => todos.bucketOf(t) === 'overdue'),
+    ...open.filter((t) => todos.bucketOf(t) === 'today')
+  ];
+
+  return {
+    todos,
+    agents,
+    firstVisit,
+    counts: items && { open: open.length, today: today.length, overdue: overdue.length },
+    dueList: due.filter((t, i) => i < 8 || todos.isHeld(t))
+  };
 }

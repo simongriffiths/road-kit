@@ -48,7 +48,8 @@ async function expectAccessible(page: Page) {
 }
 
 const passkeyButton = (page: Page) => page.getByRole('button', { name: 'Sign in with a passkey' });
-const atHome = (page: Page) => expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)/);
+// A person with no todos sees the welcome instead of the greeting.
+const atHome = (page: Page) => expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)|Welcome to/);
 
 test.describe('Passkeys', () => {
   test.skip(!LINK, 'passkeys are not on in this environment');
@@ -106,8 +107,8 @@ test.describe('Passkeys', () => {
       await expect(page.getByText('Added "Second device".')).toBeVisible();
       await expect(rows).toHaveCount(2);
 
-      page.once('dialog', (d) => void d.accept());
       await page.getByRole('button', { name: 'Remove Second device' }).click();
+      await page.getByRole('dialog', { name: 'Remove "Second device"?' }).getByRole('button', { name: 'Remove' }).click();
       await expect(page.getByText(/^Removed "Second device"\./)).toBeVisible();
       await expect(rows).toHaveCount(1);
     });
@@ -139,13 +140,14 @@ test.describe('Passkeys', () => {
       await page.goto(url('passkeys'));
       await answered;
       await expect(page.getByRole('button', { name: 'Remove iPhone' })).toBeVisible();
-      const text = new Promise<string>((resolve) => {
-        page.once('dialog', (d) => { resolve(d.message()); void d.dismiss(); });
-      });
       await page.getByRole('button', { name: 'Remove iPhone' }).click();
-      expect(await text).toContain('It is your only passkey.');
-      expect((await text).includes('your password')).toBe(password);
-      expect(await text).toContain('a new setup link from your administrator');
+      const dialog = page.getByRole('dialog', { name: 'Remove "iPhone"?' });
+      await expect(dialog).toContainText('It is your only passkey.');
+      const text = await dialog.innerText();
+      expect(text.includes('your password')).toBe(password);
+      expect(text).toContain('a new setup link from your administrator');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toHaveCount(0);
     }
   });
 

@@ -531,10 +531,10 @@ An app can have a web address of its own, with a proxy that passes requests on t
 
 An agent, such as Claude Code, signs in with an API key rather than a password:
 
-1. A person with `road.agent.self_serve` makes an agent of their own on the My agents page. It is a
+1. A person with `road.agent.self_serve` creates an agent of their own on the My agents page. It is a
    principal of its own (`AGENT_<id>`), owned by them, holding the application's agent role
    (`road_config` `agents.role`) and never its owner's roles.
-2. They make a key for it. The key (`<prefix>_` and 48 hex characters) is shown once; only its
+2. They create a key for it. The key (`<prefix>_` and 48 hex characters) is shown once; only its
    SHA-256 is stored.
 3. The tool posts `{"api_key": "..."}` to `POST /api-auth/tokens` (public) and receives a JWT for
    `api_keys.token_minutes` (default 15), whose scope is the agent's own permissions. It sends that
@@ -550,7 +550,7 @@ A key stops at once when it is revoked or expires, or when its agent is retired 
 
 Rules for agents and keys:
 
-- Agents are off until `road_config` `agents.role` names a role. People who may make agents also need the permissions `road.agent.self_serve` and `road.agents.rw`. The second is the ORDS privilege on `/api/v1/agents/`.
+- Agents are off until `road_config` `agents.role` names a role. People who may create agents also need the permissions `road.agent.self_serve` and `road.agents.rw`. The second is the ORDS privilege on `/api/v1/agents/`.
 - Give the agent role `session.me.read`, so that an agent can read its own identity and scope.
 - One person may own `agents.limit_per_owner` active agents (default 5). Retired agents do not count.
 - A holder of `road.api_key.manage` can see every agent, make and revoke keys for it, and retire it. Only such a holder can make a shared agent, which has no owner. A shared agent is not affected when the person who made it is suspended.

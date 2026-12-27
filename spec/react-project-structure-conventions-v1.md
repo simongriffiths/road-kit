@@ -1,5 +1,5 @@
 # React Project Structure & Conventions
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** Approved
 
 ---
@@ -8,7 +8,7 @@
 
 This document defines the standard structure and conventions for every React application in this framework. It ensures that all apps are consistent enough that a developer familiar with one can navigate any other.
 
-The reference application is `hello_world`. Version 1.1 describes the patterns as that application implements them. Few of these rules have an automated check. The text says so where there is one.
+The reference application is `hello_world`. This document describes the patterns as that application implements them. Few of these rules have an automated check. The text says so where there is one.
 
 ---
 
@@ -220,7 +220,8 @@ Actions on a governed surface return an outcome (`GovernedOutcome` in `src/types
 
 - **Creating a record** sends an `Idempotency-Key`. The page makes the key once and keeps it until the answer is accepted, then makes a new one. If the answer to an accepted request is lost, sending the form again returns the first result and does not create a second record.
 - **Changing an existing record** sends back the `read_token` that came with the record or list.
-- **A refusal with the rule `STALE_TOKEN`** means that the record changed after it was read. The app reads the list again, which brings a new read token, says what happened and keeps what the person typed. The person decides whether to save again. The app does not resend the change itself.
+- **A refusal with the rule `STALE_TOKEN`** means that the record changed after it was read. The app reads the list again, which brings a new read token, says what happened and keeps what the person typed. The person decides whether to save again. The app does not resend the change itself. The second save sends only the fields the person changed, so it does not overwrite another person's change to a different field.
+- **Undo** sends the `read_token` from the answer to the action it takes back. If the record has changed since that action, Undo is refused as stale.
 
 ---
 
@@ -273,7 +274,7 @@ Routes that require authentication are children of `RequireAuth` (`src/component
 
 ### 8.1 Where Errors Are Shown
 
-There is no global error context. The hook or page that makes a call catches its errors, chooses the text and shows it in the page, near the top of its content.
+There is no global error context. The hook or page that makes a call catches its errors, chooses the text and shows it in the page. An answer to an action is shown beside what it concerns, such as the form or the row. A failed read is shown near the top of the content.
 
 | Case | Text |
 |---|---|
@@ -288,7 +289,8 @@ This table describes `useTodos.ts`. Other pages in the reference app show an `Ap
 ### 8.2 Notification Components
 
 - `src/components/road/Notice.tsx` shows information, a warning or an error in the page, and stays until the page removes it.
-- Toasts come from `sonner`, through `src/components/ui/sonner.tsx`. `AppShell` renders the toaster. The reference app uses toasts only to confirm a copy to the clipboard.
+- Toasts come from `sonner`, through `src/components/ui/sonner.tsx`. `AppShell` renders the toaster. The reference app uses toasts to confirm a copy to the clipboard, and to offer Undo after a todo is completed or reopened.
+- `src/components/road/ConfirmDialog.tsx` asks before an action that cannot be undone.
 
 ### 8.3 Governed Outcomes
 
@@ -437,3 +439,4 @@ export interface TodoList {
 |---|---|---|
 | 1.0 | — | First version |
 | 1.1 | 2026-12-26 | Brought into line with the reference application: component library and styling named, authentication and error contexts removed, runtime configuration, governed actions and browser tests added |
+| 1.2 | 2026-12-27 | Place of messages, Undo and the confirmation dialog added |

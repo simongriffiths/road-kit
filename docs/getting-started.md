@@ -188,7 +188,7 @@ https://<host>/ords/hello_api/ui/hello_world/
 - **An out-of-date edit.** Open Todos in two browser tabs. Start to edit a todo in the first tab. Change
   the same todo in the second tab and save it, then save the first. The database refuses the first
   edit, and the page keeps what you typed.
-- **An agent.** Open Agents, create an agent and make a key for it. `tools/road-cli/README.md` says how to
+- **An agent.** Open Agents, create an agent and create a key for it. `tools/road-cli/README.md` says how to
   use the key from the command line. Revoke the key to stop the agent.
 - **The contract.** Open `https://<host>/ords/hello_api/api/v1/contract/`. It lists every action and view,
   and the rules that can refuse a request.

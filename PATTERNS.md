@@ -151,7 +151,7 @@ status becomes `superseded` and the entry names the replacement.
 
 ### Agents with API keys, traded for short-lived tokens
 - **Slug:** api-key-exchange
-- **Summary:** A person makes an agent of their own, a separate principal they own that holds only the application's agent role, and makes API keys for it. A key is shown once and stored as a SHA-256 hash, and is added to the answer only after the decision is recorded, so the decision record never holds it. A tool trades the key at a public endpoint for a short-lived JWT that ORDS validates like any other; revoking the key, retiring the agent or suspending its owner stops new tokens at once.
+- **Summary:** A person creates an agent of their own, a separate principal they own that holds only the application's agent role, and creates API keys for it. A key is shown once and stored as a SHA-256 hash, and is added to the answer only after the decision is recorded, so the decision record never holds it. A tool trades the key at a public endpoint for a short-lived JWT that ORDS validates like any other; revoking the key, retiring the agent or suspending its owner stops new tokens at once.
 - **Location:** `db/package_bodies/road_agent_api.pkb`, `db/tables/road_agents.create.sql`, `db/tables/road_api_keys.create.sql`, `api/modules/agents/`, `api/modules/api_auth/`, `hello_world/src/pages/AgentsPage.tsx`, `spec/authentication-spec-v1.md`
 - **Status:** experimental
 - **Notes:** ORDS accepts only JWTs as bearer tokens, hence the exchange. Scaffold profile only (`spec/authentication-spec-v1.md` 11.6). An agent role should include `session.me.read`.
@@ -208,10 +208,10 @@ status becomes `superseded` and the entry names the replacement.
 
 ### React client for a governed surface
 - **Slug:** react-governed-client
-- **Summary:** A page that proposes governed actions and reads the answers in one place. `utils/outcome.ts` reads a decision; `hooks/useTodos.ts` holds the list, its read token and one `settle` function: accepted reloads the list, a rejection shows the database's own message, a stale token keeps the person's edit in the form and says so. A create keeps its Idempotency-Key until an accepted answer replaces it.
-- **Location:** `hello_world/src/api/todos.ts`, `hello_world/src/hooks/useTodos.ts`, `hello_world/src/utils/outcome.ts`, `hello_world/src/components/todos/`, `hello_world/src/pages/TodosPage.tsx`, `hello_world/e2e/todos.smoke.spec.ts`
+- **Summary:** A page that proposes governed actions and reads the answers in one place. `utils/outcome.ts` reads a decision; `hooks/useTodos.ts` holds the list, its read token and one `settle` function: accepted reloads the list, a rejection shows the database's own message beside the form or row it concerns, a stale token keeps the person's edit in the form and says so. Completing and reopening offer Undo in a toast, which sends the token from that action's answer. A create keeps its Idempotency-Key until an accepted answer replaces it.
+- **Location:** `hello_world/src/api/todos.ts`, `hello_world/src/hooks/useTodos.ts`, `hello_world/src/utils/outcome.ts`, `hello_world/src/components/todos/`, `hello_world/src/pages/TodosPage.tsx`, `hello_world/src/pages/HomePage.tsx`, `hello_world/e2e/todos.smoke.spec.ts`
 - **Status:** in-use
-- **Notes:** spec-patch-17. Depends on `governed-decision-record` and `read-token-concurrency`. The browser test covers the stale-token path, a keyboard-only add and a 320-pixel width.
+- **Notes:** spec-patch-17. Depends on `governed-decision-record` and `read-token-concurrency`. The browser test covers the stale-token path, Undo, search as you type, the delete dialog, a keyboard-only add and a 320-pixel width.
 
 ### Theme tokens and their check
 - **Slug:** theme-token-check
@@ -229,7 +229,7 @@ status becomes `superseded` and the entry names the replacement.
 
 ### App shell with top bar or sidebar
 - **Slug:** road-app-shell
-- **Summary:** The frame around every signed-in screen: a top bar or a sidebar (set in `config/app.ts`), a bottom tab bar below 768 px, a skip link, the account menu, the session drawer and a toaster. Pages render into it. Shared page parts: page header, stat tile, status badge, notice, empty state, data list and segmented control.
+- **Summary:** The frame around every signed-in screen: a top bar or a sidebar (set in `config/app.ts`), a bottom tab bar below 768 px, a skip link, the account menu, the session drawer and a toaster. Pages render into it. Shared page parts: page header, Home panel, page column, status badge, notice, empty state, data list, segmented control, button link and confirmation dialog.
 - **Location:** `hello_world/src/components/road/`, `hello_world/src/router.tsx`, `hello_world/e2e/shell.smoke.spec.ts`
 - **Status:** in-use
 - **Notes:** ADR 02, spec-patch-18. The theme switch is `hooks/useTheme.ts` (light, dark or system, kept in localStorage; `index.html` sets the class before first paint). Browser tests cover keyboard use, the theme, 320 px and an axe scan in both themes.

@@ -10,7 +10,7 @@ export interface NavItem {
 }
 
 export const app = {
-  name: 'Hello World',
+  name: 'Shared Todos',
   description: 'One todo list for you and the agents you approve.',
   // 'topbar' suits up to about six sections; 'sidebar' suits more.
   layout: 'topbar' as 'topbar' | 'sidebar',

@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Notice } from './Notice';
 import { ValueList, copyText, sessionSections } from './SessionSections';
 import type { useSession } from '../../hooks/useSession';
+import { showDateTime } from '../../utils/dates';
 
 export type DrawerTab = 'session' | 'connection' | 'contract';
 
@@ -53,7 +54,7 @@ export function SessionDrawer({ tab, onTabChange, onClose, state, returnFocusTo 
           <Button onClick={() => void copyText(json, 'all details as JSON')} variant="outline">Copy all as JSON</Button>
           <Button disabled={state.loading} onClick={() => void state.read()} variant="outline">Read again</Button>
           <span className="ml-auto text-xs text-muted-foreground">
-            {state.readAt ? `Read at ${state.readAt.toLocaleTimeString()}` : 'Reading…'}
+            {state.readAt ? `Read ${showDateTime(state.readAt)}` : 'Reading…'}
           </span>
         </div>
       </SheetContent>

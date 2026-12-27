@@ -1,5 +1,5 @@
 # UI Theme and App Shell
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Draft
 
 ---
@@ -64,7 +64,7 @@ The hover, selected and focus colours are calculated from the base tokens, so th
 
 Icon names come from `src/components/road/icons.ts`. To offer another icon, add a line to that file.
 
-Each page sets `document.title` with `pageTitle()`, which gives, for example, "Todos · Hello World".
+Each page sets `document.title` with `pageTitle()`, which gives, for example, "Todos · Shared Todos".
 
 ### 3.3 `src/components/road/AppMark.tsx`
 
@@ -141,9 +141,12 @@ The check can calculate hex values, `var()` references and `color-mix(in oklab, 
 
 ### 7.1 Layout
 
-- With `topbar`, the mark, main sections, search box and account button are in a bar at the top. The search box appears at 1024 pixels and wider. It opens the Todos page, so an application without that page changes or removes `TopSearch.tsx`.
+- With `topbar`, the mark, main sections and account button are in a bar at the top. The content of the bar has the same width and padding as `<main>`, so the mark lines up with the page.
 - With `sidebar`, the mark, main sections and account button are in a column on the left.
 - Below 768 pixels, both layouts show the main sections in a tab bar at the bottom of the screen.
+- `PageColumn.tsx` limits a page to 800 pixels. A page that is one list or form uses it, so that a row's text and its buttons stay close together.
+- `BrandPanel.tsx` is the panel in the main colour at the top of Home. It uses `--primary-strong`, as the sign-in page does. In the dark theme it uses `--primary-soft`, because `--primary-strong` is a light colour there.
+- `styles.ts` holds the classes for a card and for the height of a text box and its button. Cards use `--shadow-panel`.
 
 ### 7.2 Behaviour
 
@@ -155,9 +158,19 @@ The check can calculate hex values, `var()` references and `color-mix(in oklab, 
 
 ### 7.3 Messages
 
-`Notice.tsx` shows information, warnings and errors in the page. Errors have the role `alert` and the others have the role `status`. The reference application uses toasts only to confirm a copy to the clipboard.
+`Notice.tsx` shows information, warnings and errors in the page. Errors have the role `alert` and the others have the role `status`. On Home and Todos, the answer to an action is shown beside what it concerns: under the add form, or in the todo's row. A list that could not be read, and an answer about a todo that is no longer in the list, are shown at the top of the page.
+
+A todo that is being edited stays where it is in the list until the edit ends, even if someone else changes its due date.
+
+Toasts confirm a copy to the clipboard, and offer Undo after a todo is completed or reopened. Below 768 pixels they appear above the tab bar. A refusal or an error in an action is never shown in a toast.
+
+`ConfirmDialog.tsx` asks before an action that cannot be undone. Cancel has the focus when it opens. When it closes, focus returns to the control that opened it.
 
 A status is always given in words. Colour alone does not carry it. This is a convention.
+
+### 7.4 Dates
+
+`src/utils/dates.ts` has the two ways to show a date, both in the browser's locale: `showShortDate`, for example "25 Dec", and `showDateTime`, for example "25 Dec, 14:05". They add the year when it is not the current year. Times have no seconds.
 
 ---
 
@@ -189,3 +202,4 @@ No test covers the `sidebar` layout or the "Skip to content" link.
 | Version | Date | Notes |
 |---|---|---|
 | 1.0 | 2026-12-26 | First version, written from the reference application |
+| 1.1 | 2026-12-27 | Search box removed from the top bar. Page width, Home panel, place of messages, Undo toast, confirmation dialog and dates added |

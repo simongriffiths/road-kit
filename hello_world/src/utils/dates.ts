@@ -18,8 +18,6 @@ export function dueAtToDate(dueAt: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export const showDate = (dueAt: string) => new Date(dueAt).toLocaleDateString();
-
 // Where a due date falls against today, in the browser's time zone (spec-patch-18 section 7.3).
 export type DueBucket = 'overdue' | 'today' | 'later' | 'none';
 
@@ -31,5 +29,20 @@ export function dueBucket(dueAt: string | null, now = new Date()): DueBucket {
   return due === today ? 'today' : 'later';
 }
 
-export const showShortDate = (dueAt: string) =>
-  new Date(dueAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+// The two ways the app writes a date, in the browser's locale: "25 Dec", and "25 Dec, 14:05" for a
+// moment. The year is added when it is not this year.
+const dayParts = (d: Date): Intl.DateTimeFormatOptions => ({
+  day: 'numeric',
+  month: 'short',
+  ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' })
+});
+
+export function showShortDate(value: string | Date): string {
+  const d = new Date(value);
+  return d.toLocaleDateString(undefined, dayParts(d));
+}
+
+export function showDateTime(value: string | Date): string {
+  const d = new Date(value);
+  return d.toLocaleString(undefined, { ...dayParts(d), hour: '2-digit', minute: '2-digit' });
+}

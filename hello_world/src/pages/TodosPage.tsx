@@ -1,21 +1,20 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ListChecks, Search } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
-import type { Todo } from '../api/todos';
-import { DataList } from '../components/road/DataList';
-import type { DataGroup } from '../components/road/DataList';
 import { EmptyState } from '../components/road/EmptyState';
-import { Notice } from '../components/road/Notice';
+import { PageColumn } from '../components/road/PageColumn';
 import { PageHeader } from '../components/road/PageHeader';
 import { SegmentedControl } from '../components/road/SegmentedControl';
-import { TodoForm } from '../components/todos/TodoForm';
-import { TodoRow } from '../components/todos/TodoRow';
+import { control } from '../components/road/styles';
+import { AddTodo } from '../components/todos/AddTodo';
+import { TodoList, TodoProblems } from '../components/todos/TodoList';
+import type { TodoGroup } from '../components/todos/TodoList';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { Skeleton } from '../components/ui/skeleton';
 import { pageTitle } from '../config/app';
 import { useTodos } from '../hooks/useTodos';
-import { dateToDueAt, dueBucket } from '../utils/dates';
 import type { DueBucket } from '../utils/dates';
 
 // Todos (spec-patch-17, restyled by spec-patch-18 section 7.3). The client side of the governed todo
@@ -29,63 +28,49 @@ const GROUPS: { bucket: DueBucket; label: string }[] = [
   { bucket: 'none', label: 'No date' }
 ];
 
+const SEARCH_DELAY_MS = 250;
+
 export function TodosPage() {
   const t = useTodos();
-  const [params] = useSearchParams();
-  const fromUrl = params.get('q') ?? '';
-  const [search, setSearch] = useState(fromUrl);
+  const { setQuery } = t;
+  const location = useLocation();
+  const [search, setSearch] = useState('');
 
   useEffect(() => { document.title = pageTitle('Todos'); }, []);
+
+  // Home's Add todo link asks for the add box.
   useEffect(() => {
-    setSearch(fromUrl);
-    t.setQuery(fromUrl);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fromUrl]);
+    if ((location.state as { addTodo?: boolean } | null)?.addTodo) document.getElementById('add-title')?.focus();
+  }, [location]);
 
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    t.setQuery(search);
-  }
+  // The database does the search. It is asked when the typing pauses.
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [search, setQuery]);
 
-  const row = (todo: Todo) => (
-    <TodoRow key={todo.todo_id} onComplete={t.complete} onRemove={t.remove} onReopen={t.reopen} onRevise={t.revise} todo={todo} />
-  );
-
-  const groups: DataGroup[] = useMemo(() => {
-    if (!t.items) return [];
-    if (t.status === 'DONE') return [{ rows: t.items.map(row) }];
-    return GROUPS
-      .map((g) => ({ label: g.label, rows: t.items!.filter((x) => dueBucket(x.due_at) === g.bucket).map(row) }))
-      .filter((g) => g.rows.length > 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t.items, t.status]);
+  const items = t.items ?? [];
+  const kind = t.status === 'OPEN' ? 'open' : 'done';
+  const groups: TodoGroup[] = t.status === 'DONE'
+    ? [{ todos: items }]
+    : GROUPS
+      .map((g) => ({ label: g.label, todos: items.filter((x) => t.bucketOf(x) === g.bucket) }))
+      .filter((g) => g.todos.length > 0);
 
   return (
-    <>
-      <PageHeader
-        description="Your todos. This page uses the same governed API as the agents, so a refusal is shown as the database wrote it."
-        title="Todos"
+    <PageColumn>
+      <PageHeader title="Todos" />
+      <TodoProblems shown={items} todos={t} />
+
+      <AddTodo
+        onAnswer={(_, answer) => {
+          // Show the list the new todo is in.
+          if (!answer.accepted) return;
+          setSearch('');
+          t.setTab('OPEN');
+        }}
+        todos={t}
       />
-
-      {t.notice ? <Notice kind="warning">{t.notice}</Notice> : null}
-
-      <section aria-labelledby="add-heading" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
-        <h2 className="m-0 text-base font-semibold" id="add-heading">Add a todo</h2>
-        <TodoForm
-          clearOnAccept
-          idPrefix="add"
-          initial={{ title: '', notes: '', date: '' }}
-          onSubmit={async (d) => {
-            const s = await t.add({
-              title: d.title,
-              ...(d.notes ? { notes: d.notes } : {}),
-              ...(d.date ? { due_at: dateToDueAt(d.date) } : {})
-            });
-            return s.accepted;
-          }}
-          submitLabel="Add todo"
-        />
-      </section>
 
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
@@ -94,33 +79,33 @@ export function TodosPage() {
           options={[{ value: 'OPEN', label: 'Open' }, { value: 'DONE', label: 'Done' }]}
           value={t.status}
         />
-        <form className="ml-auto flex min-w-60 flex-1 basis-60 items-center gap-2 sm:flex-none sm:basis-80" aria-label="Search this list" onSubmit={handleSearch} role="search">
-          <label className="sr-only" htmlFor="todo-search">Search titles</label>
-          <div className="relative flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <input
-              className="h-9 w-full rounded-lg border border-input bg-card pl-8 pr-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-              id="todo-search"
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search titles"
-              type="search"
-              value={search}
-            />
-          </div>
-          <Button type="submit" variant="outline">Search</Button>
-        </form>
+        <div className="relative ml-auto min-w-0 flex-1 basis-36 sm:max-w-72" role="search">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search titles"
+            className={`${control} bg-card pl-9`}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search titles"
+            type="search"
+            value={search}
+          />
+        </div>
       </div>
 
-      {t.items === null ? <Skeleton className="h-48 w-full rounded-xl" /> : null}
-      {t.items?.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card">
-          <EmptyState icon={<ListChecks className="size-5" />}>
-            {t.query ? `No ${t.status === 'OPEN' ? 'open' : 'done'} todos match "${t.query}".` : `No ${t.status === 'OPEN' ? 'open' : 'done'} todos.`}
-          </EmptyState>
-        </div>
+      {t.items ? (
+        <TodoList
+          empty={(
+            <EmptyState icon={<ListChecks className="size-5" />}>
+              {t.query ? `No ${kind} todos match "${t.query}".` : `No ${kind} todos.`}
+            </EmptyState>
+          )}
+          groups={groups}
+          label={t.status === 'OPEN' ? 'Open todos' : 'Done todos'}
+          todos={t}
+        />
       ) : null}
-      {t.items && t.items.length > 0 ? <DataList groups={groups} label={t.status === 'OPEN' ? 'Open todos' : 'Done todos'} /> : null}
-      {t.hasMore ? <Button className="self-start" onClick={() => void t.showMore()} variant="outline">Show more</Button> : null}
-    </>
+      {t.items === null && !t.readProblem ? <Skeleton className="h-48 w-full rounded-xl" /> : null}
+      {t.hasMore ? <Button className={`${control} self-start px-4`} onClick={() => void t.showMore()} variant="outline">Show more</Button> : null}
+    </PageColumn>
   );
 }

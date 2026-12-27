@@ -15,7 +15,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
       value={[value]}
     >
       {options.map((o) => (
-        <ToggleGroupItem className="min-h-8 px-3.5 text-[13px] data-[pressed]:bg-card data-[pressed]:font-semibold data-[pressed]:shadow-sm" key={o.value} value={o.value}>
+        <ToggleGroupItem className="min-h-10 px-3.5 sm:min-h-9 text-[13px] data-[pressed]:bg-card data-[pressed]:font-semibold data-[pressed]:shadow-sm" key={o.value} value={o.value}>
           {o.label}
         </ToggleGroupItem>
       ))}

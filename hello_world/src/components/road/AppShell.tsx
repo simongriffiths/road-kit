@@ -13,7 +13,6 @@ import { AppMark } from './AppMark';
 import { NavLinks } from './NavLinks';
 import { SessionDrawer } from './SessionDrawer';
 import type { DrawerTab } from './SessionDrawer';
-import { TopSearch } from './TopSearch';
 
 // The frame around every signed-in screen (spec-patch-18 section 6): a top bar or a sidebar, set in
 // src/config/app.ts, with the main sections in a bottom tab bar below 768 px, a skip link, the
@@ -51,7 +50,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="min-h-screen bg-background text-foreground [--toast-bottom:calc(5rem+env(safe-area-inset-bottom))] md:[--toast-bottom:1.5rem]">
         <a
           className="absolute left-2 top-2 z-50 -translate-y-16 rounded-md bg-card px-3 py-2 text-sm shadow-md focus:translate-y-0"
           href="#main"
@@ -69,15 +68,17 @@ export function AppShell({ children }: { children?: ReactNode }) {
           ) : null}
 
           <div className="min-w-0 flex-1">
-            <header className={`flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border bg-card px-4 py-2.5 sm:px-8 ${sidebar ? 'md:hidden' : ''}`}>
-              <AppMark />
-              {!sidebar ? <div className="hidden md:block"><NavLinks variant="row" /></div> : null}
-              <div className="flex-1" />
-              {!sidebar ? <TopSearch /> : null}
-              {account}
+            <header className={`border-b border-border bg-card ${sidebar ? 'md:hidden' : ''}`}>
+              {/* The same width and padding as <main>, so that the mark lines up with the page. */}
+              <div className="mx-auto flex w-full max-w-[1180px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 sm:px-8">
+                <AppMark />
+                {!sidebar ? <div className="hidden md:block"><NavLinks variant="row" /></div> : null}
+                <div className="flex-1" />
+                {account}
+              </div>
             </header>
 
-            <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-7 px-4 pb-28 pt-8 outline-none sm:px-8 md:pb-14" id="main" tabIndex={-1}>
+            <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8 md:pb-14" id="main" tabIndex={-1}>
               {children ?? <Outlet />}
             </main>
           </div>
@@ -92,7 +93,8 @@ export function AppShell({ children }: { children?: ReactNode }) {
           state={sessionState}
           tab={drawer}
         />
-        <Toaster position="bottom-right" />
+        {/* Below 768 px the toasts sit above the tab bar. */}
+        <Toaster mobileOffset={{ bottom: 'var(--toast-bottom)' }} offset={{ bottom: 'var(--toast-bottom)' }} position="bottom-right" />
       </div>
     </TooltipProvider>
   );

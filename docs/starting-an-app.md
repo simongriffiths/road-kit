@@ -85,7 +85,7 @@ git rm -rq db/tables/demo_todos.* db/triggers/demo_todos_updated_at.* db/package
 Delete its screens:
 
 ```bash
-git rm -rq reading_list/src/api/todos.ts reading_list/src/components/todos reading_list/src/hooks/useTodos.ts reading_list/src/hooks/useHomeSummary.ts reading_list/src/pages/TodosPage.tsx reading_list/src/pages/HomePage.tsx reading_list/src/components/road/TopSearch.tsx
+git rm -rq reading_list/src/api/todos.ts reading_list/src/components/todos reading_list/src/hooks/useTodos.ts reading_list/src/hooks/useHomeSummary.ts reading_list/src/pages/TodosPage.tsx reading_list/src/pages/HomePage.tsx
 ```
 
 Delete the tests and the agent skill that need it:
@@ -94,13 +94,7 @@ Delete the tests and the agent skill that need it:
 git rm -rq reading_list/e2e/todos.smoke.spec.ts reading_list/e2e/shell.smoke.spec.ts reading_list/e2e/agents.smoke.spec.ts test/endpoint/todos.endpoint.sh test/agents bin/run-agent-tests.sh skills/hello_world bin/run-skill-acceptance.sh test/skill/decisions.sql test/skill/verify.mjs
 ```
 
-Four shared files still mention it. Take the search box out of the top bar:
-
-```bash
-sed -i '' '/TopSearch/d' reading_list/src/components/road/AppShell.tsx
-```
-
-Take its tests out of the two test lists. The second command also removes the role permission test, which
+Three shared files still mention it. Take its tests out of the two test lists. The second command also removes the role permission test, which
 needs an administrator-only permission. Put that line back when your application has one, and change the
 names in `test/endpoint/admin-permissions.endpoint.sh`.
 
@@ -743,10 +737,10 @@ application's first address:
 sed -i '' -e '/TodosPage/d' -e 's/HomePage/BooksPage/g' reading_list/src/router.tsx
 ```
 
-The browser sign-in tests look for the todo application's greeting. Change them to look for the new heading:
+The browser sign-in tests look for the todo application's greeting or welcome. Change them to look for the new heading:
 
 ```bash
-sed -i '' 's#/Good (morning|afternoon|evening)/#/Books/#' reading_list/e2e/login.smoke.spec.ts reading_list/e2e/passkeys.smoke.spec.ts
+sed -i '' 's#/Good (morning|afternoon|evening)|Welcome to/#/Books/#' reading_list/e2e/login.smoke.spec.ts reading_list/e2e/passkeys.smoke.spec.ts
 ```
 
 Run the checks that need no database:
