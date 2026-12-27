@@ -37,7 +37,8 @@ function sentence(e: ActivityEntry): string {
 }
 
 // One decision: who, what they did, when, and the database's reason if it was refused.
-export function ActivityRow({ entry }: { entry: ActivityEntry }) {
+// `you` is the signed-in person's initials, shown on their own entries.
+export function ActivityRow({ entry, you }: { entry: ActivityEntry; you: string }) {
   const { actor } = entry;
   const agent = actor.kind === 'agent';
   return (
@@ -50,7 +51,7 @@ export function ActivityRow({ entry }: { entry: ActivityEntry }) {
         aria-hidden="true"
         className={`flex size-8 shrink-0 items-center justify-center bg-primary-soft text-xs font-bold text-primary-strong ${agent ? 'rounded-lg' : 'rounded-full'}`}
       >
-        {agent ? <Bot className="size-4" /> : actor.name.slice(0, 2).toUpperCase()}
+        {agent ? <Bot className="size-4" /> : you}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
         <div className="flex items-baseline gap-3">

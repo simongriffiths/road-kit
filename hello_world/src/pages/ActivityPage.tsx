@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Activity } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useOutletContext } from 'react-router-dom';
 
 import type { ActivityEntry } from '../api/activity';
 import { ActivityRow } from '../components/activity/ActivityRow';
 import { DataList } from '../components/road/DataList';
 import type { DataGroup } from '../components/road/DataList';
+import type { ShellContext } from '../components/road/AppShell';
 import { EmptyState } from '../components/road/EmptyState';
 import { Notice } from '../components/road/Notice';
 import { PageColumn } from '../components/road/PageColumn';
@@ -17,11 +18,12 @@ import { Skeleton } from '../components/ui/skeleton';
 import { pageTitle } from '../config/app';
 import { useActivity } from '../hooks/useActivity';
 import { showDay } from '../utils/dates';
+import { initials } from '../utils/initials';
 
 // Activity: what the person and their agents did, from the database's own record of its decisions.
 // Refused actions are listed with the reason the database gave.
 
-function byDay(items: ActivityEntry[]): DataGroup[] {
+function byDay(items: ActivityEntry[], you: string): DataGroup[] {
   const days = new Map<string, ActivityEntry[]>();
   for (const e of items) {
     const day = showDay(e.decided_at);
@@ -31,7 +33,7 @@ function byDay(items: ActivityEntry[]): DataGroup[] {
   return [...days].map(([label, entries]) => ({
     label,
     count: null,
-    rows: entries.map((e) => <ActivityRow entry={e} key={e.decision_id} />)
+    rows: entries.map((e) => <ActivityRow entry={e} key={e.decision_id} you={you} />)
   }));
 }
 
@@ -39,6 +41,7 @@ export function ActivityPage() {
   // An agent's card on My agents links here with that agent chosen.
   const location = useLocation();
   const a = useActivity((location.state as { principalId?: number } | null)?.principalId ?? null);
+  const { principal } = useOutletContext<ShellContext>();
   const { items, filter } = a;
   const list = useRef<HTMLDivElement>(null);
   const firstNew = useRef<number | null>(null);
@@ -99,7 +102,7 @@ export function ActivityPage() {
           </EmptyState>
         </div>
       ) : null}
-      {items && items.length > 0 ? <div ref={list}><DataList groups={byDay(items)} label="Activity" /></div> : null}
+      {items && items.length > 0 ? <div ref={list}><DataList groups={byDay(items, initials(principal))} label="Activity" /></div> : null}
       {a.problem ? <Notice kind="warning">{a.problem}</Notice> : null}
       {a.hasMore ? (
         <Button

@@ -345,7 +345,7 @@ status becomes `superseded` and the entry names the replacement.
 
 ### Test principals made and removed by each run
 - **Slug:** test-principal-per-run
-- **Summary:** Each test suite makes the people it signs in as, named `TEST_...`, and removes them and everything they made in an EXIT trap. The admin test principal gets a random password generated for the run; only its PBKDF2 hash reaches the database, through a private temporary file sent with `run-sql.sh --query --script`. No suite depends on another having run, and no test password is stored.
+- **Summary:** Each test suite makes the people it signs in as, named `TEST_...`, and removes them and everything they made in an EXIT trap. The admin test principal gets a random password generated for the run; only its PBKDF2 hash reaches the database, through a private temporary file sent with `run-sql.sh --query --script`. The agent tests' people have no password at all. No suite acts as a real person, so no test decision stays in a person's history. No suite depends on another having run, and no test password is stored.
 - **Location:** `bin/test-principals.sh`, `bin/password-hash.sh`, `test/agents/10_setup.sql`, `test/agents/90_cleanup.sql`, `bin/run-endpoint-tests.sh`, `bin/run-browser-smoke.sh`, `bin/run-agent-tests.sh`
 - **Status:** in-use
 - **Notes:** Replaces the fixed `USER1` fixture and `ROAD_TEST_PASSWORD` (20 December 2026). Keep `/*` out of SQL comments sent to SQLcl on standard input: it opens a block comment there.

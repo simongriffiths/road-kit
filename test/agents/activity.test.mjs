@@ -2,7 +2,7 @@
 // The list a person shares with their agents, and the activity view, over HTTP. Run by
 // bin/run-agent-tests.sh. TEST_AGENT_OWNER (OWNER) makes an agent and a key; the agent's token works
 // on OWNER's todos; OWNER reads what both of them did at GET /activity/; another person
-// (TEST_AGENT_OTHER) and their agent see none of it. The PL/SQL suites demo_todo_api_test and
+// (TEST_AGENT_OTHER) and their agent see none of it, nor does an administrator (TEST_AGENT_ADMIN). The PL/SQL suites demo_todo_api_test and
 // demo_activity_api_test cover each rule; this covers the routes, the privilege and the token's scope.
 // Needs ORDS_BASE_URL, AUTH_URL, TOKEN_OWNER, TOKEN_OTHER, TOKEN_ADMIN. Keys are never printed.
 

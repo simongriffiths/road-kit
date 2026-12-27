@@ -260,7 +260,7 @@ There is no authentication context. A person counts as signed in while a token i
 
 ### 7.3 Who Is Signed In
 
-`src/hooks/useSession.ts` reads `GET /session/me/`, which returns the principal, scope and other details as the database sees them. `AppShell` calls it once and passes the result to the account menu and the session drawer.
+`src/hooks/useSession.ts` reads `GET /session/me/`, which returns the principal, scope and other details as the database sees them. `AppShell` calls it once and passes the result to the account menu and the session drawer, and the principal to the pages through the outlet's context.
 
 The scope may be used to hide a control that the person cannot use. The database still makes every authorisation decision.
 

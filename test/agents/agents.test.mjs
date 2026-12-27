@@ -2,8 +2,8 @@
 // Agents and API keys over HTTP (spec-patch-15), run by bin/run-agent-tests.sh. TEST_AGENT_OWNER
 // (OWNER) makes an agent of its own and a key for it; the key buys a token at /api-auth/tokens;
 // the agent is its own principal, holds only the demo's agent role, and works todos; another person
-// (TEST_AGENT_OTHER) cannot see it; ADMIN sees every agent and revokes; revoked and retired keys buy
-// nothing. Keys are never printed.
+// (TEST_AGENT_OTHER) cannot see it; an administrator (TEST_AGENT_ADMIN) sees every agent
+// and revokes; revoked and retired keys buy nothing. Keys are never printed.
 // Needs ORDS_BASE_URL, AUTH_URL, TOKEN_OWNER, TOKEN_ADMIN, TOKEN_OTHER.
 
 const base = process.env.ORDS_BASE_URL;

@@ -152,8 +152,9 @@ The check can calculate hex values, `var()` references and `color-mix(in oklab, 
 
 - The first link on the page is "Skip to content", which goes to the `<main>` element.
 - The current section is marked with `aria-current`.
+- The account button shows the first two letters of the session principal. The person's own entries on Activity show the same letters. Both use `src/utils/initials.ts`.
 - The account menu holds session details, the contract version, My agents, My passkeys, the theme choice and sign out. My passkeys appears only when passkeys are on and the person's scope includes `road.passkey.self_serve`.
-- The session drawer shows what `GET /session/me/` returned. The shell reads it once when it loads, and "Read again" reads it again. Closing the drawer returns focus to the account button.
+- The session drawer shows what `GET /session/me/` returned. The shell reads it once when it loads, and "Read again" reads it again. A page that needs the signed-in principal takes it from the shell with `useOutletContext`, and makes no request of its own. Closing the drawer returns focus to the account button.
 - No page scrolls sideways at 320 pixels wide.
 
 ### 7.3 Messages
@@ -205,4 +206,4 @@ No test covers the `sidebar` layout or the "Skip to content" link.
 |---|---|---|
 | 1.0 | 2026-12-26 | First version, written from the reference application |
 | 1.1 | 2026-12-27 | Search box removed from the top bar. Page width, Home panel, place of messages, Undo toast, confirmation dialog and dates added |
-| 1.2 | 2026-12-27 | Activity page: quiet notices, day headings and times |
+| 1.2 | 2026-12-27 | Activity page: quiet notices, day headings and times. Initials from the session principal |

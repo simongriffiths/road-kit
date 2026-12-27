@@ -344,7 +344,7 @@ The endpoint tests and the browser tests both create `TEST_ENDPOINT_ADMIN`, and 
 bin/run-agent-tests.sh --env dev
 ```
 
-The script reads `config/local.env` itself and needs the demo. `test/agents/10_setup.sql` creates the test users. The script then creates short-lived tokens, runs the agent, activity, API surface and `road-cli` tests in `test/agents/`, and runs the browser tests for the agent page, the todo page, the activity page and the application shell. `test/agents/90_cleanup.sql` removes the test users when the script exits.
+The script reads `config/local.env` itself and needs the demo. `test/agents/10_setup.sql` creates the test users: `TEST_AGENT_OWNER`, `TEST_AGENT_OTHER` and `TEST_AGENT_ADMIN`, an administrator. The tests never act as a real user such as `ADMIN`, because their decisions would stay in that user's activity. The script then creates short-lived tokens, runs the agent, activity, API surface and `road-cli` tests in `test/agents/`, and runs the browser tests for the agent page, the todo page, the activity page and the application shell. `test/agents/90_cleanup.sql` removes the test users when the script exits.
 
 ### 8.3 Skill Acceptance Test
 

@@ -41,6 +41,11 @@ test.describe('Activity', () => {
       await expect(refused).toHaveCount(1);
       await expect(refused).toContainText(`Refused. ${repeat.rejections[0].message}`);
 
+      // The person's initials are the same on their entries as on the account button.
+      const letters = page.getByRole('button', { name: /^Account menu/ }).locator('[aria-hidden="true"]').first();
+      await expect(letters).toHaveText('TE');
+      await expect(added.locator('[aria-hidden="true"]').first()).toHaveText(await letters.innerText());
+
       const show = page.getByRole('group', { name: 'Show' });
       await show.getByRole('button', { name: 'Refused' }).click();
       await expect(refused).toHaveCount(1);

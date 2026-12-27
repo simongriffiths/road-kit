@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useTheme } from '../../hooks/useTheme';
 import type { ThemeChoice } from '../../hooks/useTheme';
+import { initials } from '../../utils/initials';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
   DropdownMenuSeparator, DropdownMenuTrigger
@@ -23,7 +24,6 @@ export function AccountMenu({ principal, inTopBar, onOpenDrawer, onSignOut, show
 }) {
   const navigate = useNavigate();
   const { choice, setChoice } = useTheme();
-  const initials = (principal ?? '?').slice(0, 2).toUpperCase();
 
   return (
     <DropdownMenu>
@@ -32,7 +32,7 @@ export function AccountMenu({ principal, inTopBar, onOpenDrawer, onSignOut, show
         ref={triggerRef}
       >
         <span className="sr-only">Account menu, </span>
-        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-strong">{initials}</span>
+        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-strong">{initials(principal)}</span>
         <span className={`hidden min-w-0 flex-col leading-tight sm:flex ${inTopBar ? 'md:max-lg:hidden' : ''}`}>
           <span className="truncate text-[13px] font-semibold">{principal ?? 'Signed in'}</span>
           <span className="text-xs text-muted-foreground">Signed in</span>

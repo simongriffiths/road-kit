@@ -14,6 +14,9 @@ import { NavLinks } from './NavLinks';
 import { SessionDrawer } from './SessionDrawer';
 import type { DrawerTab } from './SessionDrawer';
 
+// What a page gets from the shell through useOutletContext, so that it does not read the session again.
+export interface ShellContext { principal: string | null }
+
 // The frame around every signed-in screen (spec-patch-18 section 6): a top bar or a sidebar, set in
 // src/config/app.ts, with the main sections in a bottom tab bar below 768 px, a skip link, the
 // account menu and the session drawer. Pages render into <Outlet />.
@@ -24,6 +27,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
   const accountRef = useRef<HTMLButtonElement>(null);
   const sidebar = app.layout === 'sidebar';
+  const principal = sessionState.session?.principal ?? null;
 
   useEffect(() => {
     document.documentElement.lang = 'en';
@@ -43,7 +47,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
       inTopBar={!sidebar}
       onOpenDrawer={setDrawer}
       onSignOut={signOut}
-      principal={sessionState.session?.principal ?? null}
+      principal={principal}
       showPasskeys={showPasskeys}
       triggerRef={accountRef}
     />
@@ -80,7 +84,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             </header>
 
             <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 pb-28 pt-6 outline-none sm:px-8 sm:pt-8 md:pb-14" id="main" tabIndex={-1}>
-              {children ?? <Outlet />}
+              {children ?? <Outlet context={{ principal } satisfies ShellContext} />}
             </main>
           </div>
         </div>
