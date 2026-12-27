@@ -251,7 +251,7 @@ Running one numbered script writes no row. A development schema can therefore ho
 
 ### 6.3 Scripts Outside the Full Deploy
 
-**`deploy/create/97_demo.sql`** installs the todo demo: a table, a trigger, packages, ORDS routes, roles and permissions. Run it after `00_full.sql`. An application that has its own model leaves it out. It loads the governed surface contract as its last deployment step, by calling `generated/96_contract.sql`.
+**`deploy/create/97_demo.sql`** installs the todo demo: a table, a trigger, indexes, packages, ORDS routes, roles and permissions. Run it after `00_full.sql`. An application that has its own model leaves it out. It loads the governed surface contract as its last deployment step, by calling `generated/96_contract.sql`.
 
 **`deploy/create/generated/96_contract.sql`** loads the contract into the `road_contract` table, from which `GET /contract/` and the version on each response are read. `scripts/contract-to-sql.mjs` generates it from `contract/<APP_NAME>.gsc.json`. Run it separately in these cases:
 

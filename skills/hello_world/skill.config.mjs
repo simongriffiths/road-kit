@@ -13,9 +13,11 @@ export default {
   roleData: { file: 'deploy/create/97_demo.sql', role: 'todo_agent' },
   workflow: `## Work
 
-1. \`road-cli todos\` lists your open todos, one per line: the id, then the title.
+1. \`road-cli todos\` lists the open todos, one per line: the id, then the title.
 2. \`road-cli todo-add TITLE\` adds one. Add \`--notes TEXT\` for notes, or \`--notes -\` to read them from standard input.
 3. \`road-cli todo-done ID\` marks one done; \`road-cli todo-reopen ID\` makes a done one open again.
 
-You only ever see and change your own todos. A todo that is someone else's, or deleted, is reported as not existing.`,
+You work on your owner's todo list. Your owner and their other agents see and change the same todos, so a todo may
+have changed, or been finished, since you last listed it. Your changes are recorded under your own name. If you have
+no owner, the list is your own. A todo on another person's list, or a deleted one, is reported as not existing.`,
 };

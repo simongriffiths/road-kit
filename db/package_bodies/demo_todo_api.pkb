@@ -66,6 +66,14 @@ create or replace package body demo_todo_api as
     return l_result;
   end build_todo_json;
 
+  function list_owner return number is
+    l_caller number := road_ctx_pkg.principal_id;
+    l_owner  number;
+  begin
+    select max(owner_principal_id) into l_owner from road_agents where principal_id = l_caller;
+    return nvl(l_owner, l_caller);
+  end list_owner;
+
   ---------------------------------------------------------------------------
   -- Views
   ---------------------------------------------------------------------------
@@ -80,6 +88,7 @@ create or replace package body demo_todo_api as
     l_offset  number := nvl(p_offset, 0);
     l_limit   number := nvl(p_limit, c_default_limit);
     l_status  varchar2(10 char) := upper(trim(p_status));
+    l_mine    number := list_owner;
     l_owner   number;
     l_pattern varchar2(400 char);
     l_items   json;
@@ -96,10 +105,10 @@ create or replace package body demo_todo_api as
       road_surface_api.bad_request('status must be one of OPEN, DONE, DELETED');
     end if;
 
-    -- THE authorisation case this demo exists to show. Reading your own rows needs todo.list;
-    -- reading anyone else's needs todo.list_all as well.
-    l_owner := nvl(p_owner, road_ctx_pkg.principal_id);
-    if l_owner != road_ctx_pkg.principal_id then
+    -- THE authorisation case this demo exists to show. Reading your own list needs todo.list;
+    -- reading any other needs todo.list_all as well.
+    l_owner := nvl(p_owner, l_mine);
+    if l_owner != l_mine then
       road_ctx_pkg.require_permission('todo.list_all');
     end if;
 
@@ -169,7 +178,7 @@ create or replace package body demo_todo_api as
       when no_data_found then
         raise_application_error(road_surface_api.c_not_found, 'Todo ' || p_todo_id || ' not found');
     end;
-    if l_owner != road_ctx_pkg.principal_id and not road_ctx_pkg.has_permission('todo.list_all') then
+    if l_owner != list_owner and not road_ctx_pkg.has_permission('todo.list_all') then
       raise_application_error(road_surface_api.c_not_found, 'Todo ' || p_todo_id || ' not found');
     end if;
     l_token := road_surface_api.new_token('get_todo');
@@ -183,6 +192,7 @@ create or replace package body demo_todo_api as
   ---------------------------------------------------------------------------
 
   function create_todo(p_body in json, p_idempotency_key in varchar2) return json is
+    l_owner    number := list_owner;
     l_key      varchar2(400);
     l_title    varchar2(4000);
     l_notes    varchar2(4000);
@@ -217,19 +227,19 @@ create or replace package body demo_todo_api as
     savepoint sp_create_todo;
     select min(todo_id) into l_existing
       from demo_todos
-     where owner_principal_id = road_ctx_pkg.principal_id
+     where owner_principal_id = l_owner
        and status = 'OPEN'
        and lower(title) = lower(l_title);
     if l_existing is not null then
       rollback to savepoint sp_create_todo;
       return road_surface_api.reject(c_create,
-        road_decision_api.rejection('TITLE_TAKEN', 'You already have an open todo with this title.',
+        road_decision_api.rejection('TITLE_TAKEN', 'The list already has an open todo with this title.',
                                     false, ids(l_existing)),
         p_idempotency_key => l_key);
     end if;
 
     insert into demo_todos (owner_principal_id, title, notes, due_at)
-    values (road_ctx_pkg.principal_id, l_title, l_notes, l_due)
+    values (l_owner, l_title, l_notes, l_due)
     returning todo_id into l_id;
 
     l_token := road_surface_api.new_token('create_todo');
@@ -244,9 +254,10 @@ create or replace package body demo_todo_api as
   end create_todo;
 
   -- The four actions on a todo the caller read share one shape, so they share one implementation;
-  -- p_action says which. Only the owner may act: another owner's todo, a deleted one and a missing
-  -- one are refused alike.
+  -- p_action says which. The todo must be on the caller's list: one on another list, a deleted one
+  -- and a missing one are refused alike.
   function decide(p_action in varchar2, p_todo_id in number, p_body in json) return json is
+    l_owner      number := list_owner;
     l_token_text varchar2(100) := json_value(p_body, '$.read_token');
     l_token      raw(16);
     l_key        varchar2(400);
@@ -303,7 +314,7 @@ create or replace package body demo_todo_api as
       select * into l_row
         from demo_todos
        where todo_id = p_todo_id
-         and owner_principal_id = road_ctx_pkg.principal_id
+         and owner_principal_id = l_owner
          and status != 'DELETED'
          for update;
     exception

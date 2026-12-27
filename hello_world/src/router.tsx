@@ -3,6 +3,7 @@ import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { AppShell } from './components/road/AppShell';
 import { RequireAuth } from './components/RequireAuth';
 import { ROUTER_BASENAME } from './config/runtime';
+import { ActivityPage } from './pages/ActivityPage';
 import { AgentsPage } from './pages/AgentsPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -28,6 +29,7 @@ export const router = createBrowserRouter(
           children: [
             { path: '/', element: <HomePage /> },
             { path: '/session', element: <SessionPage /> },
+            { path: '/activity', element: <ActivityPage /> },
             { path: '/agents', element: <AgentsPage /> },
             { path: '/passkeys', element: <PasskeysPage /> },
             { path: '/todos', element: <TodosPage /> }

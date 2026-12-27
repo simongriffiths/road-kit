@@ -2,7 +2,8 @@ create or replace package body demo_todo_api_test as
 
   -- The tests that carry this package are test_other_owners_todo_is_not_found (the ownership seam)
   -- and test_stale_token_leaves_no_change (the concurrency seam). The rest cover each rule of
-  -- contract/hello_world.gsc.json, replays, the view envelope and the reserved purge.
+  -- contract/hello_world.gsc.json, replays, the view envelope, the reserved purge, and the list that
+  -- a person shares with their agents.
 
   c_issuer constant varchar2(64) := 'urn:road:test:demo_todo';
 
@@ -29,12 +30,29 @@ create or replace package body demo_todo_api_test as
     return l_id;
   end principal_of;
 
+  -- An agent with the demo's agent role, and with the owner named, or none.
+  procedure add_agent(p_subject in varchar2, p_owner in varchar2) is
+    l_id    number;
+    l_owner number := case when p_owner is not null then principal_of(p_owner) end;
+  begin
+    insert into road_principals (issuer, subject, display_name, status)
+    values (c_issuer, p_subject, 'demo_todo test fixture', 'ACTIVE')
+    returning principal_id into l_id;
+    insert into road_agents (principal_id, owner_principal_id, created_by)
+    values (l_id, l_owner, nvl(l_owner, l_id));
+    insert into road_principal_roles (principal_id, role_name) values (l_id, 'todo_agent');
+  end add_agent;
+
+  procedure teardown;
+
   procedure setup is
     l_owner number;
     l_other number;
     l_admin number;
   begin
     execute immediate 'alter session disable parallel dml';
+    -- What a run that was cut short left behind.
+    teardown;
 
     -- OWNER holds the ordinary todo permissions; OTHER holds the same but owns different rows;
     -- ADMIN holds todo_admin only. Three principals is the minimum that can show ownership
@@ -68,6 +86,12 @@ create or replace package body demo_todo_api_test as
      where not exists (select 1 from road_principal_roles
                         where principal_id = l_admin and role_name = 'todo_admin');
 
+    -- Two agents of OWNER, one of OTHER, and one without an owner.
+    add_agent('OWNER_AGENT', 'OWNER');
+    add_agent('OWNER_AGENT_2', 'OWNER');
+    add_agent('OTHER_AGENT', 'OTHER');
+    add_agent('LONE_AGENT', null);
+
     commit;
   end setup;
 
@@ -79,6 +103,8 @@ create or replace package body demo_todo_api_test as
     delete from road_decisions
      where principal_id in (select principal_id from road_principals where issuer = c_issuer);
     delete from road_principal_roles
+     where principal_id in (select principal_id from road_principals where issuer = c_issuer);
+    delete from road_agents
      where principal_id in (select principal_id from road_principals where issuer = c_issuer);
     delete from road_principals where issuer = c_issuer;
     commit;
@@ -394,6 +420,199 @@ create or replace package body demo_todo_api_test as
   end test_delete_is_soft;
 
   ---------------------------------------------------------------------------
+  -- The list a person shares with their agents
+  ---------------------------------------------------------------------------
+
+  function decided_by(p_out in json) return number is
+    l_audit number := json_value(p_out, '$.audit_id' returning number);
+    l_id    number;
+  begin
+    select principal_id into l_id from road_decisions where decision_id = l_audit;
+    return l_id;
+  end decided_by;
+
+  procedure test_list_owner is
+  begin
+    be('OWNER');
+    assert_eq('a person', to_char(principal_of('OWNER')), to_char(demo_todo_api.list_owner));
+    be('OWNER_AGENT');
+    assert_eq('their agent', to_char(principal_of('OWNER')), to_char(demo_todo_api.list_owner));
+    be('LONE_AGENT');
+    assert_eq('an agent without an owner', to_char(principal_of('LONE_AGENT')), to_char(demo_todo_api.list_owner));
+    road_ctx_pkg.end_request;
+    assert_eq('no session', null, to_char(demo_todo_api.list_owner));
+  end test_list_owner;
+
+  -- An agent reads and changes a todo its owner made, and is recorded as the one who changed it.
+  procedure test_agent_works_owners_list is
+    l_id   number := seed_todo('OWNER', 'shared');
+    l_out  json;
+    l_view clob;
+  begin
+    be('OWNER_AGENT');
+    l_view := demo_todo_api.list_todos;
+    assert_eq('listed', to_char(l_id), json_value(l_view, '$.items[0].todo_id'));
+    l_view := demo_todo_api.get_todo(l_id);
+    assert_eq('read', 'shared', json_value(l_view, '$.todo.title'));
+    l_out := demo_todo_api.revise_todo(l_id, body_with(read_token, '"title":"shared, revised"'));
+    assert_eq('revise', 'accepted', decision(l_out));
+    assert_eq('revised by', to_char(principal_of('OWNER_AGENT')), to_char(decided_by(l_out)));
+    l_out := demo_todo_api.complete_todo(l_id, body_with(json_value(l_out, '$.result.read_token')));
+    assert_eq('complete', 'accepted', decision(l_out));
+    assert_eq('completed by', to_char(principal_of('OWNER_AGENT')), to_char(decided_by(l_out)));
+    l_out := demo_todo_api.reopen_todo(l_id, body_with(json_value(l_out, '$.result.read_token')));
+    assert_eq('reopen', 'accepted', decision(l_out));
+    assert_eq('still the owner''s', to_char(principal_of('OWNER')), to_char(owner_of(l_id)));
+  end test_agent_works_owners_list;
+
+  procedure test_agent_create_goes_on_owners_list is
+    l_out  json;
+    l_id   number;
+    l_view clob;
+  begin
+    be('OWNER_AGENT');
+    l_out := demo_todo_api.create_todo(json('{"title":"from the agent"}'), 'k-agent-1');
+    l_id := json_value(l_out, '$.result.todo_id' returning number);
+    assert_eq('owner', to_char(principal_of('OWNER')), to_char(owner_of(l_id)));
+    assert_eq('recorded under the agent', to_char(principal_of('OWNER_AGENT')), to_char(decided_by(l_out)));
+    if not raises(-20001, 'x := demo_todo_api.create_todo(json(''{"title":"t","owner_principal_id":'
+                          || principal_of('OWNER') || '}''), ''k-agent-2'');') then
+      fail('an agent may not name an owner, even its own');
+    end if;
+    be('OWNER');
+    l_view := demo_todo_api.get_todo(l_id);
+    assert_eq('the owner reads it', 'from the agent', json_value(l_view, '$.todo.title'));
+    be('OWNER_AGENT_2');
+    l_view := demo_todo_api.get_todo(l_id);
+    assert_eq('so does their other agent', 'from the agent', json_value(l_view, '$.todo.title'));
+  end test_agent_create_goes_on_owners_list;
+
+  -- Another person's agent gets the same answers as another person.
+  procedure test_strangers_agent_is_kept_out is
+    l_id      number := seed_todo('OWNER', 'not yours either');
+    l_hidden  json;
+    l_missing json;
+    l_view    clob;
+  begin
+    be('OTHER_AGENT');
+    l_view := demo_todo_api.list_todos;
+    if json_exists(l_view, '$.items[0]') then fail('another person''s todos are not listed'); end if;
+    if not raises(road_surface_api.c_not_found, 'c := demo_todo_api.get_todo(' || l_id || ');') then
+      fail('another person''s todo must not be readable');
+    end if;
+    l_hidden := demo_todo_api.complete_todo(l_id, body_with(rawtohex(sys_guid())));
+    l_missing := demo_todo_api.complete_todo(-1, body_with(rawtohex(sys_guid())));
+    assert_eq('rule', 'TODO_NOT_FOUND', rule(l_hidden));
+    assert_eq('the same words as a missing one', json_value(l_missing, '$.rejections[0].message'),
+              json_value(l_hidden, '$.rejections[0].message'));
+    if json_exists(l_hidden, '$.rejections[0].ids') then fail('no ids for a hidden todo'); end if;
+    assert_eq('unchanged', 'OPEN', status_of(l_id));
+    -- The same title on another list is not taken.
+    assert_eq('title', 'accepted', decision(demo_todo_api.create_todo(json('{"title":"not yours either"}'), 'k-str-1')));
+  end test_strangers_agent_is_kept_out;
+
+  -- Naming the list you work on is not an escalation. Naming any other list is, for an agent too.
+  procedure test_agent_owner_param is
+    l_view clob;
+  begin
+    be('OWNER_AGENT');
+    l_view := demo_todo_api.list_todos(p_owner => principal_of('OWNER'));
+    if json_value(l_view, '$.read_token') is null then fail('the owner''s list, named'); end if;
+    if not raises(-20403, 'c := demo_todo_api.list_todos(p_owner => ' || principal_of('OTHER') || ');') then
+      fail('another person''s list needs todo.list_all');
+    end if;
+  end test_agent_owner_param;
+
+  procedure test_agent_without_owner_has_own_list is
+    l_theirs number := seed_todo('OWNER', 'a person''s');
+    l_out    json;
+    l_view   clob;
+  begin
+    be('LONE_AGENT');
+    l_out := demo_todo_api.create_todo(json('{"title":"my own"}'), 'k-lone-1');
+    assert_eq('owner', to_char(principal_of('LONE_AGENT')), to_char(owner_of(json_value(l_out, '$.result.todo_id' returning number))));
+    l_view := demo_todo_api.list_todos;
+    assert_eq('its own', 'my own', json_value(l_view, '$.items[0].title'));
+    if json_exists(l_view, '$.items[1]') then fail('nobody else''s todos'); end if;
+    if not raises(road_surface_api.c_not_found, 'c := demo_todo_api.get_todo(' || l_theirs || ');') then
+      fail('a person''s todo must not be readable');
+    end if;
+  end test_agent_without_owner_has_own_list;
+
+  procedure test_title_taken_across_the_list is
+    l_id  number := seed_todo('OWNER', 'Said once');
+    l_out json;
+  begin
+    be('OWNER_AGENT');
+    l_out := demo_todo_api.create_todo(json('{"title":"said once"}'), 'k-tt-1');
+    assert_eq('agent after owner', 'TITLE_TAKEN', rule(l_out));
+    assert_eq('ids', to_char(l_id), json_value(l_out, '$.rejections[0].ids[0]'));
+    l_out := demo_todo_api.create_todo(json('{"title":"agent first"}'), 'k-tt-2');
+    be('OWNER');
+    assert_eq('owner after agent', 'TITLE_TAKEN',
+              rule(demo_todo_api.create_todo(json('{"title":"Agent first"}'), 'k-tt-3')));
+  end test_title_taken_across_the_list;
+
+  -- The key belongs to the caller: a person and their agent may use the same one, and each gets a
+  -- decision of their own.
+  procedure test_keys_belong_to_the_caller is
+    l_person json;
+    l_agent  json;
+  begin
+    be('OWNER');
+    l_person := demo_todo_api.create_todo(json('{"title":"person"}'), 'k-same');
+    be('OWNER_AGENT');
+    l_agent := demo_todo_api.create_todo(json('{"title":"agent"}'), 'k-same');
+    assert_eq('agent', 'accepted', decision(l_agent));
+    if json_value(l_person, '$.audit_id') = json_value(l_agent, '$.audit_id') then
+      fail('an agent must not replay its owner''s decision');
+    end if;
+  end test_keys_belong_to_the_caller;
+
+  -- A change by either makes the other's earlier read stale.
+  procedure test_stale_between_person_and_agent is
+    l_id           number := seed_todo('OWNER', 'both');
+    l_person_token varchar2(40);
+    l_agent_token  varchar2(40);
+    l_out          json;
+  begin
+    be('OWNER');
+    l_person_token := read_token;
+    be('OWNER_AGENT');
+    l_agent_token := read_token;
+    l_out := demo_todo_api.revise_todo(l_id, body_with(l_agent_token, '"title":"agent was here"'));
+    assert_eq('agent', 'accepted', decision(l_out));
+    be('OWNER');
+    l_out := demo_todo_api.complete_todo(l_id, body_with(l_person_token));
+    assert_eq('person, stale', 'STALE_TOKEN', rule(l_out));
+    assert_eq('still open', 'OPEN', status_of(l_id));
+    l_out := demo_todo_api.complete_todo(l_id, body_with(read_token));
+    assert_eq('person, fresh', 'accepted', decision(l_out));
+    be('OWNER_AGENT');
+    l_out := demo_todo_api.reopen_todo(l_id, body_with(l_agent_token));
+    assert_eq('agent, stale', 'STALE_TOKEN', rule(l_out));
+    assert_eq('still done', 'DONE', status_of(l_id));
+  end test_stale_between_person_and_agent;
+
+  -- Deleting is the agent role's permission to give. An agent that has it deletes from the owner's list.
+  procedure test_agent_delete_follows_its_role is
+    l_id    number := seed_todo('OWNER', 'agent deletes');
+    l_agent number := principal_of('OWNER_AGENT');
+  begin
+    delete from road_principal_roles where principal_id = l_agent;
+    insert into road_principal_roles (principal_id, role_name) values (l_agent, 'todo_admin');
+    be('OWNER_AGENT');
+    if not raises(-20403, 'x := demo_todo_api.delete_todo(' || l_id || ', json(''{"read_token":"'
+                          || rawtohex(sys_guid()) || '"}''));') then
+      fail('a role without todo.delete may not delete');
+    end if;
+    insert into road_principal_roles (principal_id, role_name) values (l_agent, 'user');
+    be('OWNER_AGENT');
+    assert_eq('with todo.delete', 'accepted', decision(demo_todo_api.delete_todo(l_id, body_with(read_token))));
+    assert_eq('deleted', 'DELETED', status_of(l_id));
+  end test_agent_delete_follows_its_role;
+
+  ---------------------------------------------------------------------------
   -- The reserved purge
   ---------------------------------------------------------------------------
 
@@ -463,6 +682,16 @@ create or replace package body demo_todo_api_test as
         when 'same_token_replays'  then test_same_token_same_todo_replays;
         when 'revise_wrong'        then test_revise_wrong_calls;
         when 'delete_soft'         then test_delete_is_soft;
+        when 'list_owner'          then test_list_owner;
+        when 'agent_works_list'    then test_agent_works_owners_list;
+        when 'agent_create'        then test_agent_create_goes_on_owners_list;
+        when 'strangers_agent'     then test_strangers_agent_is_kept_out;
+        when 'agent_owner_param'   then test_agent_owner_param;
+        when 'agent_no_owner'      then test_agent_without_owner_has_own_list;
+        when 'title_across_list'   then test_title_taken_across_the_list;
+        when 'keys_per_caller'     then test_keys_belong_to_the_caller;
+        when 'stale_between'       then test_stale_between_person_and_agent;
+        when 'agent_delete'        then test_agent_delete_follows_its_role;
         when 'purge_denied'        then test_purge_denied_without_permission;
         when 'purge_crosses'       then test_purge_crosses_owners_and_spares_open;
         when 'purge_future'        then test_purge_refuses_a_future_cutoff;
@@ -499,6 +728,16 @@ create or replace package body demo_todo_api_test as
     exec('same_token_replays');
     exec('revise_wrong');
     exec('delete_soft');
+    exec('list_owner');
+    exec('agent_works_list');
+    exec('agent_create');
+    exec('strangers_agent');
+    exec('agent_owner_param');
+    exec('agent_no_owner');
+    exec('title_across_list');
+    exec('keys_per_caller');
+    exec('stale_between');
+    exec('agent_delete');
     exec('purge_denied');
     exec('purge_crosses');
     exec('purge_future');

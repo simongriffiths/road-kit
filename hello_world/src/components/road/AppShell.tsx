@@ -40,6 +40,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
   const account = (
     <AccountMenu
+      inTopBar={!sidebar}
       onOpenDrawer={setDrawer}
       onSignOut={signOut}
       principal={sessionState.session?.principal ?? null}

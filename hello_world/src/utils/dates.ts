@@ -42,6 +42,19 @@ export function showShortDate(value: string | Date): string {
   return d.toLocaleDateString(undefined, dayParts(d));
 }
 
+export function showTime(value: string | Date): string {
+  return new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+// A heading for a day: "Today", "Yesterday" or "Friday 25 December".
+export function showDay(value: string | Date, now = new Date()): string {
+  const d = new Date(value);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'long', ...dayParts(d), month: 'long' });
+}
+
 export function showDateTime(value: string | Date): string {
   const d = new Date(value);
   return d.toLocaleString(undefined, { ...dayParts(d), hour: '2-digit', minute: '2-digit' });

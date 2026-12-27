@@ -17,7 +17,8 @@ export const app = {
   nav: [
     { to: '/', label: 'Home', icon: 'home' },
     { to: '/todos', label: 'Todos', icon: 'list' },
-    { to: '/agents', label: 'Agents', icon: 'bot' }
+    { to: '/agents', label: 'Agents', icon: 'bot' },
+    { to: '/activity', label: 'Activity', icon: 'activity' }
   ] as NavItem[],
   points: [
     'Agents get their own API keys, and you can revoke one at any time.',

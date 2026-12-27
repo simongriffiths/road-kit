@@ -1,5 +1,5 @@
 # UI Theme and App Shell
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** Draft
 
 ---
@@ -166,11 +166,13 @@ Toasts confirm a copy to the clipboard, and offer Undo after a todo is completed
 
 `ConfirmDialog.tsx` asks before an action that cannot be undone. Cancel has the focus when it opens. When it closes, focus returns to the control that opened it.
 
+On Activity, a refusal is part of the entry it belongs to: a box that starts with "Refused.", then the database's message. It uses `Notice` with `quiet`, so a screen reader reads it with the entry and does not announce it.
+
 A status is always given in words. Colour alone does not carry it. This is a convention.
 
 ### 7.4 Dates
 
-`src/utils/dates.ts` has the two ways to show a date, both in the browser's locale: `showShortDate`, for example "25 Dec", and `showDateTime`, for example "25 Dec, 14:05". They add the year when it is not the current year. Times have no seconds.
+`src/utils/dates.ts` has the ways to show a date, all in the browser's locale: `showShortDate`, for example "25 Dec", and `showDateTime`, for example "25 Dec, 14:05". A list grouped by day uses `showDay` for the heading, which gives "Today", "Yesterday" or, for example, "Friday 25 December", and `showTime` for each row. They add the year when it is not the current year. Times have no seconds.
 
 ---
 
@@ -203,3 +205,4 @@ No test covers the `sidebar` layout or the "Skip to content" link.
 |---|---|---|
 | 1.0 | 2026-12-26 | First version, written from the reference application |
 | 1.1 | 2026-12-27 | Search box removed from the top bar. Page width, Home panel, place of messages, Undo toast, confirmation dialog and dates added |
+| 1.2 | 2026-12-27 | Activity page: quiet notices, day headings and times |

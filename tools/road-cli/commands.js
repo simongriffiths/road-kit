@@ -7,7 +7,7 @@
 module.exports = {
   app: 'road-kit-demo',
   acceptVersion: '0',
-  help: `  todos                            your open todos, one line each
+  help: `  todos                            the open todos on your owner's list
   todo-add TITLE [--notes TEXT|-]  add a todo
   todo-done ID                     mark a todo done
   todo-reopen ID                   make a done todo open again`,

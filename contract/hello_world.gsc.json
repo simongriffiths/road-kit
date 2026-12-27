@@ -9,10 +9,10 @@
   "surface": {
     "id": "hello_world",
     "title": "road-kit todo demo",
-    "description": "road-kit's reference governed surface: a small todo list that shows each part of a Governed Surface Contract once. People and agents change data only through these governed actions. Business rules answer 200 with a decision record; wrong calls are 400s. Copy the wiring, not the domain."
+    "description": "road-kit's reference governed surface: a small todo list that shows each part of a Governed Surface Contract once. A person and the agents they own share one list. People and agents change data only through these governed actions. Business rules answer 200 with a decision record; wrong calls are 400s. Copy the wiring, not the domain."
   },
   "envelope": {
-    "contract_version": "0.2.0",
+    "contract_version": "0.3.0",
     "identity": {
       "established_from": [
         "jwt"
@@ -22,7 +22,7 @@
         "subject"
       ],
       "system_processes": "run_as_system_owner",
-      "description": "People sign in and get a JWT. An agent is its own principal with the application's agent role and never acts under a person's identity: it sends {\"api_key\": \"...\"} to POST /api-auth/tokens, outside this surface, and receives a JWT for 15 minutes, which it sends as a bearer token like a person. The owner of every todo is the caller, taken from the session, never from a request."
+      "description": "People sign in and get a JWT. An agent is its own principal with the application's agent role and never acts under a person's identity: it sends {\"api_key\": \"...\"} to POST /api-auth/tokens, outside this surface, and receives a JWT for 15 minutes, which it sends as a bearer token like a person. Whose list a request works on comes from the session, never from the request: a person's own list, and for an agent its owner's list. An agent with no owner has a list of its own. Every decision is recorded under the caller, so an agent's changes are recorded as the agent's."
     },
     "versioning": {
       "response_field": "contract_version",
@@ -45,7 +45,7 @@
       {
         "id": "todos.create",
         "title": "Add a todo",
-        "description": "Propose a new todo for the caller. The owner is the caller; a request that names an owner is a wrong call.",
+        "description": "Propose a new todo on the caller's list. An agent's list is its owner's list. A request that names an owner is a wrong call.",
         "action_resource": {
           "rest": {
             "method": "POST",
@@ -100,7 +100,7 @@
             {
               "id": "TITLE_TAKEN",
               "kind": "integrity",
-              "description": "The caller has no other open todo with this title.",
+              "description": "The list has no other open todo with this title, whoever added it.",
               "consumer_visible": true
             }
           ]
@@ -234,13 +234,13 @@
             {
               "id": "TODO_NOT_FOUND",
               "kind": "access",
-              "description": "The todo exists and is the caller's own. Another owner's todo, or a deleted one, gets the same answer as one that does not exist.",
+              "description": "The todo is on the caller's list, which for an agent is its owner's list. A todo on another list, or a deleted one, gets the same answer as one that does not exist.",
               "consumer_visible": true
             },
             {
               "id": "STALE_TOKEN",
               "kind": "concurrency",
-              "description": "The todo has not changed since the read token was issued. Read it again and decide again.",
+              "description": "The todo has not changed since the read token was issued, whether a person or an agent changed it. Read it again and decide again.",
               "consumer_visible": true
             },
             {
@@ -370,13 +370,13 @@
             {
               "id": "TODO_NOT_FOUND",
               "kind": "access",
-              "description": "The todo exists and is the caller's own. Another owner's todo, or a deleted one, gets the same answer as one that does not exist.",
+              "description": "The todo is on the caller's list, which for an agent is its owner's list. A todo on another list, or a deleted one, gets the same answer as one that does not exist.",
               "consumer_visible": true
             },
             {
               "id": "STALE_TOKEN",
               "kind": "concurrency",
-              "description": "The todo has not changed since the read token was issued. Read it again and decide again.",
+              "description": "The todo has not changed since the read token was issued, whether a person or an agent changed it. Read it again and decide again.",
               "consumer_visible": true
             },
             {
@@ -506,13 +506,13 @@
             {
               "id": "TODO_NOT_FOUND",
               "kind": "access",
-              "description": "The todo exists and is the caller's own. Another owner's todo, or a deleted one, gets the same answer as one that does not exist.",
+              "description": "The todo is on the caller's list, which for an agent is its owner's list. A todo on another list, or a deleted one, gets the same answer as one that does not exist.",
               "consumer_visible": true
             },
             {
               "id": "STALE_TOKEN",
               "kind": "concurrency",
-              "description": "The todo has not changed since the read token was issued. Read it again and decide again.",
+              "description": "The todo has not changed since the read token was issued, whether a person or an agent changed it. Read it again and decide again.",
               "consumer_visible": true
             },
             {
@@ -642,13 +642,13 @@
             {
               "id": "TODO_NOT_FOUND",
               "kind": "access",
-              "description": "The todo exists and is the caller's own. Another owner's todo, or a deleted one, gets the same answer as one that does not exist.",
+              "description": "The todo is on the caller's list, which for an agent is its owner's list. A todo on another list, or a deleted one, gets the same answer as one that does not exist.",
               "consumer_visible": true
             },
             {
               "id": "STALE_TOKEN",
               "kind": "concurrency",
-              "description": "The todo has not changed since the read token was issued. Read it again and decide again.",
+              "description": "The todo has not changed since the read token was issued, whether a person or an agent changed it. Read it again and decide again.",
               "consumer_visible": true
             }
           ]
@@ -803,7 +803,7 @@
       {
         "id": "todos.list",
         "title": "List todos",
-        "meaning": "The caller's todos, newest first, with the read token a later action on any of them must carry. Deleted todos are left out unless asked for. Another owner's todos need todo.list_all.",
+        "meaning": "The todos on the caller's list, newest first, with the read token a later action on any of them must carry. An agent's list is its owner's list. Deleted todos are left out unless asked for. Another list needs todo.list_all.",
         "resource": {
           "rest": {
             "method": "GET",
@@ -835,7 +835,7 @@
             },
             "owner": {
               "type": "integer",
-              "description": "Another principal's todos. Needs todo.list_all."
+              "description": "The principal whose list to read. Any list but the caller's needs todo.list_all."
             },
             "offset": {
               "type": "integer",
@@ -876,7 +876,8 @@
                     "description": "Database-issued id."
                   },
                   "owner_principal_id": {
-                    "type": "integer"
+                    "type": "integer",
+                    "description": "The principal whose list the todo is on. road_decisions records who changed it."
                   },
                   "title": {
                     "type": "string"
@@ -958,7 +959,7 @@
       {
         "id": "todos.get",
         "title": "Get a todo",
-        "meaning": "One todo as it is now, with the read token a later action on it must carry.",
+        "meaning": "One todo on the caller's list as it is now, with the read token a later action on it must carry. An agent's list is its owner's list.",
         "resource": {
           "rest": {
             "method": "GET",
@@ -1004,7 +1005,8 @@
                   "description": "Database-issued id."
                 },
                 "owner_principal_id": {
-                  "type": "integer"
+                  "type": "integer",
+                  "description": "The principal whose list the todo is on. road_decisions records who changed it."
                 },
                 "title": {
                   "type": "string"
@@ -1066,6 +1068,219 @@
             "todos.complete",
             "todos.reopen"
           ]
+        }
+      },
+      {
+        "id": "activity.list",
+        "title": "List activity",
+        "meaning": "What the caller and the agents they own proposed, and what the database decided, newest first. It covers the actions on todos, agents and API keys. Decisions that other people or their agents made are never included, whatever the caller's permissions.",
+        "resource": {
+          "rest": {
+            "method": "GET",
+            "path": "/activity/"
+          }
+        },
+        "authority": {
+          "actor": {
+            "model": "authenticated",
+            "required_permissions": [
+              "activity.read"
+            ],
+            "attribution_required": false
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "decision": {
+              "enum": [
+                "rejected"
+              ],
+              "description": "Only the refusals."
+            },
+            "principal_id": {
+              "type": "integer",
+              "description": "Only this actor's decisions: the caller, or an agent the caller owns. Any other value is a wrong call."
+            },
+            "before": {
+              "type": "integer",
+              "description": "Only decisions older than this decision id: next_before from the previous page."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "25 if not given."
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "items",
+            "hasMore",
+            "limit",
+            "next_before",
+            "actors"
+          ],
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "decision_id",
+                  "decided_at",
+                  "actor",
+                  "action_id",
+                  "decision",
+                  "subject",
+                  "rejections"
+                ],
+                "properties": {
+                  "decision_id": {
+                    "type": "integer",
+                    "description": "The audit_id of the outcome."
+                  },
+                  "decided_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "actor": {
+                    "type": "object",
+                    "required": [
+                      "principal_id",
+                      "kind",
+                      "name"
+                    ],
+                    "properties": {
+                      "principal_id": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "enum": [
+                          "you",
+                          "agent"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "description": "Who proposed it."
+                  },
+                  "action_id": {
+                    "type": "string",
+                    "description": "The id of the action in this contract."
+                  },
+                  "decision": {
+                    "enum": [
+                      "accepted",
+                      "rejected"
+                    ],
+                    "description": "The decision as it was reported to the actor."
+                  },
+                  "subject": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "todo",
+                          "agent",
+                          "api_key"
+                        ]
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The record's name as it is now. Null when the decision named no record, or the record no longer exists or is not the caller's to see."
+                      }
+                    }
+                  },
+                  "rejections": {
+                    "type": "array",
+                    "description": "Empty when accepted.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "rule_id",
+                        "message"
+                      ],
+                      "properties": {
+                        "rule_id": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "hasMore": {
+              "type": "boolean"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "next_before": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "The value of before for the next page. Null on the last page."
+            },
+            "actors": {
+              "type": "array",
+              "description": "The caller first, then every agent they own, retired ones included.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "principal_id",
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "principal_id": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "enum": [
+                      "you",
+                      "agent"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "keys": {
+          "identity": [
+            "decision_id"
+          ]
+        },
+        "time": {
+          "stated_as": "timestamp",
+          "granularity": "response",
+          "response_fields": [
+            "as_at"
+          ]
+        },
+        "scope": {
+          "access_rules_apply": true,
+          "statement_field": "scope"
         }
       }
     ]

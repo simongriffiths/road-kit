@@ -54,3 +54,6 @@ commit;
 begin demo_todo_api_test.run_all; end;
 /
 commit;
+begin demo_activity_api_test.run_all; end;
+/
+commit;

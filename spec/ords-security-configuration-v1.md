@@ -132,6 +132,7 @@ road-kit defines these privileges:
 | `road.passkey.self_serve` | `/api/v1/passkeys/*` |
 | `session.me.read` | `/api/v1/session/me/*` |
 | `todo.rw` (demo) | `/api/v1/todos/*` |
+| `activity.read` (demo) | `/api/v1/activity/*` |
 
 ### 6.3 Role-Based Variant
 
@@ -393,3 +394,4 @@ Where key rotation is supported, tests should also verify post-rotation behaviou
 | 1.0 | 2026-04-21 | Initial draft based on external OIDC, ORDS OAuth, and ORDS local JWT scaffold source implementations |
 | 1.1 | 2026-12-03 | Section 7.2 lists the token-protected deploy upload route |
 | 1.2 | 2026-12-26 | Section 6.2: a permission for each privilege, and the `road.admin.rw` example. Section 7.2 lists every public endpoint. Application-level 403 (section 7.4). Schema-level trust only (section 8.4). Profile and origin settings (section 13.3) |
+| 1.3 | 2026-12-27 | Section 6.2 lists the demo's `activity.read` |

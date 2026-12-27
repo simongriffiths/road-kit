@@ -13,7 +13,7 @@ prompt === drop demo application (spec patch 08) ===
 
 prompt --- seed rows ---
 
-delete from road_role_permissions where permission_name like 'todo.%';
+delete from road_role_permissions where permission_name like 'todo.%' or permission_name = 'activity.read';
 delete from road_role_permissions where role_name = 'todo_admin';
 delete from road_role_permissions where role_name = 'todo_agent';
 delete from road_role_permissions where role_name = 'user' and permission_name in ('road.agents.rw', 'road.agent.self_serve', 'road.passkey.self_serve');
@@ -21,11 +21,23 @@ delete from road_principal_roles where role_name = 'todo_agent';
 delete from road_roles where role_name = 'todo_agent';
 update road_config set config_value = null where config_key = 'agents.role' and config_value = 'todo_agent';
 delete from road_principal_roles where role_name = 'todo_admin';
-delete from road_permissions where permission_name like 'todo.%';
+delete from road_permissions where permission_name like 'todo.%' or permission_name = 'activity.read';
 delete from road_roles where role_name = 'todo_admin';
 commit;
 
-prompt --- ORDS module, privilege and scope ---
+prompt --- ORDS modules, privileges and scope ---
+
+@bin/sql/log BEGIN api/modules/activity/module.drop.sql
+@api/modules/activity/module.drop.sql
+@bin/sql/log END api/modules/activity/module.drop.sql
+
+begin
+  ords.delete_privilege(p_name => 'activity.read');
+exception
+  when others then
+    null;
+end;
+/
 
 begin
   ords.delete_module(p_module_name => 'hello_api.todos');
@@ -53,8 +65,36 @@ update jwt_scaffold_config
 
 commit;
 
-prompt --- package ---
+prompt --- packages ---
 
+begin
+  execute immediate 'drop package body demo_activity_api_test';
+exception
+  when others then
+    if sqlcode != -4043 then raise; end if;
+end;
+/
+begin
+  execute immediate 'drop package body demo_activity_api';
+exception
+  when others then
+    if sqlcode != -4043 then raise; end if;
+end;
+/
+begin
+  execute immediate 'drop package demo_activity_api_test';
+exception
+  when others then
+    if sqlcode != -4043 then raise; end if;
+end;
+/
+begin
+  execute immediate 'drop package demo_activity_api';
+exception
+  when others then
+    if sqlcode != -4043 then raise; end if;
+end;
+/
 begin
   execute immediate 'drop package body demo_todo_api_test';
 exception
@@ -84,8 +124,11 @@ exception
 end;
 /
 
-prompt --- trigger and table ---
+prompt --- index, trigger and table ---
 
+@bin/sql/log BEGIN db/indexes/road_decisions_principal.drop.sql
+@db/indexes/road_decisions_principal.drop.sql
+@bin/sql/log END db/indexes/road_decisions_principal.drop.sql
 @bin/sql/log BEGIN db/triggers/demo_todos_updated_at.drop.sql
 @db/triggers/demo_todos_updated_at.drop.sql
 @bin/sql/log END db/triggers/demo_todos_updated_at.drop.sql

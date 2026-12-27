@@ -162,6 +162,10 @@ Pagination parameters are passed as query parameters:
 GET /api/v1/customers/?offset=0&limit=25
 ```
 
+A governed view (see `governed-surface-contract-v1.md`) adds the contract's standard fields to `items`, `hasMore` and `limit`.
+
+If new records are added at the start of a list while a person reads it, an offset repeats rows. For such a list, page by key: the response gives `next_before`, the last id on the page, or null on the last page. The client sends it as `before` to get the next page. `GET /api/v1/activity/` works this way.
+
 ### 6.2 Single Resource Responses
 
 Single resource responses return the object directly, without an envelope:

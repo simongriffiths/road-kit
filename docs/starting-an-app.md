@@ -79,19 +79,25 @@ git commit -qam "Rename road-kit to reading_list"
 Delete its database objects, API module and deploy scripts:
 
 ```bash
-git rm -rq db/tables/demo_todos.* db/triggers/demo_todos_updated_at.* db/package_specs/demo_todo_api* db/package_bodies/demo_todo_api* api/modules/todos deploy/create/97_demo.sql deploy/drop/97_demo.sql
+git rm -rq db/tables/demo_todos.* db/triggers/demo_todos_updated_at.* db/package_specs/demo_todo_api* db/package_bodies/demo_todo_api* db/package_specs/demo_activity_api* db/package_bodies/demo_activity_api* db/indexes/road_decisions_principal.* api/modules/todos api/modules/activity deploy/create/97_demo.sql deploy/drop/97_demo.sql
 ```
 
 Delete its screens:
 
 ```bash
-git rm -rq reading_list/src/api/todos.ts reading_list/src/components/todos reading_list/src/hooks/useTodos.ts reading_list/src/hooks/useHomeSummary.ts reading_list/src/pages/TodosPage.tsx reading_list/src/pages/HomePage.tsx
+git rm -rq reading_list/src/api/todos.ts reading_list/src/components/todos reading_list/src/hooks/useTodos.ts reading_list/src/hooks/useHomeSummary.ts reading_list/src/pages/TodosPage.tsx reading_list/src/pages/HomePage.tsx reading_list/src/api/activity.ts reading_list/src/components/activity reading_list/src/hooks/useActivity.ts reading_list/src/pages/ActivityPage.tsx
+```
+
+The Agents page stays, and has a link to the Activity page. Take the link out:
+
+```bash
+sed -i '' -e '/See activity/d' -e '/import { Link }/d' reading_list/src/pages/AgentsPage.tsx
 ```
 
 Delete the tests and the agent skill that need it:
 
 ```bash
-git rm -rq reading_list/e2e/todos.smoke.spec.ts reading_list/e2e/shell.smoke.spec.ts reading_list/e2e/agents.smoke.spec.ts test/endpoint/todos.endpoint.sh test/agents bin/run-agent-tests.sh skills/hello_world bin/run-skill-acceptance.sh test/skill/decisions.sql test/skill/verify.mjs
+git rm -rq reading_list/e2e/todos.smoke.spec.ts reading_list/e2e/shell.smoke.spec.ts reading_list/e2e/agents.smoke.spec.ts reading_list/e2e/activity.smoke.spec.ts test/endpoint/todos.endpoint.sh test/agents bin/run-agent-tests.sh skills/hello_world bin/run-skill-acceptance.sh test/skill/decisions.sql test/skill/verify.mjs
 ```
 
 Three shared files still mention it. Take its tests out of the two test lists. The second command also removes the role permission test, which
@@ -99,7 +105,7 @@ needs an administrator-only permission. Put that line back when your application
 names in `test/endpoint/admin-permissions.endpoint.sh`.
 
 ```bash
-sed -i '' '/demo_todo_api_test/,/^commit/d' test/plsql/run-framework-tests.sql
+sed -i '' -e '/demo_todo_api_test/,/^commit/d' -e '/demo_activity_api_test/,/^commit/d' test/plsql/run-framework-tests.sql
 ```
 
 ```bash
@@ -468,8 +474,8 @@ node scripts/contract-to-sql.mjs
 
 ### 5.4 The routes
 
-In `api/routes.mjs`, replace the whole `todos` entry with this one. Leave the `agents` and `passkeys`
-entries as they are.
+In `api/routes.mjs`, replace the whole `todos` entry with this one, and delete the `activity` entry. Leave
+the `agents` and `passkeys` entries as they are.
 
 <!-- file: api/routes.mjs, replace the todos entry -->
 ```js
@@ -730,11 +736,11 @@ export function BooksPage() {
 }
 ```
 
-Use it in `reading_list/src/router.tsx`. This command removes the todo page and puts the new page at the
-application's first address:
+Use it in `reading_list/src/router.tsx`. This command removes the todo and activity pages and puts the
+new page at the application's first address:
 
 ```bash
-sed -i '' -e '/TodosPage/d' -e 's/HomePage/BooksPage/g' reading_list/src/router.tsx
+sed -i '' -e '/TodosPage/d' -e '/ActivityPage/d' -e 's/HomePage/BooksPage/g' reading_list/src/router.tsx
 ```
 
 The browser sign-in tests look for the todo application's greeting or welcome. Change them to look for the new heading:
@@ -814,6 +820,9 @@ title again. The page shows the database's reason for refusing it.
 - **Agents.** They are off until you give them a role. road-kit's `deploy/create/97_demo.sql` shows the role
   and permissions. The agent tests, the skill and `tools/road-cli/commands.js` are written for todos, so
   copy them from road-kit and change them.
+- **Activity.** road-kit's `demo_activity_api` shows people what they and their agents did. To have the same
+  page, copy the package, its index, its route, its contract entry and its screen from road-kit, and change
+  the names of the actions and records.
 - **Your own documentation.** Replace `README.md`, `docs/`, `PATTERNS.md` and `contract/checklist.md`, which
   describe road-kit. Update `AGENTS.md`, and remove its last section.
 - **Sign-in.** The password sign-in is for development. Read `spec/authentication-spec-v1.md` before other

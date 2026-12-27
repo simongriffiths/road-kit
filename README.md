@@ -41,7 +41,7 @@ People and agents use the same API, so the same rules apply to both.
 | Governed actions | Each change is a named action with declared rules. A refusal comes back with the rule and a message, and is recorded |
 | Contract | One JSON document describes every action, view and rule. The API publishes it, and scripts check it against the deployed endpoints |
 | Safe retries | A repeated request returns the first answer. A change based on out-of-date data is refused |
-| Agents | A person can create an agent, give it an API key and revoke the key. A command-line client and a generated skill are included |
+| Agents | A person can create an agent, give it an API key and revoke the key. In the todo application, an agent works on its owner's list, and the Activity page shows what each of them did. A command-line client and a generated skill are included |
 | User interface | React, TypeScript, Tailwind CSS and shadcn/ui, with light and dark themes. An app sets its own look in one CSS file |
 | Deployment | Scripts that deploy the schema, API and interface, refuse the wrong database, log each run and record which commit was deployed |
 | Tests | PL/SQL, HTTP, browser and agent tests that run against a deployed application |

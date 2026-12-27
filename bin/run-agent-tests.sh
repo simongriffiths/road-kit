@@ -23,7 +23,7 @@ cleanup() { run "${ENV_NAME}" test/agents/90_cleanup.sql || true; }
 trap cleanup EXIT
 
 run "${ENV_NAME}" test/agents/10_setup.sql
-mint() { bin/get-test-token.sh --env "${ENV_NAME}" --username "$1" --scope "road.agents.rw road.passkey.self_serve session.me.read todo.rw" --ttl 15; }
+mint() { bin/get-test-token.sh --env "${ENV_NAME}" --username "$1" --scope "activity.read road.agents.rw road.passkey.self_serve session.me.read todo.rw" --ttl 15; }
 export TOKEN_OWNER="$(mint TEST_AGENT_OWNER)"
 export TOKEN_ADMIN="$(mint ADMIN)"
 export TOKEN_OTHER="$(mint TEST_AGENT_OTHER)"
@@ -31,12 +31,13 @@ export ORDS_BASE_URL="${ROAD_ORDS_HOST%/}/ords/${API_BASE_PATH}/api/v1"
 export AUTH_URL="${ROAD_ORDS_HOST%/}/ords/${API_BASE_PATH}/api-auth/tokens"
 
 node test/agents/agents.test.mjs
+node test/agents/activity.test.mjs
 node test/agents/surface.test.mjs
 node test/agents/road-cli.test.mjs
 
-# My agents, Todos and the app shell in a browser, against the deployed scaffold app. They use no passkey, so
+# My agents, Todos, Activity and the app shell in a browser, against the deployed scaffold app. They use no passkey, so
 # they run at the ORDS host unless ROAD_APP_URL names another address of the app.
 export ROAD_APP_URL="${ROAD_APP_URL:-${ROAD_ORDS_HOST%/}/ords/${UI_BASE_PATH}/ui/${APP_NAME}/}"
 # An existing browser folder may be given; otherwise road-kit's own (npx playwright install).
 export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${PROJECT_ROOT}/.playwright-browsers}"
-(cd hello_world && npx playwright test e2e/agents.smoke.spec.ts e2e/todos.smoke.spec.ts e2e/shell.smoke.spec.ts --config playwright.config.ts --reporter=line)
+(cd hello_world && npx playwright test e2e/agents.smoke.spec.ts e2e/todos.smoke.spec.ts e2e/activity.smoke.spec.ts e2e/shell.smoke.spec.ts --config playwright.config.ts --reporter=line)

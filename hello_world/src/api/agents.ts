@@ -15,6 +15,7 @@ export interface AgentKey {
 }
 
 export interface Agent {
+  // The agent's principal_id: an agent is a principal of its own.
   agent_id: number;
   subject: string;
   display_name: string;

@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { createAgent, createKey, listAgents, newKey, retireAgent, revokeKey } from '../api/agents';
 import type { Agent, AgentKey } from '../api/agents';
 import { Bot } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 import { ConfirmDialog } from '../components/road/ConfirmDialog';
 import type { ConfirmRequest } from '../components/road/ConfirmDialog';
@@ -159,6 +160,7 @@ export function AgentsPage() {
             <h2 className="m-0 text-base font-semibold [overflow-wrap:anywhere]">{a.display_name}</h2>
             <StatusBadge kind={a.status === 'ACTIVE' ? 'success' : 'neutral'}>{a.status.toLowerCase()}</StatusBadge>
             <span className="min-w-0 flex-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{a.subject}{a.owner ? `, owned by ${a.owner}` : ', shared'}</span>
+            {all ? null : <Link aria-label={`See activity of ${a.display_name}`} className="text-[13px] font-medium" state={{ principalId: a.agent_id }} to="/activity">See activity</Link>}
             {a.status === 'ACTIVE' ? <Button onClick={() => handleRetire(a)} size="sm" variant="outline">Retire</Button> : null}
           </div>
           {(a.keys ?? []).length > 0 ? (

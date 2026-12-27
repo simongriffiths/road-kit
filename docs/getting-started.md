@@ -189,7 +189,10 @@ https://<host>/ords/hello_api/ui/hello_world/
   the same todo in the second tab and save it, then save the first. The database refuses the first
   edit, and the page keeps what you typed.
 - **An agent.** Open Agents, create an agent and create a key for it. `tools/road-cli/README.md` says how to
-  use the key from the command line. Revoke the key to stop the agent.
+  use the key from the command line. The agent works on your todo list: add a todo on the Todos page, then
+  complete it as the agent. Revoke the key to stop the agent.
+- **The activity.** Open Activity. It lists what you and your agents did, and the changes that the database
+  refused, with the reason for each. Add a todo with a title that is already on your list to see a refusal.
 - **The contract.** Open `https://<host>/ords/hello_api/api/v1/contract/`. It lists every action and view,
   and the rules that can refuse a request.
 

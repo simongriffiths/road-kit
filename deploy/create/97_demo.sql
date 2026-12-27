@@ -4,16 +4,18 @@ whenever sqlerror exit failure rollback
 prompt === demo application (spec patch 08) ===
 
 -- INTENT:
--- Purpose: Deploy the todo demo application -- one table, one package, its permissions and its
---   role -- so road-kit's own framework features can be exercised in road-kit.
--- Approach: Table, index and trigger, then the package, then the seed, then verification.
+-- Purpose: Deploy the todo demo application -- one table, two packages, their permissions and
+--   roles -- so road-kit's own framework features can be exercised in road-kit.
+-- Approach: Table, indexes and trigger, then the packages, then the seed, then verification.
 -- Reason: Three framework features are untestable without an application: the RESERVED
 --   application permission (spec-patch-07 section 3.1's worked example),
 --   grant_all_app_permissions, and the "an application extends the role model" pattern.
 -- Expected objects: DEMO_TODOS, DEMO_TODOS_OWNER_STATUS, DEMO_TODOS_UPDATED_AT_TRG,
---   DEMO_TODO_API (+ _TEST), 7 permissions, 2 roles (todo_admin, and todo_agent with agents.role
---   set to it, spec-patch-15).
--- Risk: Low, and confined -- every object is demo_/todo. prefixed.
+--   DEMO_TODO_API (+ _TEST), DEMO_ACTIVITY_API (+ _TEST), ROAD_DECISIONS_PRINCIPAL_IX, ORDS modules
+--   todos and activity, 9 permissions (the todo ones and activity.read), 2 roles (todo_admin, and
+--   todo_agent with agents.role set to it, spec-patch-15).
+-- Risk: Low, and confined. The one object on a framework table is ROAD_DECISIONS_PRINCIPAL_IX, an
+--   index. Rerunnable: the table and its rows are left as they are.
 -- Prior history checked: build-plan-08 phase 5.
 -- END INTENT
 
@@ -37,8 +39,11 @@ prompt --- table, index, trigger ---
 @bin/sql/log BEGIN db/triggers/demo_todos_updated_at.create.sql
 @db/triggers/demo_todos_updated_at.create.sql
 @bin/sql/log END db/triggers/demo_todos_updated_at.create.sql
+@bin/sql/log BEGIN db/indexes/road_decisions_principal.create.sql
+@db/indexes/road_decisions_principal.create.sql
+@bin/sql/log END db/indexes/road_decisions_principal.create.sql
 
-prompt --- package ---
+prompt --- packages ---
 
 @bin/sql/log BEGIN db/package_specs/demo_todo_api.pks
 @db/package_specs/demo_todo_api.pks
@@ -46,12 +51,24 @@ prompt --- package ---
 @bin/sql/log BEGIN db/package_specs/demo_todo_api_test.pks
 @db/package_specs/demo_todo_api_test.pks
 @bin/sql/log END db/package_specs/demo_todo_api_test.pks
+@bin/sql/log BEGIN db/package_specs/demo_activity_api.pks
+@db/package_specs/demo_activity_api.pks
+@bin/sql/log END db/package_specs/demo_activity_api.pks
+@bin/sql/log BEGIN db/package_specs/demo_activity_api_test.pks
+@db/package_specs/demo_activity_api_test.pks
+@bin/sql/log END db/package_specs/demo_activity_api_test.pks
 @bin/sql/log BEGIN db/package_bodies/demo_todo_api.pkb
 @db/package_bodies/demo_todo_api.pkb
 @bin/sql/log END db/package_bodies/demo_todo_api.pkb
 @bin/sql/log BEGIN db/package_bodies/demo_todo_api_test.pkb
 @db/package_bodies/demo_todo_api_test.pkb
 @bin/sql/log END db/package_bodies/demo_todo_api_test.pkb
+@bin/sql/log BEGIN db/package_bodies/demo_activity_api.pkb
+@db/package_bodies/demo_activity_api.pkb
+@bin/sql/log END db/package_bodies/demo_activity_api.pkb
+@bin/sql/log BEGIN db/package_bodies/demo_activity_api_test.pkb
+@db/package_bodies/demo_activity_api_test.pkb
+@bin/sql/log END db/package_bodies/demo_activity_api_test.pkb
 
 prompt --- permissions ---
 
@@ -61,11 +78,11 @@ prompt --- permissions ---
 -- way to test that rule at all.
 insert into road_permissions (permission_name, description, is_reserved)
 select p.name, p.descr, p.reserved from (
-  select 'todo.list'     as name, 'List your own todos'                 as descr, 'N' as reserved from dual union all
+  select 'todo.list'     as name, 'List the todos on your list'         as descr, 'N' as reserved from dual union all
   select 'todo.get',           'Read one todo',                              'N' from dual union all
   select 'todo.create',        'Create a todo',                              'N' from dual union all
-  select 'todo.update',        'Modify a todo you own',                      'N' from dual union all
-  select 'todo.delete',        'Soft-delete a todo you own',                 'N' from dual union all
+  select 'todo.update',        'Change a todo on your list',                 'N' from dual union all
+  select 'todo.delete',        'Soft-delete a todo on your list',            'N' from dual union all
   select 'todo.list_all',      'List todos belonging to any principal',      'N' from dual union all
   select 'todo.purge',         'Irreversibly delete completed todos before a cutoff, across all '
                                || 'owners',                                  'Y' from dual
@@ -79,6 +96,17 @@ update road_permissions
    set is_reserved = 'Y'
  where permission_name = 'todo.purge'
    and is_reserved = 'N';
+
+-- A schema deployed before agents worked on their owner's list has the earlier descriptions.
+update road_permissions
+   set description = case permission_name
+                       when 'todo.list'   then 'List the todos on your list'
+                       when 'todo.update' then 'Change a todo on your list'
+                       when 'todo.delete' then 'Soft-delete a todo on your list'
+                     end
+ where (permission_name, description) in (('todo.list',   'List your own todos'),
+                                          ('todo.update', 'Modify a todo you own'),
+                                          ('todo.delete', 'Soft-delete a todo you own'));
 
 prompt --- todo_admin role ---
 
@@ -180,6 +208,30 @@ select 'todo_admin', 'todo.rw' from dual
 
 commit;
 
+prompt --- activity view ---
+
+@bin/sql/log BEGIN api/modules/activity/module.create.sql
+@api/modules/activity/module.create.sql
+@bin/sql/log END api/modules/activity/module.create.sql
+@bin/sql/log BEGIN api/modules/activity/privileges.create.sql
+@api/modules/activity/privileges.create.sql
+@bin/sql/log END api/modules/activity/privileges.create.sql
+
+-- One permission, both the ORDS gate and what demo_activity_api checks, as road.passkey.self_serve is.
+insert into road_permissions (permission_name, description, is_reserved)
+select 'activity.read', 'See what you and your agents proposed, and the decisions. For people, not for agent roles.', 'N'
+  from dual
+ where not exists (select 1 from road_permissions where permission_name = 'activity.read');
+
+-- To user only. todo_agent does not get it, and neither does road.system_admin, which holds no
+-- application permission (rule 2, 95_data.sql).
+insert into road_role_permissions (role_name, permission_name)
+select 'user', 'activity.read' from dual
+ where not exists (select 1 from road_role_permissions
+                    where role_name = 'user' and permission_name = 'activity.read');
+
+commit;
+
 prompt --- agents for the todo demo (spec-patch-15) ---
 
 -- The demo switches self-serve agents on, so road-kit's own tests and tools/road-cli can exercise
@@ -188,9 +240,14 @@ prompt --- agents for the todo demo (spec-patch-15) ---
 -- what its agents may do; this is the worked example.
 insert into road_roles (role_name, display_name, description, is_reserved)
 select 'todo_agent', 'Todo agent',
-       'Held by every agent principal in the demo: works its own todos, nothing else.', 'N'
+       'Held by every agent principal in the demo: works on its owner''s todo list, nothing else.', 'N'
   from dual
  where not exists (select 1 from road_roles where role_name = 'todo_agent');
+-- A schema deployed before agents worked on their owner's list has the earlier description.
+update road_roles
+   set description = 'Held by every agent principal in the demo: works on its owner''s todo list, nothing else.'
+ where role_name = 'todo_agent'
+   and description = 'Held by every agent principal in the demo: works its own todos, nothing else.';
 commit;
 
 -- Pairs, so scripts/generate-skill.mjs can read the role's permissions from this file (roleData in
@@ -292,7 +349,21 @@ begin
    where permission_name like 'todo.%' and attached_by is not null;
   assert(l_count = 0, 'todo permissions must be deploy-attached, found ' || l_count || ' session rows');
 
-  dbms_output.put_line('[INFO] Demo application verified: 7 permissions (1 reserved), '
+  -- 5. The activity view is for people. An agent that held activity.read could read its own record,
+  --    but the demo keeps the view to the person who owns the agents.
+  select count(*) into l_count
+    from road_role_permissions
+   where role_name = 'todo_agent' and permission_name = 'activity.read';
+  assert(l_count = 0, 'todo_agent must not hold activity.read');
+
+  -- 6. Rule 2 of spec patch 06: road.system_admin holds no application permission.
+  select count(*) into l_count
+    from road_role_permissions
+   where role_name = 'road.system_admin'
+     and (permission_name = 'activity.read' or permission_name like 'todo.%');
+  assert(l_count = 0, 'road.system_admin must hold no permission of the demo, found ' || l_count);
+
+  dbms_output.put_line('[INFO] Demo application verified: 7 todo permissions (1 reserved), activity.read, '
                        || 'todo_admin correctly restricted');
 end;
 /

@@ -551,6 +551,7 @@ A key stops at once when it is revoked or expires, or when its agent is retired 
 Rules for agents and keys:
 
 - Agents are off until `road_config` `agents.role` names a role. People who may create agents also need the permissions `road.agent.self_serve` and `road.agents.rw`. The second is the ORDS privilege on `/api/v1/agents/`.
+- An application decides whose records an agent works on. If agents work on their owner's records, find the owner from the session's principal and `road_agents`, in one place, and never from a request. The agent still acts as itself: its own role decides what it may do, and `road_decisions` records its decisions under its own principal. `demo_todo_api.list_owner` is the example.
 - Give the agent role `session.me.read`, so that an agent can read its own identity and scope.
 - One person may own `agents.limit_per_owner` active agents (default 5). Retired agents do not count.
 - A holder of `road.api_key.manage` can see every agent, make and revoke keys for it, and retire it. Only such a holder can make a shared agent, which has no owner. A shared agent is not affected when the person who made it is suspended.
@@ -623,3 +624,4 @@ A ROAD authentication provider is conformant only if:
 | 1.0 | 2026-04-21 | Initial draft based on external OIDC, ORDS OAuth, and ORDS local JWT scaffold source implementations |
 | 1.1 | 2026-11-15 | Section 11.6: agents and API keys (spec-patch-15) |
 | 1.2 | 2026-12-26 | Provenance rewritten. 403 for a missing permission (section 4.3). Section 5 matches the built client. Sections 8.1, 8.2 and 11.5.3 added. Rules for scaffold passwords, passkeys, email and agents added |
+| 1.3 | 2026-12-27 | Section 11.6: agents that work on their owner's records |

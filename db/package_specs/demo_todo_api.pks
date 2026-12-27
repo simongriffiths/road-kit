@@ -5,8 +5,13 @@ create or replace package demo_todo_api as
   -- contract/hello_world.gsc.json, and everything below is an action or a view in it.
   --
   -- It is a reference, not a product and not a starter template. Copy the WIRING and throw the
-  -- domain away: permission checks in the package, the owner taken from the session, one decision
+  -- domain away: permission checks in the package, the list taken from the session, one decision
   -- shape in every action, read tokens for staleness, the standard fields on every view.
+  --
+  -- WHOSE LIST. A person works on their own list. An agent with an owner works on its owner's list,
+  -- so that one list serves a person and all of their agents. An agent without an owner has a list
+  -- of its own. list_owner below decides this, and nothing else does. The agent still acts as itself:
+  -- its own permissions decide what it may do, and its decisions are recorded under its own principal.
   --
   -- Rule 1 of spec-patch-08, which keeps it honest: THE DEMO APP MAY NEVER CAUSE A FRAMEWORK CHANGE.
   -- If it needs something road-kit lacks, that is a specification question for the framework, raised
@@ -33,13 +38,20 @@ create or replace package demo_todo_api as
   c_purge    constant varchar2(30) := 'todos.purge';
 
   -- What every view says about withheld data (definition 7.4).
-  c_scope constant varchar2(200) :=
-    'Results are limited to your own todos unless you may list everyone''s. Deleted todos are left out unless asked for.';
+  c_scope constant varchar2(300) :=
+    'Results are limited to your own list unless you may list everyone''s todos. '
+    || 'An agent''s list is its owner''s. Deleted todos are left out unless asked for.';
+
+  -- The principal whose list the caller works on: the owner of the caller, when the caller is an
+  -- agent that has one, and otherwise the caller. It reads the session and road_agents, and takes no
+  -- parameter, so that no request can choose a list. Null when there is no session.
+  function list_owner return number;
 
   -- todos.list: GET /todos/   requires todo.list
-  -- Another owner's todos need todo.list_all as well. The check is on the VALUE: passing your own id
-  -- is not an escalation. DELETED rows are left out unless p_status asks for them by name. hasMore
-  -- comes from fetching limit+1 rows; there is deliberately no total, which would be a second scan.
+  -- p_owner is the principal whose list to read. A list other than the caller's (list_owner) needs
+  -- todo.list_all as well. The check is on the VALUE: naming your own list is not an escalation.
+  -- DELETED rows are left out unless p_status asks for them by name. hasMore comes from fetching
+  -- limit+1 rows; there is deliberately no total, which would be a second scan.
   -- Returns the view with its standard fields and ONE read token for the whole read: it covers every
   -- todo in items, and an action on a todo carries it with the todo's id.
   function list_todos(
@@ -51,22 +63,23 @@ create or replace package demo_todo_api as
   ) return clob;
 
   -- todos.get: GET /todos/{id}/   requires todo.get
-  -- The caller's own todo, or any todo for a holder of todo.list_all. A missing todo, another
-  -- owner's and a deleted one are all 404: the permission is held and the ROW is out of scope, and a
-  -- 403 would confirm the row exists.
+  -- A todo on the caller's list, or any todo for a holder of todo.list_all. A missing todo, one on
+  -- another list and a deleted one are all 404: the permission is held and the ROW is out of scope,
+  -- and a 403 would confirm the row exists.
   function get_todo(p_todo_id in number) return clob;
 
   -- todos.create: POST /todos/   requires todo.create; Idempotency-Key
   -- p_body: { "title": "...", "notes": "...", "due_at": "<iso8601>" }
-  -- The owner is the caller and is NEVER read from the body: a body that names one is a wrong call
+  -- The owner is list_owner and is NEVER read from the body: a body that names one is a wrong call
   -- (400), not silently ignored, because ignoring it would tell a prober the forgery worked.
   -- Rule: TITLE_TAKEN.
   function create_todo(p_body in json, p_idempotency_key in varchar2) return json;
 
   -- The next four change a todo the caller read, so each carries the read token (p_body.read_token)
   -- and its natural idempotency key is (principal, id, read token). Rules, in order:
-  -- TODO_NOT_FOUND, STALE_TOKEN, then the action's own. Only the owner may act: another owner's todo
-  -- looks missing.
+  -- TODO_NOT_FOUND, STALE_TOKEN, then the action's own. The todo must be on the caller's list: one on
+  -- another list looks missing. The principal in the key is the caller, never the owner of the list,
+  -- so a person and their agent do not replay each other's answers.
 
   -- todos.revise: POST /todos/{id}/revisions/   requires todo.update
   -- p_body: { "read_token", and at least one of "title", "notes", "due_at" }. Rule: TODO_DONE.

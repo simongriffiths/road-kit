@@ -45,7 +45,7 @@ status becomes `superseded` and the entry names the replacement.
 - **Summary:** A governed action returns an outcome with HTTP 200, accepted or rejected, and never raises a business rejection. `road_decision_api` writes the decision record and builds the outcome: accepted records in the caller's transaction, rejected records in an autonomous one so they survive the rollback. The same table replays an earlier outcome for a repeated idempotency key.
 - **Location:** `db/tables/road_decisions.create.sql`, `db/indexes/road_decisions_idempotency.create.sql`, `db/package_specs/road_decision_api.pks`, `db/package_bodies/road_decision_api.pkb`, `db/package_bodies/road_decision_api_test.pkb`, `spec/error-handling-contract-v1.md`
 - **Status:** experimental
-- **Notes:** Implements GSC definition 0.1.0 sections 6.4 to 6.7. `demo_todo_api` and `road_agent_api` use it over HTTP, through `road_surface_api` (`surface-contract-served`). Depends on `road-session-context` for the principal. Records decisions, not field changes.
+- **Notes:** Implements GSC definition 0.1.0 sections 6.4 to 6.7. `demo_todo_api` and `road_agent_api` use it over HTTP, through `road_surface_api` (`surface-contract-served`). `activity-from-decision-record` shows people their own decisions from it. Depends on `road-session-context` for the principal. Records decisions, not field changes.
 
 ### Contract served from the database, version on every response
 - **Slug:** surface-contract-served
@@ -60,6 +60,20 @@ status becomes `superseded` and the entry names the replacement.
 - **Location:** `db/package_specs/road_surface_api.pks`, `db/package_bodies/road_surface_api.pkb`, `db/package_bodies/demo_todo_api.pkb`, `db/package_bodies/road_surface_api_test.pkb`
 - **Status:** in-use
 - **Notes:** Extends `read-token-concurrency` and `governed-decision-record`. `demo_todo_api.decide` is the worked example: one shared decision shape for revise, complete, reopen and delete.
+
+### Agent works on its owner's records
+- **Slug:** agent-works-on-owners-records
+- **Summary:** An agent reads and changes its owner's records and still acts as itself. One package function, `list_owner`, reads the session's principal and `road_agents` and returns whose records the caller works on. It takes no parameter, so a request cannot choose. Each row is stored under the owner, and each decision is recorded under the agent, so the record shows which of them made a change.
+- **Location:** `db/package_specs/demo_todo_api.pks`, `db/package_bodies/demo_todo_api.pkb`, `db/package_bodies/demo_todo_api_test.pkb`, `test/agents/activity.test.mjs`
+- **Status:** demo
+- **Notes:** Idempotency keys stay with the caller, so a person and their agent never replay each other's answers. A change by either makes the other's read token stale. The agent role's permissions still decide what an agent may do. Depends on `api-key-exchange` and `governed-decision-record`.
+
+### Activity view over the decision record
+- **Slug:** activity-from-decision-record
+- **Summary:** A read-only governed view shows a person what they and their agents proposed and what the database decided. It reads `road_decisions`, so there is no second history to keep. Each decision appears as its caller was told it: a non-disclosing rejection looks accepted. Records are named as they are now, and only while the caller may see them. It pages by decision id.
+- **Location:** `db/package_specs/demo_activity_api.pks`, `db/package_bodies/demo_activity_api.pkb`, `db/package_bodies/demo_activity_api_test.pkb`, `db/indexes/road_decisions_principal.create.sql`, `api/modules/activity/`, `test/agents/activity.test.mjs`, `hello_world/src/pages/ActivityPage.tsx`
+- **Status:** demo
+- **Notes:** The package belongs to the application because it names todos. Another application replaces the lookups for a record's name and the list of actions. No permission shows another person's activity. Depends on `governed-decision-record`.
 
 ### Key-value framework settings
 - **Slug:** road-config-table
@@ -154,7 +168,7 @@ status becomes `superseded` and the entry names the replacement.
 - **Summary:** A person creates an agent of their own, a separate principal they own that holds only the application's agent role, and creates API keys for it. A key is shown once and stored as a SHA-256 hash, and is added to the answer only after the decision is recorded, so the decision record never holds it. A tool trades the key at a public endpoint for a short-lived JWT that ORDS validates like any other; revoking the key, retiring the agent or suspending its owner stops new tokens at once.
 - **Location:** `db/package_bodies/road_agent_api.pkb`, `db/tables/road_agents.create.sql`, `db/tables/road_api_keys.create.sql`, `api/modules/agents/`, `api/modules/api_auth/`, `hello_world/src/pages/AgentsPage.tsx`, `spec/authentication-spec-v1.md`
 - **Status:** experimental
-- **Notes:** ORDS accepts only JWTs as bearer tokens, hence the exchange. Scaffold profile only (`spec/authentication-spec-v1.md` 11.6). An agent role should include `session.me.read`.
+- **Notes:** ORDS accepts only JWTs as bearer tokens, hence the exchange. Scaffold profile only (`spec/authentication-spec-v1.md` 11.6). An agent role should include `session.me.read`. `agent-works-on-owners-records` shows how an application lets an agent work on its owner's records.
 
 ### A command-line core applications extend
 - **Slug:** road-cli-core
@@ -187,7 +201,7 @@ status becomes `superseded` and the entry names the replacement.
 ### Thin ORDS handlers generated from a route list
 - **Slug:** generated-thin-handlers
 - **Summary:** `scripts/generate-modules.mjs` writes an application's ORDS modules from `api/routes.mjs`. Every handler has one shape: establish the session or answer 401, check `Accept-Version`, make one package call, respond, and send any failure through `road_surface_api.fail`. No business rule can live in a handler. `--check` fails when a generated file was edited by hand.
-- **Location:** `scripts/generate-modules.mjs`, `api/routes.mjs`, `api/modules/todos/module.create.sql`, `api/modules/agents/module.create.sql`
+- **Location:** `scripts/generate-modules.mjs`, `api/routes.mjs`, `api/modules/todos/module.create.sql`, `api/modules/activity/module.create.sql`, `api/modules/agents/module.create.sql`
 - **Status:** in-use
 - **Notes:** GSC definition 6.3. Privileges stay hand-written. Handlers that build one answer from several queries (`session`) and the public ones stay hand-written too. `bin/check-handler-coverage.sh` still checks the generated files.
 
@@ -344,7 +358,7 @@ status becomes `superseded` and the entry names the replacement.
 
 ### Demo app that tests the framework
 - **Slug:** framework-canary-app
-- **Summary:** A to-do app, built as a governed surface with its own contract, that exercises every part of the framework an adopter uses: permission checks, an app role, a reserved permission, per-user ownership, read tokens, decision records, agents and a generated skill. If the framework breaks, the demo fails. It is the reference implementation of the Governed Surface Contract.
-- **Location:** `db/package_specs/demo_todo_api.pks`, `db/package_bodies/demo_todo_api.pkb`, `db/package_bodies/demo_todo_api_test.pkb`, `api/routes.mjs`, `api/modules/todos/module.create.sql`, `contract/hello_world.gsc.json`, `contract/checklist.md`, `skills/hello_world/SKILL.md`, `deploy/create/97_demo.sql`, `test/endpoint/todos.endpoint.sh`, `test/agents/surface.test.mjs`
+- **Summary:** A to-do app, built as a governed surface with its own contract, that exercises every part of the framework an adopter uses: permission checks, an app role, a reserved permission, per-user ownership, read tokens, decision records, agents that share their owner's list, an activity view and a generated skill. If the framework breaks, the demo fails. It is the reference implementation of the Governed Surface Contract.
+- **Location:** `db/package_specs/demo_todo_api.pks`, `db/package_bodies/demo_todo_api.pkb`, `db/package_bodies/demo_todo_api_test.pkb`, `db/package_specs/demo_activity_api.pks`, `db/package_bodies/demo_activity_api.pkb`, `api/routes.mjs`, `api/modules/todos/module.create.sql`, `contract/hello_world.gsc.json`, `contract/checklist.md`, `skills/hello_world/SKILL.md`, `deploy/create/97_demo.sql`, `test/endpoint/todos.endpoint.sh`, `test/agents/surface.test.mjs`
 - **Status:** demo
 - **Notes:** By its own rule the demo may never cause a framework change. Nobody should build on it.

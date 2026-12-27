@@ -1,11 +1,11 @@
 # GSC conformance checklist: the road-kit todo demo
 
 The 35 items of the Governed Surface Contract checklist, which is kept in a separate repository,
-checked against road-kit's reference surface: `contract/hello_world.gsc.json` (contract 0.2.0) with the
-framework fragments `road-agents`, `road-passkeys` and `road-session`. 6 actions and 2 views of its own,
+checked against road-kit's reference surface: `contract/hello_world.gsc.json` (contract 0.3.0) with the
+framework fragments `road-agents`, `road-passkeys` and `road-session`. 6 actions and 3 views of its own,
 plus 6 actions and 4 views from the fragments. Written for spec-patch-16 and updated whenever the surface changes.
 
-**Status as of 26 December 2026.** Built and tested on a development database. The demo is small on purpose: it
+**Status as of 27 December 2026.** Built and tested on a development database. The demo is small on purpose: it
 shows each part of a governed surface once, so items about parts it does not use say so.
 
 | Status | Meaning |
@@ -16,8 +16,8 @@ shows each part of a governed surface once, so items about parts it does not use
 | Not used | Does not apply to this surface |
 | Deferred | Wanted, and left until a named condition is met |
 
-Tests named below: `demo_todo_api_test` (PL/SQL, 19), `road_surface_api_test` (PL/SQL, 8),
-`road_agent_api_test` (PL/SQL, 8), `passkey_api_test` (PL/SQL, 11), `test/agents/surface.test.mjs` (HTTP, 26), `agents.test.mjs` (HTTP, 19),
+Tests named below: `demo_todo_api_test` (PL/SQL, 29), `demo_activity_api_test` (PL/SQL, 13), `road_surface_api_test` (PL/SQL, 8),
+`road_agent_api_test` (PL/SQL, 8), `passkey_api_test` (PL/SQL, 11), `test/agents/surface.test.mjs` (HTTP, 26), `agents.test.mjs` (HTTP, 19), `activity.test.mjs` (HTTP, 29),
 `road-cli.test.mjs` (15). The HTTP and CLI ones run with `bin/run-agent-tests.sh --env dev`; the PL/SQL
 ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`.
 
@@ -26,9 +26,9 @@ ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`
 | # | Item | Status | Evidence |
 |---|---|---|---|
 | 1 | One contract, one version, one metadata format | Pass | `contract/hello_world.gsc.json` plus its fragments, merged by `scripts/lib/contract-merge.mjs`, validated by `scripts/validate-gsc-contract.mjs` against schema 0.3.0; one document served at `GET /contract/` |
-| 2 | Identity only from the authenticated context | Pass | Every handler on a protected module calls `road_ctx_pkg.begin_request(:current_user)` (`bin/check-handler-coverage.sh`); the owner of a todo is the caller, and a body that names one is a 400 (`test_create_refuses_a_named_owner`, `surface.test.mjs`) |
+| 2 | Identity only from the authenticated context | Pass | Every handler on a protected module calls `road_ctx_pkg.begin_request(:current_user)` (`bin/check-handler-coverage.sh`); the list a request works on comes from the session (`demo_todo_api.list_owner`), and a body that names an owner is a 400 (`test_create_refuses_a_named_owner`, `surface.test.mjs`) |
 | 3 | One principal per request, by issuer and subject | Pass | `road_principals` keyed on (issuer, subject); `road_ctx_pkg_test` |
-| 4 | No adopted identity; agents are their own principal | Pass | Each agent is its own principal with role `todo_agent`, signing in with an API key for its own 15-minute token (`POST /api-auth/tokens`); `agents.test.mjs`, and the skill acceptance run |
+| 4 | No adopted identity; agents are their own principal | Pass | Each agent is its own principal with role `todo_agent`, signing in with an API key for its own 15-minute token (`POST /api-auth/tokens`). It works on its owner's list as itself, and its decisions are recorded under its own principal (`test_agent_works_owners_list`); `agents.test.mjs`, `activity.test.mjs`, and the skill acceptance run |
 | 5 | Every response states the contract version; discoverable | Pass | Outcomes, views, and 400, 401, 403 and 404 bodies carry `contract_version` (`surface.test.mjs`); `GET /contract/` is public and serves the document; another major `Accept-Version` is a 400 `VERSION_MISMATCH` |
 | 6 | Business rejections 200, wrong calls 4xx, failures 5xx | Pass | Rules answer 200 with `rule_id` and `audit_id`; a missing key, a missing token and a named owner are 400; a missing permission is 403; a hidden or deleted todo is a 404 on a view (`surface.test.mjs`). 5xx goes through `road_surface_api.fail`; no test forces one |
 | 7 | Every binding reaches the same decision code | Pass | One binding, REST. The handlers are generated and call the packages the PL/SQL tests call |
@@ -39,13 +39,13 @@ ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`
 |---|---|---|---|
 | 8 | No generic update; one business operation per call | Pass | Six named actions, none a generic update. `todos.revise` changes only title, notes and due time; complete, reopen and delete are their own actions |
 | 9 | Action resources are nouns | Pass | `/todos/{id}/revisions/`, `/completions/`, `/reopenings/`, `/todos/purges/`, `DELETE /todos/{id}/`, `/agents/{id}/keys/`; trailing slash, at most two levels. Checked by reading, not by a script |
-| 10 | Consumers cannot set derived fields | Pass | Owner from the session; status changes only through complete, reopen and delete; `updated_at` is trigger-maintained |
+| 10 | Consumers cannot set derived fields | Pass | The list from the session; status changes only through complete, reopen and delete; `updated_at` is trigger-maintained |
 | 11 | Every action declares the twelve parts | Pass | Schema 0.3.0 requires them; the contract validates |
 | 12 | Every precondition has id, description and kind | Pass | Schema. The demo has no rule catalogue, so kinds are not checked against one |
 | 13 | No business rules in binding code | Pass | Handlers are generated by `scripts/generate-modules.mjs` from `api/routes.mjs`: session, version, one package call, respond. `--check` fails if a file was edited by hand |
 | 14 | Re-read, test and apply in one transaction | Pass | `demo_todo_api.decide` locks and re-reads the todo after a savepoint; `test_stale_token_leaves_no_change` |
 | 15 | Outcome shape | Pass | `road_decision_api` through `road_surface_api`; PL/SQL and HTTP tests check `decision`, `audit_id`, `rule_id`, `retryable` and ids |
-| 16 | Non-disclosing rejections declared | Pass | None used: `TODO_NOT_FOUND` is refused openly, with no ids, and answers alike for a hidden, deleted and missing todo (`test_other_owners_todo_is_not_found`, `surface.test.mjs`) |
+| 16 | Non-disclosing rejections declared | Pass | None used: `TODO_NOT_FOUND` is refused openly, with no ids, and answers alike for a hidden, deleted and missing todo (`test_other_owners_todo_is_not_found`, `surface.test.mjs`). `activity.list` shows a non-disclosing rejection as accepted, as its caller was told (`test_undisclosed_looks_accepted`) |
 | 17 | Every action idempotent | Pass | Same Idempotency-Key replays a create (`test_create_replays_by_key`, HTTP); same token and todo replays a complete or revise (`test_same_token_same_todo_replays`, HTTP). Delete and reopen share `decide`; purge shares the key path |
 | 18 | Changes to existing records check a read token; stale is retryable | Pass | `test_stale_token_leaves_no_change`; HTTP: a token from before a change is `STALE_TOKEN`, retryable, and nothing changes |
 | 19 | Locks, claims and leases declared | Not used | The demo has none |
@@ -57,9 +57,9 @@ ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`
 
 | # | Item | Status | Evidence |
 |---|---|---|---|
-| 23 | Views declare meaning, keys, time, scope and version | Pass | `todos.list`, `todos.get`, `agents.list`, `passkeys.list`, `passkeys.challenge`, `session.me`; schema; no view depends on a model, so no `dependent_versions` |
-| 24 | Every response states its point in time | Pass | `as_at` on every view (`test_list_envelope`, `surface.test.mjs`); no view states a change number |
-| 25 | Limited results say so without revealing what was withheld | Pass | `scope` on every view that access rules limit: "limited to your own todos unless you may list everyone's". `session.me` describes only the caller and declares no limit |
+| 23 | Views declare meaning, keys, time, scope and version | Pass | `todos.list`, `todos.get`, `activity.list`, `agents.list`, `passkeys.list`, `passkeys.challenge`, `session.me`; schema; no view depends on a model, so no `dependent_versions` |
+| 24 | Every response states its point in time | Pass | `as_at` on every view (`test_list_envelope`, `test_shape`, `surface.test.mjs`); no view states a change number |
+| 25 | Limited results say so without revealing what was withheld | Pass | `scope` on every view that access rules limit: `todos.list` says "limited to your own list unless you may list everyone's todos", and `activity.list` says whose decisions it covers. `session.me` describes only the caller and declares no limit |
 | 26 | Changeable records come with read tokens | Pass | `todos.list` (one token for the read) and `todos.get` return `read_token`; every action test uses one; an accepted action returns a fresh one |
 | 27 | View access enforced below the line; no tenant, no rows | Deferred | Ownership is a predicate in `demo_todo_api`, not a database policy. road-kit has no row-level pattern (`spec/identity-model-gaps.md` section 2; spec-patch-16 section 8) |
 
@@ -79,7 +79,7 @@ ones with `bin/run-sql.sh --env dev --script test/plsql/run-framework-tests.sql`
 | 32 | A schema-language document with the envelope defined once | Pass | Validated against `spec/governed-surface-contract.schema.json` 0.3.0 |
 | 33 | Generated artefacts are deterministic and state the version | Pass | The skill (`skills/hello_world/SKILL.md`, `reference.md`) and the handlers are generated: no dates, the contract version stamped, `--check` fails if stale (`node test/skill/generate-skill.test.mjs`). No MCP projection of this contract yet |
 | 34 | Generated tool descriptions hide excluded fields and non-disclosing conditions | Pass | The generator leaves out rules marked `consumer_visible: false` and fields marked `x-mcp-exclude` (the API key secret is marked), and describes `TODO_NOT_FOUND` as the contract does |
-| 35 | Every handler in the contract and every entry has a handler | Pass | `node test/contract/check-contract-coverage.mjs`: 19 deployed handlers, 19 contract entries, and the contract version the same in the file, the table and the served document. Health, sign-in (passwords and passkeys), the key exchange, the UI and the admin API are listed as outside the surface with reasons |
+| 35 | Every handler in the contract and every entry has a handler | Pass | `node test/contract/check-contract-coverage.mjs`: 20 deployed handlers, 20 contract entries, and the contract version the same in the file, the table and the served document. Health, sign-in (passwords and passkeys), the key exchange, the UI and the admin API are listed as outside the surface with reasons |
 
 ## Totals
 

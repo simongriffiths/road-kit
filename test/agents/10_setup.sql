@@ -5,8 +5,8 @@ whenever sqlerror exit failure rollback
 --   (bin/run-agent-tests.sh, bin/run-skill-acceptance.sh): TEST_AGENT_OWNER, who makes agents and
 --   todos, and TEST_AGENT_OTHER, so a test can show one person cannot see another's agents or todos.
 -- Approach: Insert each principal in the scaffold's issuer if missing, and grant the demo's default
---   role user (env dev). user holds todo.rw and todo.list/get/create/update/delete (97_demo.sql),
---   road.agents.rw and road.agent.self_serve (97_demo.sql) and session.me.read (95_data.sql). It does
+--   role user (env dev). user holds todo.rw and todo.list/get/create/update/delete, road.agents.rw,
+--   road.agent.self_serve and activity.read (97_demo.sql) and session.me.read (95_data.sql). It does
 --   not hold road.api_key.manage or todo.purge, which the tests expect the owner to be refused.
 -- Reason: A deploy seeds only ADMIN, so each suite makes its own test people and removes them.
 -- Expected objects: two ROAD_PRINCIPALS rows and two role grants, removed by 90_cleanup.sql.

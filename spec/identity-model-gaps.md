@@ -83,7 +83,7 @@ A membership must give no authority outside its own tenant.
 ### What road-kit does not have
 
 1. **Row-level isolation.** road-kit has no `DBMS_RLS` policy and no tenant column. The todo demo
-   limits people to their own rows with a condition in `demo_todo_api`. An application with several
+   limits people, and the agents they own, to one person's rows with a condition in `demo_todo_api`. An application with several
    tenants should add a policy function that returns `1=0` when no tenant is set, so that a missing
    context gives no rows.
 2. **A current tenant in `ROAD_CTX_PKG`.** The context holds the principal, and has no place for the

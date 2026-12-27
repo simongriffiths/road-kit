@@ -31,6 +31,15 @@ export default [
     ],
   },
   {
+    name: 'activity',
+    base: '/api/v1/activity/',
+    comment: 'Todo demo: what a person and their agents proposed, and the decisions',
+    routes: [
+      { pattern: '/', method: 'GET', id: 'activity.list', kind: 'view',
+        call: 'demo_activity_api.list_activity(:decision, :principal_id, :before, {n:limit})' },
+    ],
+  },
+  {
     name: 'agents',
     base: '/api/v1/agents/',
     comment: 'Agents and API keys (spec-patch-15)',

@@ -12,8 +12,10 @@ import type { DrawerTab } from './SessionDrawer';
 
 // The signed-in person's menu (spec-patch-18 section 6): session details, agents, passkeys, the theme
 // and sign out. The button shows the principal, because the session read returns no display name.
-export function AccountMenu({ principal, onOpenDrawer, onSignOut, showPasskeys, triggerRef }: {
+export function AccountMenu({ principal, inTopBar, onOpenDrawer, onSignOut, showPasskeys, triggerRef }: {
   principal: string | null;
+  // In the top bar the name is hidden between 768 and 1023 px, where the main sections need the room.
+  inTopBar: boolean;
   onOpenDrawer: (tab: DrawerTab) => void;
   onSignOut: () => void;
   showPasskeys: boolean;
@@ -31,7 +33,7 @@ export function AccountMenu({ principal, onOpenDrawer, onSignOut, showPasskeys, 
       >
         <span className="sr-only">Account menu, </span>
         <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-strong">{initials}</span>
-        <span className="hidden min-w-0 flex-col leading-tight sm:flex">
+        <span className={`hidden min-w-0 flex-col leading-tight sm:flex ${inTopBar ? 'md:max-lg:hidden' : ''}`}>
           <span className="truncate text-[13px] font-semibold">{principal ?? 'Signed in'}</span>
           <span className="text-xs text-muted-foreground">Signed in</span>
         </span>

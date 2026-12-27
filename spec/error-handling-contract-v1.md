@@ -92,7 +92,7 @@ A record that is hidden from the caller gets the same answer as a record that do
 | A view | 404 `NOT_FOUND`, with the same message in both cases |
 | A governed action | 200 with a rejection, `retryable: false`, and no `ids` |
 
-`road_surface_api.record_not_found` builds the rejection. The action supplies the rule id, such as `TODO_NOT_FOUND`. In the demo, `demo_todo_api` gives this answer for a todo that is missing, deleted or owned by someone else. Each package has to apply the rule itself; no script checks it.
+`road_surface_api.record_not_found` builds the rejection. The action supplies the rule id, such as `TODO_NOT_FOUND`. In the demo, `demo_todo_api` gives this answer for a todo that is missing, deleted or on a list that is not the caller's. Each package has to apply the rule itself; no script checks it.
 
 ### 3.3 Unknown Errors (5xx)
 
