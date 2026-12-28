@@ -31,17 +31,16 @@ function Step({ number, done, title, children, action }: {
   );
 }
 
-// Home for a person with no todos and no agents: three things to try, with the add box and the list
+// Home for a person with no todos and no agents: two things to do, with the add box and the list
 // they fill. The steps tick as the person does them.
 export function Welcome({ todos, agentsOn }: { todos: TodoActions; agentsOn: boolean }) {
   const [added, setAdded] = useState<string | null>(null);
-  const [refused, setRefused] = useState(false);
   const items = todos.items ?? [];
 
   return (
     <>
       <BrandPanel
-        description="One list for you and the agents you approve, with the same rules for both."
+        description="Keep track of what needs doing, and let your agents help."
         title={`Welcome to ${app.name}`}
       />
       <TodoProblems shown={items} todos={todos} />
@@ -49,24 +48,17 @@ export function Welcome({ todos, agentsOn }: { todos: TodoActions; agentsOn: boo
         <Step done={added !== null} number={1} title="Add your first todo">
           {added === null ? 'Type a title and choose Add.' : `Added: ${added}`}
         </Step>
-        <Step done={refused} number={2} title="Add the same title again">The app refuses it and tells you why.</Step>
         {agentsOn ? (
           <Step
             action={<ButtonLink to="/agents" variant="outline">Create an agent</ButtonLink>}
-            number={3}
+            number={2}
             title="Create an agent"
           >
-            Give it a key, and it can use your list under the same rules.
+            An agent, such as Claude Code, can add and complete todos on your list.
           </Step>
         ) : null}
       </ol>
-      <AddTodo
-        onAnswer={(title, answer) => {
-          if (answer.accepted) setAdded((was) => was ?? title);
-          if (answer.rules.includes('TITLE_TAKEN')) setRefused(true);
-        }}
-        todos={todos}
-      />
+      <AddTodo onAdded={(title) => setAdded((was) => was ?? title)} todos={todos} />
       <TodoList groups={[{ todos: items }]} label="Your todos" todos={todos} />
     </>
   );

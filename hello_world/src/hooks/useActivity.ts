@@ -1,27 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { listActivity } from '../api/activity';
-import type { ActivityEntry, ActivityFilter, Actor } from '../api/activity';
+import type { ActivityEntry, Actor } from '../api/activity';
 import { isApiError } from '../types/api';
 
 const problemText = (e: unknown) =>
   (isApiError(e) && e.status === 403 ? 'You are not allowed to see activity.' : 'Could not read the activity.');
 
-// The activity list with its filter and paging. The API does the filtering.
+// The activity list, for everyone or for one actor, with its paging. The API does the filtering.
 export function useActivity(startWith: number | null) {
-  const [filter, setFilterState] = useState<ActivityFilter>({ refusedOnly: false, principalId: startWith });
-  // Null until the first answer for this filter. It stays null if that read fails.
+  // One actor, or null for everyone.
+  const [who, setWhoState] = useState(startWith);
+  // Null until the first answer for this choice. It stays null if that read fails.
   const [items, setItems] = useState<ActivityEntry[] | null>(null);
   const [actors, setActors] = useState<Actor[]>([]);
   const [nextBefore, setNextBefore] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  // Counts the filters. An answer to a filter that is no longer the current one is dropped.
+  // Counts the choices. An answer to a choice that is no longer the current one is dropped.
   const latest = useRef(0);
 
   useEffect(() => {
     const ticket = ++latest.current;
-    listActivity(filter)
+    listActivity(who)
       .then((r) => {
         if (ticket !== latest.current) return;
         setItems(r.items);
@@ -29,14 +30,14 @@ export function useActivity(startWith: number | null) {
         setNextBefore(r.hasMore ? r.next_before : null);
       })
       .catch((e: unknown) => { if (ticket === latest.current) setProblem(problemText(e)); });
-  }, [filter]);
+  }, [who]);
 
-  const setFilter = (change: Partial<ActivityFilter>) => {
+  const setWho = (principalId: number | null) => {
     setItems(null);
     setNextBefore(null);
     setProblem(null);
     setLoadingMore(false);
-    setFilterState({ ...filter, ...change });
+    setWhoState(principalId);
   };
 
   async function showMore() {
@@ -44,7 +45,7 @@ export function useActivity(startWith: number | null) {
     const ticket = latest.current;
     setLoadingMore(true);
     try {
-      const r = await listActivity(filter, nextBefore);
+      const r = await listActivity(who, nextBefore);
       if (ticket !== latest.current) return;
       setItems((was) => (was ?? []).concat(r.items));
       setNextBefore(r.hasMore ? r.next_before : null);
@@ -56,5 +57,5 @@ export function useActivity(startWith: number | null) {
     }
   }
 
-  return { filter, setFilter, items, actors, hasMore: nextBefore !== null, loadingMore, problem, showMore };
+  return { who, setWho, items, actors, hasMore: nextBefore !== null, loadingMore, problem, showMore };
 }

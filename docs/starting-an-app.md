@@ -136,7 +136,7 @@ export const app = {
   ] as NavItem[],
   points: [
     'Your list is private to you.',
-    'The database refuses a book that is already on your list, and tells you why.'
+    'Add the books you want to read, and see them in one list.'
   ]
 };
 ```

@@ -1,12 +1,12 @@
-import type { Settled, TodoActions } from '../../hooks/useTodos';
+import type { TodoActions } from '../../hooks/useTodos';
 import { dateToDueAt } from '../../utils/dates';
 import { panel } from '../road/styles';
 import { TodoForm } from './TodoForm';
 
 // The card for adding a todo, on Todos and in the welcome. A refusal is shown inside it.
-export function AddTodo({ todos, onAnswer }: {
+export function AddTodo({ todos, onAdded }: {
   todos: TodoActions;
-  onAnswer?: (title: string, answer: Settled) => void;
+  onAdded?: (title: string) => void;
 }) {
   const { notice } = todos;
   return (
@@ -15,13 +15,13 @@ export function AddTodo({ todos, onAnswer }: {
         idPrefix="add"
         notice={notice?.target === 'add' ? notice.text : undefined}
         onSubmit={async (d) => {
-          const answer = await todos.add({
+          const { accepted } = await todos.add({
             title: d.title,
             ...(d.notes ? { notes: d.notes } : {}),
             ...(d.date ? { due_at: dateToDueAt(d.date) } : {})
           });
-          onAnswer?.(d.title, answer);
-          return answer.accepted;
+          if (accepted) onAdded?.(d.title);
+          return accepted;
         }}
       />
     </section>

@@ -112,7 +112,7 @@ export function AgentsPage() {
   return (
     <PageColumn>
       <PageHeader
-        description="An agent, such as Claude Code, is its own identity that you own. Give it an API key for its command-line tool, one key for each place it runs, so you can revoke one without the others."
+        description="Create an agent, such as Claude Code, and give it a key for each place it runs. You can revoke a key at any time."
         title={all ? 'All agents' : 'My agents'}
       />
       {canSeeAll ? (

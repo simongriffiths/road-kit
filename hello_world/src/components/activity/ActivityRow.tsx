@@ -4,7 +4,7 @@ import type { ActivityEntry } from '../../api/activity';
 import { showDateTime, showTime } from '../../utils/dates';
 import { Notice } from '../road/Notice';
 
-// What each action is called: after it was done, and after "tried to" when it was refused.
+// What each action is called: after it was done, and after "tried to" when it was not accepted.
 const VERBS = new Map<string, [done: string, tried: string]>(Object.entries({
   'todos.create': ['added', 'add'],
   'todos.revise': ['changed', 'change'],
@@ -36,7 +36,7 @@ function sentence(e: ActivityEntry): string {
   return `${refused ? `tried to ${tried}` : done} ${subjectText(e.subject)}`;
 }
 
-// One decision: who, what they did, when, and the database's reason if it was refused.
+// One decision: who, what they did, when, and the reason if it was not accepted.
 // `you` is the signed-in person's initials, shown on their own entries.
 export function ActivityRow({ entry, you }: { entry: ActivityEntry; you: string }) {
   const { actor } = entry;
@@ -64,7 +64,7 @@ export function ActivityRow({ entry, you }: { entry: ActivityEntry; you: string 
         </div>
         {entry.decision === 'rejected' ? (
           <Notice kind="warning" quiet>
-            <strong className="font-semibold">Refused.</strong> {entry.rejections.map((r) => r.message).join(' ')}
+            {entry.rejections.map((r) => r.message).join(' ')}
           </Notice>
         ) : null}
       </div>

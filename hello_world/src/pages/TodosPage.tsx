@@ -63,9 +63,8 @@ export function TodosPage() {
       <TodoProblems shown={items} todos={t} />
 
       <AddTodo
-        onAnswer={(_, answer) => {
+        onAdded={() => {
           // Show the list the new todo is in.
-          if (!answer.accepted) return;
           setSearch('');
           t.setTab('OPEN');
         }}

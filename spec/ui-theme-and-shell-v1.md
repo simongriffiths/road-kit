@@ -1,5 +1,5 @@
 # UI Theme and App Shell
-**Version:** 1.2  
+**Version:** 1.3  
 **Status:** Draft
 
 ---
@@ -159,6 +159,8 @@ The check can calculate hex values, `var()` references and `color-mix(in oklab, 
 
 ### 7.3 Messages
 
+Screen text describes what the person can do, and a rule is shown only when it applies.
+
 `Notice.tsx` shows information, warnings and errors in the page. Errors have the role `alert` and the others have the role `status`. On Home and Todos, the answer to an action is shown beside what it concerns: under the add form, or in the todo's row. A list that could not be read, and an answer about a todo that is no longer in the list, are shown at the top of the page.
 
 A todo that is being edited stays where it is in the list until the edit ends, even if someone else changes its due date.
@@ -167,7 +169,7 @@ Toasts confirm a copy to the clipboard, and offer Undo after a todo is completed
 
 `ConfirmDialog.tsx` asks before an action that cannot be undone. Cancel has the focus when it opens. When it closes, focus returns to the control that opened it.
 
-On Activity, a refusal is part of the entry it belongs to: a box that starts with "Refused.", then the database's message. It uses `Notice` with `quiet`, so a screen reader reads it with the entry and does not announce it.
+On Activity, the reason for a change that was not accepted is part of its entry: a box with the database's message. It uses `Notice` with `quiet`, so a screen reader reads it with the entry and does not announce it.
 
 A status is always given in words. Colour alone does not carry it. This is a convention.
 
@@ -207,3 +209,4 @@ No test covers the `sidebar` layout or the "Skip to content" link.
 | 1.0 | 2026-12-26 | First version, written from the reference application |
 | 1.1 | 2026-12-27 | Search box removed from the top bar. Page width, Home panel, place of messages, Undo toast, confirmation dialog and dates added |
 | 1.2 | 2026-12-27 | Activity page: quiet notices, day headings and times. Initials from the session principal |
+| 1.3 | 2026-12-28 | What screen text describes (section 7.3). Activity shows a reason without the label "Refused." |

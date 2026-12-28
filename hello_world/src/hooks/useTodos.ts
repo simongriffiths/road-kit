@@ -16,8 +16,6 @@ import { isAccepted, isStale, refusalText } from '../utils/outcome';
 
 export interface Settled {
   accepted: boolean;
-  // The rules that refused the action.
-  rules: string[];
   // From an accepted completion or reopening: a token for the todo as the action left it.
   readToken?: string;
 }
@@ -110,15 +108,15 @@ export function useTodos(pageSize = PAGE_SIZE) {
       if (isAccepted(o)) {
         setNotice(null);
         await loadShown.current(true);
-        return { accepted: true, rules: [], readToken: (o.result as { read_token?: string }).read_token };
+        return { accepted: true, readToken: (o.result as { read_token?: string }).read_token };
       }
       const stale = isStale(o);
       setNotice({ target, stale, text: stale ? STALE_NOTICE : refusalText(o) ?? '' });
       await loadShown.current(true);
-      return { accepted: false, rules: o.rejections.map((r) => r.rule_id) };
+      return { accepted: false };
     } catch (e) {
       setNotice({ target, stale: false, text: errorNotice(e) });
-      return { accepted: false, rules: [] };
+      return { accepted: false };
     }
   }
 

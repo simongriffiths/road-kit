@@ -28,18 +28,12 @@ export interface ActivityList {
   actors: Actor[];
 }
 
-export interface ActivityFilter {
-  refusedOnly: boolean;
-  // One actor, or null for everyone.
-  principalId: number | null;
-}
-
 const PAGE_SIZE = 25;
 
-export function listActivity(filter: ActivityFilter, before: number | null = null) {
+// `principalId` is one actor, or null for everyone.
+export function listActivity(principalId: number | null, before: number | null = null) {
   const p = new URLSearchParams({ limit: String(PAGE_SIZE) });
-  if (filter.refusedOnly) p.set('decision', 'rejected');
-  if (filter.principalId !== null) p.set('principal_id', String(filter.principalId));
+  if (principalId !== null) p.set('principal_id', String(principalId));
   if (before !== null) p.set('before', String(before));
   return apiRequest<ActivityList>(`/activity/?${p.toString()}`);
 }
