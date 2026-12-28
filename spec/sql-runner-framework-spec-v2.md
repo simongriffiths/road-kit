@@ -1,6 +1,11 @@
 # SQL Runner Framework Specification
-**Version:** 2.0 — Amended  
-**Status:** Resolved (16 issues incorporated)
+**Version:** 2.1  
+**Status:** Resolved
+
+This document holds road-kit's rules for deploying and testing database code. The runner itself,
+`bin/run-sql.sh`, is a copy of [sql-runner](https://github.com/simongriffiths/sql-runner) `v2.1.0`. Its
+arguments, checks, logs and exit codes are specified there, in [run-sql-spec.md](https://github.com/simongriffiths/sql-runner/blob/main/spec/run-sql-spec.md).
+Sections 10 to 14 say only how road-kit uses it.
 
 ---
 
@@ -380,164 +385,36 @@ The other directories under `test/` hold endpoint, agent, skill, MCP and Cloudfl
 
 ```bash
 bin/run-sql.sh --env <env> --script <file.sql> [--log-level normal|debug]
-bin/run-sql.sh --query (--env <env> | --connection <saved connection>) [--script <file.sql>] [--allow-errors] [-- <args>]
+bin/run-sql.sh --query --env <env> [--script <file.sql>]
 ```
 
-The first form is a normal run. Use it for a script that changes the database. The second form is query mode, for a script or short statement that reads a value. Query mode writes no log. `run-sql-sh-spec-v2.md` Section 3.4 describes it.
-
-Arguments of a normal run:
-
-- `--env` (required): environment name
-- `--script` (required): SQL script path, absolute or relative to project root
-- `--log-level` (optional): `normal` or `debug`, default = `normal`
-
-The runner finds the project root from its own location and starts SQLcl there, so `@` references inside scripts are relative to the project root. It can be called from any directory.
+Use the first form for a script that changes the database. Use the second, query mode, to read a value. Query mode writes no log. `@` references inside scripts are relative to the project root. See [run-sql-spec.md](https://github.com/simongriffiths/sql-runner/blob/main/spec/run-sql-spec.md), Section 3.
 
 ---
 
 ## 11. Environment Model
 
-`config/connections.conf` maps each environment to a named SQLcl CONNMGR connection. The file is not in git. Copy `config/connections.conf.example` and edit it:
-
-```
-dev=app_dev
-test=app_test
-prod=app_prod
-```
-
-The environment variable `SQL_RUNNER_CONFIG` can name a different file. Section 11.2 describes two optional settings.
-
-Connections are managed via SQLcl CONNMGR. No inline credentials are permitted.
+`config/connections.conf` maps each environment to a saved SQLcl connection. The file is not in git. Copy `config/connections.conf.example` and edit it.
 
 ### 11.1 CONNMGR as Prerequisite
 
-CONNMGR connections must be provisioned before using the framework. The runner does not create them.
-
-**Developer setup (once per environment):**
-
-```bash
-sql /nolog
-```
-
-Then, at the SQLcl prompt:
-
-```
-conn -cloudconfig <path to wallet zip> -save app_dev -savepwd <user>/<password>@<tns_alias>
-```
-
-**CI setup:**  
-Connections must be provisioned as part of the pipeline setup step, before any `run-sql.sh` call.
-
-A `bin/setup-connections.sh` helper script is a possible later addition (Section 18).
+Save the connections before you use the framework. The runner does not create them. `local-dev-environment-v1.md` Section 7 gives the steps. A pipeline must save them before its first call to `run-sql.sh`.
 
 ### 11.2 Connection Guard
 
-The runner checks a connection before it uses it, and again before each connect inside the session. It refuses the connection in these cases:
-
-- The connection is not in `config/connections.conf`.
-- The connection is protected, and the environment variable `ALLOW_PROD_SQL` is not `yes`. A connection is protected when its environment is named `prod` or starts with `prod_`, or when the file contains the line `protected=yes`.
-
-The optional line `expect_db=<database name>` makes the runner compare the database it reached with that name. A different database fails the run. The runner prints a warning when the line is absent. Both settings apply to every connection in the file. To keep separate settings for production, use a second file and select it with `SQL_RUNNER_CONFIG`.
+The runner refuses a connection that is not in the map, and a protected connection unless `ALLOW_PROD_SQL` is `yes`. With the optional line `expect_db=<database name>`, it fails a run that reaches a different database. See [run-sql-spec.md](https://github.com/simongriffiths/sql-runner/blob/main/spec/run-sql-spec.md), Section 5.1. To keep separate settings for production, use a second file and select it with `SQL_RUNNER_CONFIG`.
 
 ---
 
 ## 12. Logging Model
 
-### 12.1 Log File Location
-
-Each run produces one log file:
-
-```
-logs/<env>/runs/<timestamp>_<script_base>_<pid>.log
-```
-
-Example:
-
-```
-logs/dev/runs/20260418_131455_customer_create_12345.log
-```
-
-Where:
-- `<timestamp>` = `YYYYMMDD_HHMMSS`
-- `<script_base>` = `basename` of script path, `.sql` extension stripped, with every character other than a letter, digit or `_` replaced by `_`
-- `<pid>` = shell PID (`$$`)
-
-The runner must create the parent directory if needed. If directory creation fails, the runner must print a clear error to stderr and exit with code 2 without invoking SQLcl.
-
-### 12.2 Log Levels
-
-**Normal**
-
-Console shows:
-
-- start/end
-- script name
-- environment
-- exit code
-- log location
-- on failure, the failed step and the first error
-
-SQLcl output is written to the log file only. Runner lifecycle messages are printed to console separately via `echo`.
-
-**Debug**
-
-Console shows the same lines and the full SQLcl output. Debug mode does not turn on `set echo`.
-
-In both modes, full raw SQLcl output (stdout and stderr) must be written to the log file.
-
-### 12.3 Log Content Requirements
-
-Each log must contain:
-
-```
-[INFO] START
-[INFO] RUN_ID=<timestamp>_<script_base>_<pid>
-[INFO] ENV=<env>
-[INFO] CONNECTION=<connection_name>
-[INFO] SCRIPT=<path as given>
-[INFO] SCRIPT_PATH=<absolute path>
-[INFO] SCRIPT_SHA256=<hash>
-[INFO] GIT_COMMIT=<short hash>
-[INFO] GIT_DIRTY=true|false
-[INFO] LOG_LEVEL=<level>
-[INFO] TIMESTAMP=<timestamp>
-[INFO] LOG_FILE=<path>
-[ACTION]
-<SQLcl output>
-[OUTCOME]
-STATUS=SUCCESS|FAILURE
-SQLCL_EXIT=<code>
-[INFO] SQLCL_EXIT=<code>
-[INFO] END
-```
-
-When `sqlite3` is installed, the runner also indexes each run in `.codex/db-history.sqlite`. The `bin/db-history-*.sh` scripts read that index. `logs/` and `.codex/` are not in git.
+Each normal run writes one file, `logs/<env>/runs/<timestamp>_<script_base>_<pid>.log`. When `sqlite3` is installed, the runner also indexes the run in `.codex/db-history.sqlite`, which the `bin/db-history-*.sh` scripts read. `logs/` and `.codex/` are not in git. See [run-sql-spec.md](https://github.com/simongriffiths/sql-runner/blob/main/spec/run-sql-spec.md), Section 7.
 
 ---
 
 ## 13. Exit Code Semantics
 
-| Condition | Exit Code |
-|---|---|
-| Success | 0 |
-| SQL error | non-zero |
-| OS error | non-zero |
-| Invalid object in the schema after the run | non-zero |
-| Error text in the output although SQLcl returned 0 | 1 |
-| Connection refused by the guard before SQLcl starts | 2 |
-| Connection map missing | 2 |
-| Script missing | 2 |
-| Invalid env | 2 |
-| Invalid arguments | 2 |
-| Log directory creation failure | 2 |
-| SQLcl not found | 127 |
-
-Rules:
-
-- Runner must return a non-zero SQLcl exit code unchanged. The Oracle error number is in the log
-- When SQLcl returns 0, the runner searches the log for lines such as `ORA-`, `PLS-`, `SP2-` and `Unknown Command`, and returns 1 if it finds one
-- No swallowing of errors
-- No "success with warnings" mode
+0 means success. Any other code means failure, and there is no "success with warnings". A run also fails when it leaves an invalid object, or when the log contains an error although SQLcl returned 0. See [run-sql-spec.md](https://github.com/simongriffiths/sql-runner/blob/main/spec/run-sql-spec.md), Section 9.
 
 ---
 
@@ -545,24 +422,11 @@ Rules:
 
 All application SQL runs through the runner. The exceptions are the scripts in `admin/` that create or drop a schema or grant privileges to it. An administrator runs those in SQLcl.
 
-Each run is one SQLcl session. The runner recompiles the schema and lists objects that are already invalid. It then runs the script, recompiles again, and fails the run if any object in the schema is invalid. This includes objects that were invalid before the run, so an unrelated invalid object must be fixed or dropped before a run can succeed.
-
-Example — single artifact:
+An object that was invalid before the run also fails it, so fix or drop an unrelated invalid object first.
 
 ```bash
-run-sql.sh --env dev --script deploy/create/10_tables.sql
-```
-
-Example — full deploy:
-
-```bash
-run-sql.sh --env dev --script deploy/create/00_full.sql
-```
-
-Example — generated script:
-
-```bash
-run-sql.sh --env dev --script deploy/create/80_standalone.generated.sql
+bin/run-sql.sh --env dev --script deploy/create/10_tables.sql
+bin/run-sql.sh --env dev --script deploy/create/00_full.sql
 ```
 
 ---

@@ -37,7 +37,7 @@ Key architectural decisions:
 | Spec | File | Purpose |
 |---|---|---|
 | SQL Runner Framework | `sql-runner-framework-spec-v2.md` | Directory structure, artifact rules, precedence model, script contracts, test model |
-| run-sql.sh | `run-sql-sh-spec-v2.md` | Shell script contract for SQLcl execution, logging, exit codes |
+| run-sql.sh | [`run-sql-spec.md`](https://github.com/simongriffiths/sql-runner/blob/main/spec/run-sql-spec.md) in sql-runner | Arguments, checks, logging and exit codes of the runner. road-kit holds a copy of the runner, and sql-runner holds its specification |
 
 ### 3.2 API Layer
 
@@ -123,7 +123,7 @@ Code comments and some documents mention "spec-patch NN". These are road-kit's d
 
 1. **This index** — see which specs exist and what each one covers
 2. **SQL Runner Framework** — understand the deployment model and directory structure
-3. **run-sql.sh** — understand how scripts are executed
+3. **run-sql.sh** (in the sql-runner repository) — understand how scripts are executed
 4. **Local Development Environment** — understand how to connect and deploy
 5. **ORDS API Design Standards** — understand the API contract before writing any handler
 6. **Error Handling Contract** — understand how errors flow before writing any package
