@@ -11,8 +11,9 @@ const api = (path: string, init: RequestInit = {}) =>
   fetch(`${env('ORDS_BASE_URL')}${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${env('TOKEN_OWNER')}`, 'Content-Type': 'application/json',
-      'Accept-Version': '0', 'Idempotency-Key': crypto.randomUUID()
+      Authorization: `Bearer ${env('TOKEN_OWNER')}`, 'Accept-Version': '0', 'Idempotency-Key': crypto.randomUUID(),
+      // ORDS answers 400 to a request that says it carries JSON and has no body.
+      ...(init.body ? { 'Content-Type': 'application/json' } : {})
     }
   }).then((r) => r.json() as Promise<Record<string, any>>);
 
