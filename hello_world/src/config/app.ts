@@ -24,7 +24,14 @@ export const app = {
     'Add todos, set due dates and see what is due today.',
     'Let agents such as Claude Code work on the same list.',
     'See what you and your agents have done.'
-  ]
+  ],
+  // How a person connects an agent with a key, shown on the Agents page: the folder they cloned, the
+  // command in it, and the page that explains the setup.
+  cli: {
+    folder: 'road-kit',
+    command: 'tools/road-cli/road-cli',
+    setupUrl: 'https://github.com/simongriffiths/road-kit/blob/main/tools/road-cli/README.md#set-up-road-cli-on-a-computer'
+  }
 };
 
 export function pageTitle(page?: string): string {

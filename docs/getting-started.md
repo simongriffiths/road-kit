@@ -188,8 +188,9 @@ https://<host>/ords/hello_api/ui/hello_world/
 - **An out-of-date edit.** Open Todos in two browser tabs. Start to edit a todo in the first tab. Change
   the same todo in the second tab and save it, then save the first. The database refuses the first
   edit, and the page keeps what you typed.
-- **An agent.** Open Agents, create an agent and create a key for it. `tools/road-cli/README.md` says how to
-  use the key from the command line. The agent works on your todo list: add a todo on the Todos page, then
+- **An agent.** Open Agents, create an agent and create a key for it. The page shows the
+  commands that connect the agent, and [Set up road-cli](../tools/road-cli/README.md#set-up-road-cli-on-a-computer)
+  explains them. The agent works on your todo list: add a todo on the Todos page, then
   complete it as the agent. Revoke the key to stop the agent.
 - **The activity.** Open Activity. It lists what you and your agents did, and the changes that the database
   refused, with the reason for each. Add a todo with a title that is already on your list to see a refusal.

@@ -1,5 +1,5 @@
 # UI Theme and App Shell
-**Version:** 1.3  
+**Version:** 1.4  
 **Status:** Draft
 
 ---
@@ -17,7 +17,7 @@ The reference application is `hello_world`. Paths in this document are relative 
 | File or folder | Owner | Rule |
 |---|---|---|
 | `src/brand.css` | Application | Sets the application's colours, fonts and corner radius |
-| `src/config/app.ts` | Application | Sets the name, description, layout, navigation and sign-in page points |
+| `src/config/app.ts` | Application | Sets the name, description, layout, navigation, sign-in page points, and the command and setup page shown with a new agent key |
 | `src/components/road/AppMark.tsx` | Application, if it wants its own mark | Draws the mark beside the name |
 | `src/tokens.css` | road-kit | Kept byte-identical to road-kit's copy |
 | `src/theme.css` | road-kit | Kept byte-identical to road-kit's copy |
@@ -165,7 +165,9 @@ Screen text describes what the person can do, and a rule is shown only when it a
 
 A todo that is being edited stays where it is in the list until the edit ends, even if someone else changes its due date.
 
-Toasts confirm a copy to the clipboard, and offer Undo after a todo is completed or reopened. Below 768 pixels they appear above the tab bar. A refusal or an error in an action is never shown in a toast.
+On Agents, a new key is shown in a panel with the steps to connect the agent. The panel takes the focus when it opens. Its copy buttons show "Copied" or an error beside the text and announce it. The key is shown until the panel closes, and is never put in a toast, a web address, a log or browser storage.
+
+Elsewhere, toasts confirm a copy to the clipboard, and offer Undo after a todo is completed or reopened. Below 768 pixels they appear above the tab bar. A refusal or an error in an action is never shown in a toast.
 
 `ConfirmDialog.tsx` asks before an action that cannot be undone. Cancel has the focus when it opens. When it closes, focus returns to the control that opened it.
 
@@ -210,3 +212,4 @@ No test covers the `sidebar` layout or the "Skip to content" link.
 | 1.1 | 2026-12-27 | Search box removed from the top bar. Page width, Home panel, place of messages, Undo toast, confirmation dialog and dates added |
 | 1.2 | 2026-12-27 | Activity page: quiet notices, day headings and times. Initials from the session principal |
 | 1.3 | 2026-12-28 | What screen text describes (section 7.3). Activity shows a reason without the label "Refused." |
+| 1.4 | 2026-12-28 | Panel for a new agent key (section 7.3). `cli` in `src/config/app.ts` |

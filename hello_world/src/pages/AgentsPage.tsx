@@ -5,6 +5,8 @@ import type { Agent, AgentKey } from '../api/agents';
 import { Bot } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { NewKeyPanel } from '../components/agents/NewKeyPanel';
+import type { NewKey } from '../components/agents/NewKeyPanel';
 import { ConfirmDialog } from '../components/road/ConfirmDialog';
 import type { ConfirmRequest } from '../components/road/ConfirmDialog';
 import { EmptyState } from '../components/road/EmptyState';
@@ -17,7 +19,6 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Skeleton } from '../components/ui/skeleton';
 import { pageTitle } from '../config/app';
-import { getOrdsBaseUrl } from '../config/runtime';
 import { isApiError } from '../types/api';
 import type { GovernedOutcome } from '../types/api';
 import { showDateTime } from '../utils/dates';
@@ -39,7 +40,7 @@ export function AgentsPage() {
   const [agentKey, setAgentKey] = useState(newKey());
   const [keyNames, setKeyNames] = useState<Record<number, string>>({});
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
-  const [made, setMade] = useState<{ agent: string; name: string; key: string } | null>(null);
+  const [made, setMade] = useState<NewKey | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -85,10 +86,17 @@ export function AgentsPage() {
     const keyName = (keyNames[agent.agent_id] ?? '').trim();
     const o = await act(() => createKey(agent.agent_id, keyName));
     if (o?.decision === 'accepted') {
-      const secret = (o.result as { api_key?: string }).api_key;
-      setMade(secret ? { agent: agent.display_name, name: keyName, key: secret } : null);
+      const { key_id: keyId, api_key: secret } = o.result as { key_id: number; api_key?: string };
+      setMade(secret ? { keyId, keyName, secret, agentId: agent.agent_id, agentName: agent.display_name, agentSubject: agent.subject } : null);
       setKeyNames({ ...keyNames, [agent.agent_id]: '' });
     }
+  }
+
+  // Forgets the key, and moves the focus from the closed panel to the agent it was made for.
+  function closeKey() {
+    const card = made ? document.getElementById(`agent-${made.agentId}`) : null;
+    setMade(null);
+    card?.focus();
   }
 
   function handleRevoke(agent: Agent, k: AgentKey) {
@@ -124,20 +132,7 @@ export function AgentsPage() {
 
       {notice ? <Notice kind="warning">{notice}</Notice> : null}
 
-      {made ? (
-        <Notice kind="warning" testId="new-key">
-          <div className="flex flex-col gap-2">
-            <p className="m-0 font-semibold">Key "{made.name}" for {made.agent}: copy it now. It will not be shown again.</p>
-            <code className="block rounded-md bg-card p-2 font-mono text-xs text-foreground [overflow-wrap:anywhere]" data-testid="new-key-value">{made.key}</code>
-            <div className="flex gap-2">
-              <Button onClick={() => void navigator.clipboard.writeText(made.key)} size="sm">Copy key</Button>
-              <Button onClick={() => setMade(null)} size="sm" variant="outline">Done</Button>
-            </div>
-            <p className="m-0">Where the agent runs, run this and paste the key when it asks:</p>
-            <code className="block rounded-md bg-card p-2 font-mono text-xs text-foreground [overflow-wrap:anywhere]">road-cli login --url {getOrdsBaseUrl()}</code>
-          </div>
-        </Notice>
-      ) : null}
+      {made ? <NewKeyPanel key={made.keyId} made={made} onDone={closeKey} /> : null}
 
       {selfServe && !all ? (
         <form className={`flex flex-wrap items-end gap-3 p-4 sm:p-5 ${panel}`} onSubmit={(e) => void handleAgent(e)}>
@@ -155,7 +150,7 @@ export function AgentsPage() {
         <div className={panel}><EmptyState icon={<Bot className="size-5" />}>No agents yet.</EmptyState></div>
       ) : null}
       {agents?.map((a) => (
-        <section className={`flex flex-col gap-4 p-4 sm:p-5 ${panel}`} data-testid={`agent-${a.agent_id}`} key={a.agent_id}>
+        <section aria-label={a.display_name} className={`flex flex-col gap-4 p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5 ${panel}`} data-testid={`agent-${a.agent_id}`} id={`agent-${a.agent_id}`} key={a.agent_id} tabIndex={-1}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 className="m-0 text-base font-semibold [overflow-wrap:anywhere]">{a.display_name}</h2>
             <StatusBadge kind={a.status === 'ACTIVE' ? 'success' : 'neutral'}>{a.status.toLowerCase()}</StatusBadge>
@@ -192,6 +187,7 @@ export function AgentsPage() {
                 />
               </label>
               <Button className={`${control} px-4`} type="submit">Create a key</Button>
+              <p className="m-0 w-full text-xs text-muted-foreground">A key is for an agent that runs on a computer with a terminal.</p>
             </form>
           ) : null}
         </section>

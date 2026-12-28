@@ -137,9 +137,19 @@ export const app = {
   points: [
     'Your list is private to you.',
     'Add the books you want to read, and see them in one list.'
-  ]
+  ],
+  // How a person connects an agent with a key, shown on the Agents page: the folder they cloned, the
+  // command in it, and the page that explains the setup.
+  cli: {
+    folder: 'reading-list',
+    command: 'tools/road-cli/road-cli',
+    setupUrl: 'https://github.com/simongriffiths/road-kit/blob/main/tools/road-cli/README.md#set-up-road-cli-on-a-computer'
+  }
 };
 ```
+
+The Agents page uses `cli` when agents are switched on. Change `command` if you rename the command, and
+change `setupUrl` when you have your own setup page.
 
 Change the page title in `reading_list/index.html` too. Set your colours in `reading_list/src/brand.css`.
 This example changes the main colour in both themes:
