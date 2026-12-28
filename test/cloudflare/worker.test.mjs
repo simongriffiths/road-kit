@@ -35,7 +35,7 @@ test('the short addresses redirect to the app and its setup page', async () => {
 });
 
 test('the app, the API, the sign-in routes and the key exchange are passed on, with the query', async () => {
-  for (const path of [APP, `${APP}assets/index-abc.js`, `${APP}setup/email`, `${API}todos/?limit=5&q=a%20b`, `${API}passkeys/1/`,
+  for (const path of [APP, `${APP}assets/index-abc.js`, `${APP}setup/email`, `${API}todos/?limit=5&q=a%20b`, `${API}passkeys/1/remove/`,
     `${AUTH}methods`, `${AUTH}login`, `${AUTH}setup/challenge`, `${AUTH}emails`, `${AUTH}.well-known/jwks.json`, TOKENS]) {
     const { res, calls } = await through(path);
     assert.equal(res.status, 200, path);

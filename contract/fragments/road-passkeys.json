@@ -6,7 +6,7 @@
       {
         "id": "passkeys.add",
         "title": "Add a passkey",
-        "description": "Propose adding a passkey that the browser has just created on the caller's device, with a challenge from passkeys.challenge. For people: agent roles do not hold the permission.",
+        "description": "Propose adding a passkey that the browser has just created on the caller's device, with a challenge from passkeys.challenge. The caller confirms that it is them in the same request. For people: agent roles do not hold the permission.",
         "action_resource": {
           "rest": {
             "method": "POST",
@@ -39,7 +39,8 @@
               "client_data_json",
               "authenticator_data",
               "public_key",
-              "public_key_algorithm"
+              "public_key_algorithm",
+              "confirmation"
             ],
             "properties": {
               "credential_id": {
@@ -71,6 +72,58 @@
                 "type": "string",
                 "maxLength": 80,
                 "description": "Name for the caller's list, for example iPhone. Default: Passkey."
+              },
+              "confirmation": {
+                "description": "Shows that the caller is really there: an answer from one of their passkeys to the challenge in passkeys.confirm, or their password.",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "credential_id",
+                      "client_data_json",
+                      "authenticator_data",
+                      "signature"
+                    ],
+                    "properties": {
+                      "credential_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The id of the caller's passkey. In base64url without padding."
+                      },
+                      "client_data_json": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The response's clientDataJSON. In base64url without padding."
+                      },
+                      "authenticator_data": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The response's authenticator data. In base64url without padding."
+                      },
+                      "signature": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The response's signature. In base64url without padding."
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "password"
+                    ],
+                    "properties": {
+                      "password": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255,
+                        "x-mcp-exclude": true
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -79,6 +132,18 @@
           "current_state_recheck": true,
           "evaluation": "first_failure",
           "rules": [
+            {
+              "id": "CONFIRMATION_REFUSED",
+              "kind": "access",
+              "description": "The confirmation is a signature by one of the caller's own passkeys on a challenge from passkeys.confirm, made in the last 5 minutes and not used before, or the caller's password while password sign-in is on. Five wrong passwords lock password checks for 15 minutes. The answer is the same whatever was wrong.",
+              "consumer_visible": true
+            },
+            {
+              "id": "PASSKEY_LIMIT",
+              "kind": "integrity",
+              "description": "The caller has fewer than 10 passkeys.",
+              "consumer_visible": true
+            },
             {
               "id": "PASSKEY_REFUSED",
               "kind": "access",
@@ -114,6 +179,16 @@
           },
           "rejections": [
             {
+              "rule_id": "CONFIRMATION_REFUSED",
+              "retryable": true,
+              "discloses_ids": false
+            },
+            {
+              "rule_id": "PASSKEY_LIMIT",
+              "retryable": false,
+              "discloses_ids": false
+            },
+            {
               "rule_id": "PASSKEY_REFUSED",
               "retryable": true,
               "discloses_ids": false
@@ -146,11 +221,11 @@
       {
         "id": "passkeys.remove",
         "title": "Remove a passkey",
-        "description": "Propose removing one of the caller's own passkeys. It stops working at once. The last one may be removed.",
+        "description": "Propose removing one of the caller's own passkeys. It stops working at once. The last one may be removed. The caller confirms that it is them in the same request. Their unused setup links stop working too.",
         "action_resource": {
           "rest": {
-            "method": "DELETE",
-            "path": "/passkeys/{id}/"
+            "method": "POST",
+            "path": "/passkeys/{id}/remove/"
           }
         },
         "authority": {
@@ -174,14 +249,75 @@
           "body": {
             "type": "object",
             "additionalProperties": false,
-            "maxProperties": 0,
-            "description": "No body: the resource and the Idempotency-Key header say everything."
+            "required": [
+              "confirmation"
+            ],
+            "properties": {
+              "confirmation": {
+                "description": "Shows that the caller is really there: an answer from one of their passkeys to the challenge in passkeys.confirm, or their password.",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "credential_id",
+                      "client_data_json",
+                      "authenticator_data",
+                      "signature"
+                    ],
+                    "properties": {
+                      "credential_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The id of the caller's passkey. In base64url without padding."
+                      },
+                      "client_data_json": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The response's clientDataJSON. In base64url without padding."
+                      },
+                      "authenticator_data": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The response's authenticator data. In base64url without padding."
+                      },
+                      "signature": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The response's signature. In base64url without padding."
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "password"
+                    ],
+                    "properties": {
+                      "password": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255,
+                        "x-mcp-exclude": true
+                      }
+                    }
+                  }
+                ]
+              }
+            }
           }
         },
         "preconditions": {
           "current_state_recheck": true,
           "evaluation": "first_failure",
           "rules": [
+            {
+              "id": "CONFIRMATION_REFUSED",
+              "kind": "access",
+              "description": "The confirmation is a signature by one of the caller's own passkeys on a challenge from passkeys.confirm, made in the last 5 minutes and not used before, or the caller's password while password sign-in is on. Five wrong passwords lock password checks for 15 minutes. The answer is the same whatever was wrong.",
+              "consumer_visible": true
+            },
             {
               "id": "PASSKEY_NOT_FOUND",
               "kind": "access",
@@ -206,6 +342,11 @@
             }
           },
           "rejections": [
+            {
+              "rule_id": "CONFIRMATION_REFUSED",
+              "retryable": true,
+              "discloses_ids": false
+            },
             {
               "rule_id": "PASSKEY_NOT_FOUND",
               "retryable": false,
@@ -392,6 +533,93 @@
         "keys": {
           "identity": [
             "challenge"
+          ]
+        },
+        "time": {
+          "stated_as": "timestamp",
+          "granularity": "response",
+          "response_fields": [
+            "as_at"
+          ]
+        },
+        "scope": {
+          "access_rules_apply": true,
+          "statement_field": "scope"
+        }
+      },
+      {
+        "id": "passkeys.confirm",
+        "title": "Get what is needed to confirm it is you",
+        "meaning": "How the caller can confirm that it is them before they add or remove a passkey. The challenge is new on each read, lasts expires_in seconds and works once.",
+        "resource": {
+          "rest": {
+            "method": "GET",
+            "path": "/passkeys/confirm/"
+          }
+        },
+        "authority": {
+          "actor": {
+            "model": "authenticated",
+            "required_permissions": [
+              "road.passkey.self_serve"
+            ],
+            "attribution_required": false
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "passkey",
+            "password",
+            "expires_in"
+          ],
+          "properties": {
+            "passkey": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "required": [
+                "challenge",
+                "domain",
+                "credential_ids"
+              ],
+              "description": "Null when the caller has no passkey.",
+              "properties": {
+                "challenge": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "32 random bytes. In base64url without padding."
+                },
+                "domain": {
+                  "type": "string",
+                  "description": "The WebAuthn relying party ID."
+                },
+                "credential_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Ids of the caller's passkeys, any of which may answer."
+                }
+              }
+            },
+            "password": {
+              "type": "boolean",
+              "description": "Whether the caller can confirm with a password."
+            },
+            "expires_in": {
+              "type": "integer"
+            }
+          }
+        },
+        "keys": {
+          "identity": [
+            "passkey"
           ]
         },
         "time": {

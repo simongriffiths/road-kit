@@ -22,7 +22,7 @@ end;
 /
 
 comment on table signin_links is
-  'One setup link, which lets one person add one passkey without signing in (spec-patch-20 section 3). A link from bin/make-setup-link.sh deletes the person''s unused ones; an emailed link does not. Making either deletes every expired one.';
+  'One setup link, which lets one person add one passkey without signing in (spec-patch-20 section 3). A link from bin/make-setup-link.sh deletes the person''s unused ones; an emailed link does not. Making either deletes every expired one. Using a link, removing a passkey and changing the person''s email address delete the person''s other unused links.';
 comment on column signin_links.link_hash is
   'SHA-256 of the link''s random value, as the 43 characters in the URL. The value itself is never stored.';
 comment on column signin_links.principal_id is

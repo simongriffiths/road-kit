@@ -2,8 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 
 import type { Passkey } from '../api/passkeys';
-import { ConfirmDialog } from '../components/road/ConfirmDialog';
-import type { ConfirmRequest } from '../components/road/ConfirmDialog';
+import { PasskeyChangeDialog } from '../components/passkeys/PasskeyChangeDialog';
 import { DataList, DataRow } from '../components/road/DataList';
 import { EmptyState } from '../components/road/EmptyState';
 import { Notice } from '../components/road/Notice';
@@ -14,6 +13,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Skeleton } from '../components/ui/skeleton';
 import { pageTitle } from '../config/app';
+import type { PasskeyChange } from '../hooks/usePasskeyChange';
 import { usePasskeys } from '../hooks/usePasskeys';
 import { useSignInMethods } from '../hooks/useSignInMethods';
 import { showDateTime, showShortDate } from '../utils/dates';
@@ -22,31 +22,28 @@ import { deviceName, passkeysSupported } from '../utils/webauthn';
 // My passkeys (spec-patch-20 section 2): the signed-in person's own passkeys, to add and remove.
 
 export function PasskeysPage() {
-  const { passkeys, message, busy, add, remove } = usePasskeys();
+  const { passkeys, message, refresh } = usePasskeys();
   const methods = useSignInMethods();
   const [name, setName] = useState(deviceName);
-  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
+  const [change, setChange] = useState<PasskeyChange | null>(null);
 
   useEffect(() => { document.title = pageTitle('My passkeys'); }, []);
 
   function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void add(name);
+    setChange({ kind: 'add', name });
   }
 
-  function handleRemove(p: Passkey) {
+  // What the person loses by removing a passkey.
+  function removeWarning() {
     const link = methods?.email ? 'a new setup link' : 'a new setup link from your administrator';
     const wayBack = methods?.password === false
       ? `To sign in again, you will need ${link}.`
       : `To sign in again, you will need your password, or ${link}.`;
-    const last = passkeys?.length === 1 ? ` It is your only passkey. ${wayBack}` : '';
-    setConfirming({
-      title: `Remove "${p.name}"?`,
-      text: `You will not be able to sign in with it.${last}`,
-      confirmLabel: 'Remove',
-      onConfirm: () => void remove(p)
-    });
+    return `You will not be able to sign in with it.${passkeys?.length === 1 ? ` It is your only passkey. ${wayBack}` : ''}`;
   }
+
+  const handleRemove = (passkey: Passkey) => setChange({ kind: 'remove', passkey });
 
   return (
     <PageColumn>
@@ -63,7 +60,7 @@ export function PasskeysPage() {
             Name for a new passkey
             <Input className={control} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={deviceName()} value={name} />
           </label>
-          <Button className={`${control} px-4`} disabled={busy} type="submit">Add a passkey</Button>
+          <Button className={`${control} px-4`} type="submit">Add a passkey</Button>
         </form>
       ) : <Notice>This browser does not support passkeys. To add one, use another browser.</Notice>}
 
@@ -76,7 +73,7 @@ export function PasskeysPage() {
           groups={[{
             rows: passkeys.map((p) => (
               <DataRow
-                actions={<Button aria-label={`Remove ${p.name}`} disabled={busy} onClick={() => handleRemove(p)} size="sm" variant="outline">Remove</Button>}
+                actions={<Button aria-label={`Remove ${p.name}`} onClick={() => handleRemove(p)} size="sm" variant="outline">Remove</Button>}
                 key={p.passkey_id}
                 secondary={`Added ${showShortDate(p.created_at)}. ${p.last_used_at ? `Last used ${showDateTime(p.last_used_at)}.` : 'Not used to sign in yet.'}`}
                 testId={`passkey-${p.passkey_id}`}
@@ -87,7 +84,12 @@ export function PasskeysPage() {
           label="My passkeys"
         />
       ) : null}
-      <ConfirmDialog onClose={() => setConfirming(null)} request={confirming} />
+      <PasskeyChangeDialog
+        change={change}
+        onClose={() => setChange(null)}
+        onDone={(result) => { setChange(null); refresh(result); }}
+        warning={removeWarning()}
+      />
     </PageColumn>
   );
 }

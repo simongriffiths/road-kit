@@ -11,9 +11,11 @@ create or replace package body passkey_api as
 
   c_for_signin       constant varchar2(10) := 'signin';
   c_for_create       constant varchar2(10) := 'create';
+  c_for_confirm      constant varchar2(10) := 'confirm';
   c_challenge_secs   constant pls_integer := 300;
   c_max_body         constant pls_integer := 20000;
   c_max_credential   constant pls_integer := 1364;
+  c_max_passkeys     constant pls_integer := 10;
   c_refusals_hour    constant pls_integer := 20;
   c_refusals_day     constant pls_integer := 100;
   c_es256            constant pls_integer := -7;
@@ -172,7 +174,7 @@ create or replace package body passkey_api as
 
   ------------------------------------------------------------------------------------------- checks
 
-  -- The checks that creating a passkey and signing in have in common. It locks the challenge until
+  -- The checks that creating a passkey, signing in and confirming have in common. It locks the challenge until
   -- the transaction ends and then deletes it, so two requests cannot both use one challenge. When
   -- anything later is refused, the caller's rollback puts the challenge back.
   procedure check_response(
@@ -212,7 +214,7 @@ create or replace package body passkey_api as
     end;
     need(l_row.purpose = p_purpose, 'purpose');
     need(l_row.expires_at > systimestamp, 'challenge_expired');
-    if p_purpose = c_for_create then
+    if p_purpose in (c_for_create, c_for_confirm) then
       need(l_row.principal_id = p_principal_id, 'challenge_owner');
     end if;
 
@@ -280,7 +282,21 @@ create or replace package body passkey_api as
     return l_passkey_id;
   end store_passkey;
 
-  -- Finds the link's person and locks the link until the transaction ends.
+  -- Requests that change one person's passkeys or links take turns. Without this, two at once could pass
+  -- a limit together, or each could wait for the other's link.
+  procedure lock_person(p_principal_id in number) is
+    l_id number;
+  begin
+    select principal_id into l_id from road_principals where principal_id = p_principal_id for update;
+  end lock_person;
+
+  procedure delete_unused_links(p_principal_id in number) is
+  begin
+    delete /*+ no_parallel(signin_links) */ from signin_links
+     where principal_id = p_principal_id and used_at is null;
+  end delete_unused_links;
+
+  -- Finds the link's person and locks them and the link until the transaction ends.
   function link_principal(p_link in varchar2) return number is
     l_hash raw(32);
     l_row  signin_links%rowtype;
@@ -289,6 +305,8 @@ create or replace package body passkey_api as
     need(regexp_like(p_link, '^[A-Za-z0-9_-]{43}$'), 'link');
     l_hash := sha256(text_bytes(p_link));
     begin
+      select principal_id into l_row.principal_id from signin_links where link_hash = l_hash;
+      lock_person(l_row.principal_id);
       select * into l_row from signin_links where link_hash = l_hash for update;
     exception
       when no_data_found then
@@ -388,6 +406,7 @@ create or replace package body passkey_api as
     l_passkey_id := store_passkey(l_request, l_principal_id);
     l_hash := sha256(text_bytes(l_link));
     update signin_links set used_at = systimestamp where link_hash = l_hash;
+    delete_unused_links(l_principal_id);
     return l_principal_id;
   exception
     when e_refused then
@@ -437,12 +456,91 @@ create or replace package body passkey_api as
     return road_surface_api.envelope(json(creation_options(road_ctx_pkg.principal_id).to_clob));
   end new_challenge;
 
+  function confirm_options return clob is
+    l_out     json_object_t := json_object_t();
+    l_passkey json_object_t := json_object_t();
+    l_ids     json_array_t  := json_array_t();
+  begin
+    require_access;
+    for c in (select credential_id from passkey_credentials where principal_id = road_ctx_pkg.principal_id) loop
+      l_ids.append(c.credential_id);
+    end loop;
+    if l_ids.get_size > 0 then
+      l_passkey.put('challenge', make_challenge(c_for_confirm, road_ctx_pkg.principal_id));
+      l_passkey.put('domain', domain);
+      l_passkey.put('credential_ids', l_ids);
+      l_out.put('passkey', l_passkey);
+    else
+      l_out.put_null('passkey');
+    end if;
+    l_out.put('password', jwt_scaffold_auth_api.can_use_password(road_ctx_pkg.principal_id));
+    l_out.put('expires_in', c_challenge_secs);
+    return road_surface_api.envelope(json(l_out.to_clob));
+  end confirm_options;
+
+  -- Whether the body's confirmation shows that the signed-in person is really there. Call it before the
+  -- action's own savepoint. A wrong password must stay counted when the action is refused, and a
+  -- challenge that was accepted must stay used, whatever happens to the action afterwards.
+  function confirmed(p_body in json) return boolean is
+    l_person      number := road_ctx_pkg.principal_id;
+    l_request     json_object_t;
+    l_proof       json_object_t;
+    l_client_data raw(20000);
+    l_auth_data   raw(20000);
+    l_id          varchar2(32767);
+    l_public_key  passkey_credentials.public_key%type;
+    l_reason      varchar2(30);
+    l_recorded    json;
+  begin
+    savepoint passkey_confirm;
+    begin
+      l_request := parsed(json_serialize(p_body returning clob));
+      need(l_request.has('confirmation') and l_request.get('confirmation').is_object, 'no_confirmation');
+      l_proof := l_request.get_object('confirmation');
+      if l_proof.has('password') then
+        if not jwt_scaffold_auth_api.password_ok(l_person, l_proof.get_string('password')) then
+          l_reason := 'password';   -- not refuse(), which would undo the count
+        end if;
+      else
+        check_response(l_proof, c_for_confirm, l_person, l_client_data, l_auth_data);
+        l_id := l_proof.get_string('credential_id');
+        need(length(l_id) <= c_max_credential, 'bad_request');
+        select max(public_key) into l_public_key
+          from passkey_credentials
+         where credential_id = l_id and principal_id = l_person;
+        need(l_public_key is not null, 'unknown_passkey');
+        need(signature_ok(utl_raw.concat(l_auth_data, sha256(l_client_data)),
+                          from_b64url(l_proof.get_string('signature')), l_public_key), 'signature');
+      end if;
+    exception
+      when e_refused then
+        l_reason := reason_in(sqlerrm);
+        rollback to savepoint passkey_confirm;
+      when value_error then   -- a value too long to be a password, an id or a signature
+        l_reason := 'bad_request';
+        rollback to savepoint passkey_confirm;
+    end;
+    if l_reason is not null then
+      l_recorded := road_surface_api.reject(c_confirm,
+        road_decision_api.rejection(upper(l_reason), 'Refused: ' || l_reason, false));
+    end if;
+    return l_reason is null;
+  end confirmed;
+
+  function confirmation_refused(p_action in varchar2, p_key in varchar2) return json is
+  begin
+    return road_surface_api.reject(p_action,
+      road_decision_api.rejection('CONFIRMATION_REFUSED', 'We could not confirm that it is you. Try again.', true),
+      p_idempotency_key => p_key);
+  end confirmation_refused;
+
   function add_passkey(p_body in json, p_idempotency_key in varchar2) return json is
     l_key          varchar2(400) := trim(p_idempotency_key);
     l_prior        json;
     l_passkey_id   number;
     l_name         passkey_credentials.name%type;
     l_reason       varchar2(30);
+    l_count        number;
   begin
     require_access;
     require_key(l_key);
@@ -450,7 +548,18 @@ create or replace package body passkey_api as
     if l_prior is not null then
       return l_prior;
     end if;
+    if not confirmed(p_body) then
+      return confirmation_refused(c_add, l_key);
+    end if;
     savepoint add_passkey;
+    lock_person(road_ctx_pkg.principal_id);
+    select count(*) into l_count from passkey_credentials where principal_id = road_ctx_pkg.principal_id;
+    if l_count >= c_max_passkeys then
+      return road_surface_api.reject(c_add,
+        road_decision_api.rejection('PASSKEY_LIMIT',
+          'You have ' || l_count || ' passkeys, and ' || c_max_passkeys || ' is the most you can have. Remove one first.', false),
+        p_idempotency_key => l_key);
+    end if;
     l_passkey_id := store_passkey(parsed(json_serialize(p_body returning clob)), road_ctx_pkg.principal_id);
     select name into l_name from passkey_credentials where passkey_id = l_passkey_id;
     return road_surface_api.accept(c_add,
@@ -476,7 +585,7 @@ create or replace package body passkey_api as
       return road_decision_api.prior_outcome(c_add, l_key);
   end add_passkey;
 
-  function remove_passkey(p_passkey_id in number, p_idempotency_key in varchar2) return json is
+  function remove_passkey(p_passkey_id in number, p_body in json, p_idempotency_key in varchar2) return json is
     l_key   varchar2(400) := trim(p_idempotency_key);
     l_prior json;
   begin
@@ -486,7 +595,11 @@ create or replace package body passkey_api as
     if l_prior is not null then
       return l_prior;
     end if;
+    if not confirmed(p_body) then
+      return confirmation_refused(c_remove, l_key);
+    end if;
     savepoint remove_passkey;
+    lock_person(road_ctx_pkg.principal_id);
     delete from passkey_credentials
      where passkey_id = p_passkey_id
        and principal_id = road_ctx_pkg.principal_id;
@@ -494,6 +607,7 @@ create or replace package body passkey_api as
       return road_surface_api.record_not_found(c_remove, 'PASSKEY_NOT_FOUND',
         'You have no passkey with this id.', l_key);
     end if;
+    delete_unused_links(road_ctx_pkg.principal_id);
     update road_principals
        set credentials_changed_at = systimestamp
      where principal_id = road_ctx_pkg.principal_id;
@@ -522,7 +636,8 @@ create or replace package body passkey_api as
        where issuer = (select issuer from user_ords_jwt_profile)
          and subject = upper(trim(p_subject))
          and status = 'ACTIVE'
-         and not exists (select 1 from road_agents a where a.principal_id = p.principal_id);
+         and not exists (select 1 from road_agents a where a.principal_id = p.principal_id)
+         for update;   -- as lock_person does
     exception
       when no_data_found then
         raise_application_error(c_not_found, 'There is no active person with this subject');

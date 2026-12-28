@@ -59,10 +59,16 @@ export async function createPasskey(options: PasskeyCreationOptions, appName: st
   };
 }
 
-// Asks the device to sign in. No passkey is named, so the device offers those it holds for the domain.
-export async function askForPasskey(options: PasskeyRequestOptions): Promise<PasskeyResponse> {
+// Asks the device for an answer from a passkey. To sign in, no passkey is named, so the device offers
+// those it holds for the domain. To confirm who is signed in, only that person's passkeys are named.
+export async function askForPasskey(options: PasskeyRequestOptions & { credential_ids?: string[] }): Promise<PasskeyResponse> {
   const got = await navigator.credentials.get({
-    publicKey: { challenge: decode(options.challenge), rpId: options.domain, userVerification: 'required' }
+    publicKey: {
+      challenge: decode(options.challenge),
+      rpId: options.domain,
+      userVerification: 'required',
+      allowCredentials: options.credential_ids?.map((id) => ({ type: 'public-key', id: decode(id) }))
+    }
   }) as PublicKeyCredential;
   const response = got.response as AuthenticatorAssertionResponse;
   return {

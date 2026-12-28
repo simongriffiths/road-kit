@@ -30,7 +30,7 @@ end;
 comment on table passkey_credentials is
   'One passkey a person can sign in with (spec-patch-20 section 4). Written only by passkey_api. Removing a passkey deletes its row.';
 comment on column passkey_credentials.passkey_id is
-  'Generated identifier, used as {id} in /passkeys/{id}/.';
+  'Generated identifier, used as {id} in /passkeys/{id}/remove/.';
 comment on column passkey_credentials.principal_id is
   'The person the passkey signs in. Deleting the principal deletes the row.';
 comment on column passkey_credentials.credential_id is

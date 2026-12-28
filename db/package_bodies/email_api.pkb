@@ -6,6 +6,7 @@ create or replace package body email_api as
   c_links_an_hour constant pls_integer := 3;
   c_links_a_day   constant pls_integer := 5;
   c_links_share   constant number := 0.8;
+  c_notices_a_day constant pls_integer := 5;
   c_max_attempts  constant pls_integer := 4;
   c_batch         constant pls_integer := 10;
   c_timeout_secs  constant pls_integer := 20;
@@ -355,13 +356,21 @@ create or replace package body email_api as
   end send_queue;
 
   procedure queue_passkey_added(p_principal_id in number) is
+    l_email    road_principals.email%type;
+    l_count    number;
     l_status   number;
     l_response clob;
   begin
     if is_on then
-      insert into email_queue (kind, principal_id)
-      select c_passkey_added, principal_id from road_principals
-       where principal_id = p_principal_id and trim(email) is not null;
+      -- The lock makes passkeys added at the same moment take turns, so that they cannot pass the limit.
+      select trim(email) into l_email from road_principals where principal_id = p_principal_id for update;
+      select count(*) into l_count
+        from email_queue
+       where principal_id = p_principal_id and kind = c_passkey_added
+         and created_at > systimestamp - interval '24' hour;
+      if l_email is not null and l_count < c_notices_a_day then
+        insert into email_queue (kind, principal_id) values (c_passkey_added, p_principal_id);
+      end if;
     end if;
   exception
     when others then
@@ -411,14 +420,18 @@ create or replace package body email_api as
        and issuer = (select issuer from user_ords_jwt_profile)
        and not exists (select 1 from road_agents a where a.principal_id = p.principal_id);
     if l_count = 1 then
-      -- Requests for one person take turns, so that two at once cannot both be the third.
-      select principal_id into l_id from road_principals where principal_id = l_id for update;
-      select count(*), count(case when created_at > systimestamp - interval '1' hour then 1 end) into l_count, l_hour
-        from email_queue
-       where principal_id = l_id and kind = c_setup_link and created_at > systimestamp - interval '24' hour;
-      if l_hour < c_links_an_hour and l_count < c_links_a_day then
-        insert into email_queue (kind, principal_id) values (c_setup_link, l_id);
-      end if;
+      -- The lock stops two requests at once from both being the third. It does not wait, because the wait
+      -- would show that the address is known. When the row is locked, a request for this person is
+      -- already being handled, so nothing is queued.
+      for p in (select principal_id from road_principals where principal_id = l_id for update skip locked) loop
+        select count(*), count(case when created_at > systimestamp - interval '1' hour then 1 end) into l_count, l_hour
+          from email_queue
+         where principal_id = p.principal_id and kind = c_setup_link
+           and created_at > systimestamp - interval '24' hour;
+        if l_hour < c_links_an_hour and l_count < c_links_a_day then
+          insert into email_queue (kind, principal_id) values (c_setup_link, p.principal_id);
+        end if;
+      end loop;
     end if;
     p_status := 200;
     p_response := json_object('message' value 'If an account has this address, a link is on its way to it.');

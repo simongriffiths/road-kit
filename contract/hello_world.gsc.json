@@ -12,7 +12,7 @@
     "description": "road-kit's reference governed surface: a small todo list that shows each part of a Governed Surface Contract once. A person and the agents they own share one list. People and agents change data only through these governed actions. Business rules answer 200 with a decision record; wrong calls are 400s. Copy the wiring, not the domain."
   },
   "envelope": {
-    "contract_version": "0.3.0",
+    "contract_version": "0.4.0",
     "identity": {
       "established_from": [
         "jwt"

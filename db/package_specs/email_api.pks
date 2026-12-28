@@ -30,7 +30,8 @@ create or replace package email_api as
   -- that stops all email to the person, setup links too. Works when email is off, and changes nothing.
   function about_page return varchar2;
 
-  -- Queues the notice, if email is on and the person has an address. Never raises an error.
+  -- Queues the notice, if email is on and the person has an address. One person gets at most 5 in 24
+  -- hours, so that adding passkeys cannot use up the day's email. Never raises an error.
   procedure queue_passkey_added(p_principal_id in number);
 
   -- For the scheduler job. Sends what is due, and deletes old rows. Commits.

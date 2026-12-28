@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 
 const { AUTH_BASE_URL, ORDS_BASE_URL, PROJECT_ROOT, ROAD_ENV_NAME, PASSKEY_ORIGIN, PASSKEY_DOMAIN, PASSKEY_FIRST_DECISION, PASSKEY_REFUSALS_ROOM, PASSKEY_TEST_PASSWORD } = process.env;
 const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
@@ -16,7 +16,7 @@ const sha256 = (data) => crypto.createHash('sha256').update(data).digest();
 function sql(text) {
   const file = path.join(PROJECT_ROOT, 'tmp', `passkeys_test_${process.pid}.sql`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `whenever sqlerror exit failure rollback\nset heading off feedback off pagesize 0\n${text}\n`, { mode: 0o600 });
+  fs.writeFileSync(file, `whenever sqlerror exit failure rollback\nset heading off feedback off pagesize 0 serveroutput on\n${text}\n`, { mode: 0o600 });
   try {
     return execFileSync(path.join(PROJECT_ROOT, 'bin/run-sql.sh'), ['--query', '--env', ROAD_ENV_NAME, '--script', file],
       { cwd: PROJECT_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -44,6 +44,19 @@ async function call(method, url, body, headers = {}) {
 const pub = (route, body) => call('POST', `${AUTH_BASE_URL}/jwt-auth/${route}`, body);
 const as = (token) => (method, route, body) => call(method, `${ORDS_BASE_URL}/passkeys/${route}`, body,
   { Authorization: `Bearer ${token}`, ...(method === 'GET' ? {} : { 'Idempotency-Key': crypto.randomUUID() }) });
+// Why the latest confirmation of a person was refused, which only the database knows.
+const lastReason = (subject) => /^REASON=(\w*)/m.exec(sql(`select 'REASON=' || max(json_value(d.rejections, '$[0].rule_id'))
+  keep (dense_rank last order by d.decision_id) from road_decisions d join road_principals p on p.principal_id = d.principal_id
+ where d.action_id = 'passkeys.confirm' and p.subject = '${subject}';`))[1];
+function notConfirmed(res) {
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.json.decision, 'rejected', res.text);
+  assert.deepEqual(res.json.rejections, [{ rule_id: 'CONFIRMATION_REFUSED', message: 'We could not confirm that it is you. Try again.', retryable: true }]);
+}
+function accepted(res) {
+  assert.equal(res.json?.decision, 'accepted', res.text);
+  return res.json.result;
+}
 
 // ---- a device
 function clientData(type, challenge, origin = PASSKEY_ORIGIN) {
@@ -71,6 +84,12 @@ function signIn(passkey, options, { origin, tamper } = {}) {
   const signature = crypto.sign('sha256', Buffer.concat([auth, sha256(client)]), passkey.privateKey);
   if (tamper) signature[signature.length - 1] ^= 1;
   return { credential_id: passkey.id, client_data_json: b64(client), authenticator_data: b64(auth), signature: b64(signature) };
+}
+// The answer of one of the caller's passkeys to a new challenge, as the confirmation of a change.
+async function confirmWith(api, passkey, extra) {
+  const res = await api('GET', 'confirm/');
+  assert.equal(res.status, 200, res.text);
+  return signIn(passkey, res.json.passkey, extra);
 }
 async function signinOptions() {
   const res = await pub('passkey/challenge', {});
@@ -102,9 +121,11 @@ function isToken(res) {
 const linkOne = newLink();
 const linkTwo = newLink();
 const linkOld = newLink();
+const linkSpare = newLink();
 sql(`${insertLink(linkOne, 'TEST_PASSKEY_ONE', 60)}
 ${insertLink(linkTwo, 'TEST_PASSKEY_TWO', 60)}
-${insertLink(linkOld, 'TEST_PASSKEY_ONE', -1)}
+${insertLink(linkOld, 'TEST_PASSKEY_TWO', -1)}
+${insertLink(linkSpare, 'TEST_PASSKEY_ONE', 60)}
 commit;`);
 
 const EMAIL_ON = (await call('GET', `${AUTH_BASE_URL}/jwt-auth/methods`)).json.email;
@@ -136,6 +157,11 @@ await test('a used link and an expired link are refused', async () => {
   refusals.push('LINK_EXPIRED');
 });
 
+await test('using a link stops the person\'s other links', async () => {
+  assert.equal((await pub('setup/challenge', { link: linkSpare })).json.error, 'invalid_link');
+  refusals.push('LINK');
+});
+
 await test('a passkey signs in, with the token a password gives', async () => {
   const options = await signinOptions();
   const body = signIn(one, options);
@@ -162,20 +188,107 @@ await test('a signed-in person adds and removes a passkey', async () => {
   assert.equal(options.status, 200, options.text);
   assert.deepEqual(options.json.exclude, [one.id]);
   const extra = newPasskey(options.json);
-  const added = await api('POST', '', extra.body);
-  assert.equal(added.json?.decision, 'accepted', added.text);
-  extraId = added.json.result.passkey_id;
+  const ways = await api('GET', 'confirm/');
+  assert.deepEqual([ways.json.passkey.credential_ids, ways.json.passkey.domain, ways.json.password, ways.json.expires_in],
+    [[one.id], PASSKEY_DOMAIN, true, 300]);
+
+  notConfirmed(await api('POST', '', extra.body)); // a token alone
+  assert.equal(lastReason('TEST_PASSKEY_ONE'), 'NO_CONFIRMATION');
+  const confirmation = await confirmWith(api, one);
+  extraId = accepted(await api('POST', '', { ...extra.body, confirmation })).passkey_id;
   isToken(await pub('passkey/login', signIn(extra, await signinOptions())));
 
   const setup = await pub('setup/challenge', { link: linkTwo });
   two = newPasskey(setup.json, { link: linkTwo });
   tokenTwo = isToken(await pub('setup/passkey', two.body));
-  const other = await as(tokenTwo)('DELETE', `${extraId}/`);
-  assert.equal(other.json?.rejections?.[0].rule_id, 'PASSKEY_NOT_FOUND', other.text);
+  const other = as(tokenTwo);
+  const notTheirs = await other('POST', `${extraId}/remove/`, { confirmation: await confirmWith(other, two) });
+  assert.equal(notTheirs.json?.rejections?.[0].rule_id, 'PASSKEY_NOT_FOUND', notTheirs.text);
+  assert.equal((await other('GET', 'confirm/')).json.password, false); // they have none
 
-  const removed = await api('DELETE', `${extraId}/`);
-  assert.equal(removed.json?.decision, 'accepted', removed.text);
+  notConfirmed(await api('POST', `${extraId}/remove/`, {}));
+  notConfirmed(await api('POST', `${extraId}/remove/`, { confirmation })); // used
+  assert.equal(lastReason('TEST_PASSKEY_ONE'), 'CHALLENGE');
+  accepted(await api('POST', `${extraId}/remove/`, { confirmation: await confirmWith(api, one) }));
   refused(await pub('passkey/login', signIn(extra, await signinOptions())), 'UNKNOWN_PASSKEY');
+  assert.ok([404, 405].includes((await api('DELETE', `${extraId}/`)).status), 'the old route is gone');
+});
+
+await test('only the person\'s own passkey and a challenge made to confirm are accepted', async () => {
+  const api = as(tokenOne);
+  const removeOne = async (confirmation, reason) => {
+    const id = (await api('GET', '')).json.passkeys[0].passkey_id;
+    notConfirmed(await api('POST', `${id}/remove/`, { confirmation }));
+    assert.equal(lastReason('TEST_PASSKEY_ONE'), reason);
+  };
+  await removeOne(await confirmWith(api, two), 'UNKNOWN_PASSKEY');
+  await removeOne(await confirmWith(as(tokenTwo), two), 'CHALLENGE_OWNER');
+  await removeOne(await confirmWith(api, one, { tamper: true }), 'SIGNATURE');
+  await removeOne(await confirmWith(api, one, { origin: 'https://evil.example' }), 'ORIGIN');
+  await removeOne(signIn(one, await signinOptions()), 'PURPOSE');
+  refused(await pub('passkey/login', await confirmWith(api, one)), 'PURPOSE'); // nor does one to confirm sign in
+  assert.equal((await api('GET', '')).json.passkeys.length, 1);
+});
+
+await test('one confirmation sent twice at once makes one change', async () => {
+  const api = as(tokenOne);
+  const challenge = async () => (await api('GET', 'challenge/')).json;
+  const passkeys = [newPasskey(await challenge()), newPasskey(await challenge())];
+  const confirmation = await confirmWith(api, one);
+  const results = await Promise.all(passkeys.map((p) => api('POST', '', { ...p.body, confirmation })));
+  const [made] = results.filter((r) => r.json?.decision === 'accepted');
+  assert.equal(results.filter((r) => r.json?.decision === 'accepted').length, 1);
+  notConfirmed(results.find((r) => r !== made));
+  accepted(await api('POST', `${made.json.result.passkey_id}/remove/`, { confirmation: await confirmWith(api, one) }));
+});
+
+await test('two passkeys added at once cannot pass the limit of 10', async () => {
+  const api = as(tokenOne);
+  sql(`insert into passkey_credentials (principal_id, credential_id, public_key, name)
+select p.principal_id, 'limit' || n.column_value, c.public_key, 'Limit'
+  from road_principals p join passkey_credentials c on c.principal_id = p.principal_id
+ cross join table(sys.odcinumberlist(1, 2, 3, 4, 5, 6, 7, 8)) n where p.subject = 'TEST_PASSKEY_ONE';
+commit;`);
+  assert.equal((await api('GET', '')).json.passkeys.length, 9);
+  const bodies = [];
+  for (let i = 0; i < 2; i += 1) {
+    bodies.push({ ...newPasskey((await api('GET', 'challenge/')).json).body, confirmation: await confirmWith(api, one) });
+  }
+  const results = await Promise.all(bodies.map((body) => api('POST', '', body)));
+  assert.deepEqual(results.map((r) => r.json?.rejections?.[0].rule_id ?? r.json?.decision).sort(), ['PASSKEY_LIMIT', 'accepted'], results.map((r) => r.text).join());
+  assert.equal((await api('GET', '')).json.passkeys.length, 10);
+  sql(`delete from passkey_credentials where name = 'Limit' and principal_id =
+  (select principal_id from road_principals where subject = 'TEST_PASSKEY_ONE');
+commit;`);
+  accepted(await api('POST', `${results.find((r) => r.json.decision === 'accepted').json.result.passkey_id}/remove/`,
+    { confirmation: await confirmWith(api, one) }));
+});
+
+await test('of two links used at once, one works', async () => {
+  const links = [newLink(), newLink()];
+  sql(`${links.map((link) => insertLink(link, 'TEST_PASSKEY_ONE', 60)).join('\n')}\ncommit;`);
+  const bodies = [];
+  for (const link of links) bodies.push(newPasskey((await pub('setup/challenge', { link })).json, { link }).body);
+  const results = await Promise.all(bodies.map((body) => pub('setup/passkey', body)));
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 401], results.map((r) => r.json?.error).join());
+  refusals.push('LINK');
+  const api = as(tokenOne);
+  const added = (await api('GET', '')).json.passkeys.find((p) => p.name !== 'First');
+  accepted(await api('POST', `${added.passkey_id}/remove/`, { confirmation: await confirmWith(api, one) }));
+});
+
+await test('a password confirms, and five wrong ones lock it', async () => {
+  const api = as(tokenOne);
+  const add = async (password) => api('POST', '', { ...newPasskey((await api('GET', 'challenge/')).json).body, confirmation: { password } });
+  const { passkey_id: id } = accepted(await add(PASSKEY_TEST_PASSWORD));
+  const remove = (password) => api('POST', `${id}/remove/`, { confirmation: { password } });
+  for (let i = 0; i < 5; i += 1) notConfirmed(await (i % 2 ? add : remove)('not-the-password'));
+  notConfirmed(await remove(PASSKEY_TEST_PASSWORD));
+  assert.equal(lastReason('TEST_PASSKEY_ONE'), 'PASSWORD');
+  assert.equal((await pub('login', { username: 'TEST_PASSKEY_ONE', password: PASSKEY_TEST_PASSWORD })).status, 401, 'the lock is the one for signing in');
+  sql(`delete from jwt_scaffold_login_failures where username = 'TEST_PASSKEY_ONE';
+commit;`);
+  accepted(await remove(PASSKEY_TEST_PASSWORD));
 });
 
 await test('nobody can list passkeys without a token', async () => {
@@ -195,7 +308,7 @@ else await test('an agent cannot add a passkey', async () => {
   const secret = Object.values(key.json.result).find((v) => typeof v === 'string' && v.length > 48);
   const session = await call('POST', `${AUTH_BASE_URL}/api-auth/tokens`, { api_key: secret });
   assert.equal(session.status, 200, 'the agent signs in');
-  for (const [method, route] of [['GET', 'challenge/'], ['POST', '']]) {
+  for (const [method, route] of [['GET', 'challenge/'], ['GET', 'confirm/'], ['POST', ''], ['POST', `${extraId}/remove/`]]) {
     const res = await as(session.json.access_token)(method, route, method === 'POST' ? {} : undefined);
     assert.ok([401, 403].includes(res.status), `agent ${method}: HTTP ${res.status}`);
   }
@@ -214,6 +327,9 @@ await test('with passwords off, the right password gets the answer for a wrong o
   assert.equal(right.text, wrong.text);
   assert.equal(right.json.error, 'invalid_credentials');
   isToken(await pub('passkey/login', signIn(one, await signinOptions())));
+  const api = as(tokenOne);
+  assert.equal((await api('GET', 'confirm/')).json.password, false);
+  notConfirmed(await api('POST', `${extraId}/remove/`, { confirmation: { password: PASSKEY_TEST_PASSWORD } }));
 });
 
 await test('a suspended person is refused', async () => {
@@ -234,8 +350,35 @@ if (EMAIL_ON) {
     assert.equal(new Set(answers).size, 1);
     assert.equal(queued('setup_link', 'TEST_PASSKEY_ONE'), 3);
     assert.equal(queued('setup_link', 'TEST_PASSKEY_TWO'), 0);
-    assert.equal(queued('passkey_added', 'TEST_PASSKEY_ONE'), 2); // one from the link, one while signed in
+    // Six were added by now, and 5 is the most in 24 hours.
+    assert.equal(queued('passkey_added', 'TEST_PASSKEY_ONE'), 5);
     assert.equal((await pub('setup/email', {})).status, 400);
+  });
+
+  await test('asking for a link does not wait for a locked person, and queues nothing', async () => {
+    sql(`delete from email_queue where kind = 'setup_link' and principal_id =
+  (select principal_id from road_principals where subject = 'TEST_PASSKEY_ONE');
+commit;`);
+    const person = "select principal_id from road_principals where subject = 'TEST_PASSKEY_ONE' for update";
+    const file = path.join(PROJECT_ROOT, 'tmp', `passkeys_lock_${process.pid}.sql`);
+    fs.writeFileSync(file, `${person};\nexec dbms_session.sleep(25)\nrollback;\n`, { mode: 0o600 });
+    const holder = spawn(path.join(PROJECT_ROOT, 'bin/run-sql.sh'), ['--query', '--env', ROAD_ENV_NAME, '--script', file],
+      { cwd: PROJECT_ROOT, stdio: 'ignore' });
+    let released = false;
+    const ended = new Promise((resolve) => { holder.on('exit', () => { released = true; resolve(); }); });
+    try {
+      const free = () => /principal=\d/.test(sql(`begin for p in (${person} skip locked) loop
+  dbms_output.put_line('principal=' || p.principal_id); end loop; rollback; end;\n/`));
+      while (free()) assert.ok(!released, 'the lock was never held');
+      const start = Date.now();
+      const res = await pub('setup/email', { email: 'test_passkey_one@road-kit.test' });
+      assert.equal(res.status, 200, res.text);
+      assert.ok(!released && Date.now() - start < 5000, 'it waited for the lock');
+    } finally {
+      await ended;
+      fs.rmSync(file, { force: true });
+    }
+    assert.equal(queued('setup_link', 'TEST_PASSKEY_ONE'), 0);
   });
 } else {
   await test('with email off, asking for an email link is refused', async () => {

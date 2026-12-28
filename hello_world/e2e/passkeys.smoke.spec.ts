@@ -47,6 +47,30 @@ async function expectAccessible(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'sideways scroll').toBe(false);
 }
 
+// The first step of adding a passkey, with one the device already holds.
+async function startAdding(page: Page) {
+  await page.getByRole('button', { name: 'Add a passkey' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a passkey' });
+  await dialog.getByRole('button', { name: 'Confirm with a passkey' }).click();
+  await expect(dialog.getByRole('button', { name: 'Create passkey' })).toBeFocused();
+  return dialog;
+}
+
+// A signed-in person whose list, and what they can confirm with, are mocked, so that no passkey is needed.
+const only = { passkey_id: 1, name: 'iPhone', created_at: '2026-12-25T09:00:00.000Z', last_used_at: null };
+async function mockPasskeys(page: Page, canConfirm: { passkey: boolean; password: boolean }) {
+  await page.addInitScript(() => window.sessionStorage.setItem('auth_token', 'mocked'));
+  await page.route('**/api/v1/session/me/', (r) => r.fulfill({ json: { principal: PERSON, scope: 'session.me.read road.passkey.self_serve' } }));
+  await page.route('**/api/v1/passkeys/', (r) => r.fulfill({ json: { passkeys: canConfirm.passkey ? [only] : [] } }));
+  await page.route('**/api/v1/passkeys/confirm/', (r) => r.fulfill({ json: {
+    passkey: canConfirm.passkey ? { challenge: 'AAAA', domain: new URL(url('')).hostname, credential_ids: ['AAAA'] } : null,
+    password: canConfirm.password, expires_in: 300
+  } }));
+}
+const refusedAnswer = { contract_version: 'x', decision: 'rejected', audit_id: 1,
+  rejections: [{ rule_id: 'CONFIRMATION_REFUSED', message: 'We could not confirm that it is you. Try again.', retryable: true }] };
+const acceptedAnswer = { contract_version: 'x', decision: 'accepted', audit_id: 1, result: {} };
+
 const passkeyButton = (page: Page) => page.getByRole('button', { name: 'Sign in with a passkey' });
 // A person with no todos sees the welcome instead of the greeting.
 const atHome = (page: Page) => expect(page.getByRole('heading', { level: 1 })).toContainText(/Good (morning|afternoon|evening)|Welcome to/);
@@ -86,8 +110,11 @@ test.describe('Passkeys', () => {
     });
 
     await test.step('the same device cannot be added twice', async () => {
-      await page.getByRole('button', { name: 'Add a passkey' }).click();
-      await expect(page.getByText('This device already has a passkey for this account.')).toBeVisible();
+      const dialog = await startAdding(page);
+      await expectAccessible(page);
+      await dialog.getByRole('button', { name: 'Create passkey' }).click();
+      await expect(dialog.getByText('This device already has a passkey for this account.')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(rows).toHaveCount(1);
     });
 
@@ -100,15 +127,16 @@ test.describe('Passkeys', () => {
     });
 
     await test.step('add a second device with a name, then remove it', async () => {
+      await page.getByLabel('Name for a new passkey').fill('Second device');
+      const dialog = await startAdding(page);
       await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first });
       await addDevice(cdp);
-      await page.getByLabel('Name for a new passkey').fill('Second device');
-      await page.getByRole('button', { name: 'Add a passkey' }).click();
+      await dialog.getByRole('button', { name: 'Create passkey' }).click();
       await expect(page.getByText('Added "Second device".')).toBeVisible();
       await expect(rows).toHaveCount(2);
 
       await page.getByRole('button', { name: 'Remove Second device' }).click();
-      await page.getByRole('dialog', { name: 'Remove "Second device"?' }).getByRole('button', { name: 'Remove' }).click();
+      await page.getByRole('dialog', { name: 'Remove "Second device"?' }).getByRole('button', { name: 'Confirm and remove' }).click();
       await expect(page.getByText(/^Removed "Second device"\./)).toBeVisible();
       await expect(rows).toHaveCount(1);
     });
@@ -128,12 +156,7 @@ test.describe('Passkeys', () => {
   });
 
   test('removing the only passkey says how to get back in', async ({ page }) => {
-    // The list is mocked, so that no passkey is needed.
-    const scope = 'session.me.read road.passkey.self_serve';
-    const only = { passkey_id: 1, name: 'iPhone', created_at: '2026-12-25T09:00:00.000Z', last_used_at: null };
-    await page.addInitScript(() => window.sessionStorage.setItem('auth_token', 'mocked'));
-    await page.route('**/api/v1/session/me/', (r) => r.fulfill({ json: { principal: PERSON, scope } }));
-    await page.route('**/api/v1/passkeys/', (r) => r.fulfill({ json: { passkeys: [only] } }));
+    await mockPasskeys(page, { passkey: true, password: false });
     for (const password of [true, false]) {
       await page.route('**/jwt-auth/methods', (r) => r.fulfill({ json: { password, passkey: true, email: false } }));
       const answered = page.waitForResponse('**/jwt-auth/methods');
@@ -148,6 +171,103 @@ test.describe('Passkeys', () => {
       expect(text).toContain('a new setup link from your administrator');
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(dialog).toHaveCount(0);
+    }
+  });
+
+  test('a password can confirm instead of a passkey, by keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await mockPasskeys(page, { passkey: true, password: true });
+    await page.addInitScript(() => {
+      navigator.credentials.get = () => Promise.reject(new DOMException('cancelled', 'NotAllowedError'));
+    });
+    const sent: unknown[] = [];
+    await page.route('**/api/v1/passkeys/1/remove/', (r) => {
+      sent.push(r.request().postDataJSON());
+      return r.fulfill({ json: sent.length === 1 ? refusedAnswer : acceptedAnswer });
+    });
+    await page.goto(url('passkeys'));
+    const remove = page.getByRole('button', { name: 'Remove iPhone' });
+    await remove.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Remove "iPhone"?' });
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(remove).toBeFocused();
+
+    await remove.press('Enter');
+    await dialog.getByRole('button', { name: 'Confirm and remove' }).press('Enter');
+    await expect(dialog.getByRole('status')).toContainText('No passkey was used. You can try again.');
+    expect(sent, 'nothing is sent without a confirmation').toHaveLength(0);
+    const other = dialog.getByRole('button', { name: 'Use your password instead' });
+    await expect(other).toBeEnabled();
+    await other.press('Enter');
+    const field = dialog.getByLabel('Your password');
+    await expect(field).toBeFocused();
+    await expectAccessible(page);
+    await field.press('Enter');
+    expect(sent, 'an empty password is not sent').toHaveLength(0);
+    await field.fill('made-up-wrong');
+    await field.press('Enter');
+    await expect(dialog.getByRole('alert')).toContainText('We could not confirm that it is you. Try again.');
+    await expect(field).toHaveValue('');
+    await field.fill('made-up-right');
+    await field.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(/^Removed "iPhone"\./)).toBeVisible();
+    expect(sent).toEqual([{ confirmation: { password: 'made-up-wrong' } }, { confirmation: { password: 'made-up-right' } }]);
+  });
+
+  test('a refused password does not make the device create a second passkey', async ({ page }) => {
+    await mockPasskeys(page, { passkey: false, password: true });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    const device = await addDevice(cdp);
+    await page.route('**/api/v1/passkeys/challenge/', (r) => r.fulfill({ json: {
+      challenge: 'AAAA', domain: new URL(url('')).hostname, user: { id: 'AAAA', name: 'x', display_name: 'x' }, exclude: []
+    } }));
+    const sent: Array<Record<string, unknown>> = [];
+    await page.route('**/api/v1/passkeys/', (r) => {
+      if (r.request().method() === 'GET') return r.fulfill({ json: { passkeys: [] } });
+      sent.push(r.request().postDataJSON());
+      return r.fulfill({ json: sent.length === 1 ? refusedAnswer : acceptedAnswer });
+    });
+    await page.goto(url('passkeys'));
+    await page.getByRole('button', { name: 'Add a passkey' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a passkey' });
+    const field = dialog.getByLabel('Your password');
+    await expect(field).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /passkey instead|Confirm with a passkey/ })).toHaveCount(0);
+    await field.fill('made-up-wrong');
+    await field.press('Enter');
+    await expect(dialog.getByRole('button', { name: 'Create passkey' })).toBeFocused();
+    expect(sent, 'adding waits for the passkey').toHaveLength(0);
+    await dialog.getByRole('button', { name: 'Create passkey' }).press('Enter');
+    await expect(dialog.getByRole('alert')).toContainText('We could not confirm that it is you.');
+    await expect(field).toBeFocused();
+    await field.fill('made-up-right');
+    await field.press('Enter');
+    await expect(page.getByText(/^Added "/)).toBeVisible();
+    expect((await cdp.send('WebAuthn.getCredentials', { authenticatorId: device })).credentials).toHaveLength(1);
+    expect(sent[1].credential_id).toBe(sent[0].credential_id);
+    expect(sent[1].confirmation).toEqual({ password: 'made-up-right' });
+  });
+
+  test('with no passkey and no password, the person is told how to get a new setup link', async ({ page }) => {
+    await mockPasskeys(page, { passkey: false, password: false });
+    for (const email of [false, true]) {
+      await mockMethods(page, email);
+      await page.goto(url('passkeys'));
+      await page.getByRole('button', { name: 'Add a passkey' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add a passkey' });
+      await expect(dialog.getByRole('status')).toContainText('you need a new setup link');
+      await expect(dialog.getByRole('button')).toHaveText(['Cancel']);
+      if (email) {
+        await dialog.getByRole('link', { name: 'get a new setup link by email' }).click();
+        await expect(page.getByLabel('Email address')).toBeVisible();
+      } else {
+        await expect(dialog).toContainText('Ask your administrator for a new setup link.');
+        await expectAccessible(page);
+      }
     }
   });
 

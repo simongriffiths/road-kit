@@ -364,6 +364,23 @@ create or replace package body jwt_scaffold_auth_api as
     return nvl(lower(trim(l_value)), 'on') != 'off';
   end password_enabled;
 
+  function can_use_password(p_principal_id in number) return boolean is
+    l_count number;
+  begin
+    select count(*) into l_count from jwt_scaffold_credentials where principal_id = p_principal_id;
+    return l_count > 0 and password_enabled;
+  end can_use_password;
+
+  function password_ok(p_principal_id in number, p_password in varchar2) return boolean is
+    l_subject road_principals.subject%type;
+  begin
+    if p_password is null or length(p_password) > c_max_length or not password_enabled then
+      return false;
+    end if;
+    select subject into l_subject from road_principals where principal_id = p_principal_id;
+    return nvl(resolve_principal(l_subject, p_password) = p_principal_id, false);
+  end password_ok;
+
   -- The token for a person who has signed in, by password or by passkey. The one place that decides
   -- its scope and lifetime.
   procedure token_answer(

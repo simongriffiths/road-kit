@@ -115,13 +115,13 @@ begin
     p_name => 'Accept-Version', p_bind_variable_name => 'accept_version', p_source_type => 'HEADER',
     p_param_type => 'STRING', p_access_method => 'IN');
 
-  ords.define_template(p_module_name => 'hello_api.passkeys', p_pattern => ':id/');
+  ords.define_template(p_module_name => 'hello_api.passkeys', p_pattern => 'confirm/');
 
-  -- DELETE /api/v1/passkeys/:id/  (passkeys.remove)
+  -- GET /api/v1/passkeys/confirm/  (passkeys.confirm)
   ords.define_handler(
     p_module_name => 'hello_api.passkeys',
-    p_pattern     => ':id/',
-    p_method      => 'DELETE',
+    p_pattern     => 'confirm/',
+    p_method      => 'GET',
     p_source_type => ords.source_type_plsql,
     p_source      => q'~
       declare
@@ -134,16 +134,45 @@ begin
         if not road_surface_api.version_ok(:accept_version) then
           return;
         end if;
-        l_out := json_serialize(passkey_api.remove_passkey(to_number(:id default null on conversion error), :idempotency_key) returning clob);
+        l_out := passkey_api.confirm_options;
+        road_surface_api.respond(200, l_out);
+      exception
+        when others then
+          road_surface_api.fail(sqlcode, sqlerrm, dbms_utility.format_error_backtrace, 'passkeys.confirm');
+      end;~');
+  ords.define_parameter(p_module_name => 'hello_api.passkeys', p_pattern => 'confirm/', p_method => 'GET',
+    p_name => 'Accept-Version', p_bind_variable_name => 'accept_version', p_source_type => 'HEADER',
+    p_param_type => 'STRING', p_access_method => 'IN');
+
+  ords.define_template(p_module_name => 'hello_api.passkeys', p_pattern => ':id/remove/');
+
+  -- POST /api/v1/passkeys/:id/remove/  (passkeys.remove)
+  ords.define_handler(
+    p_module_name => 'hello_api.passkeys',
+    p_pattern     => ':id/remove/',
+    p_method      => 'POST',
+    p_source_type => ords.source_type_plsql,
+    p_source      => q'~
+      declare
+        l_out clob;
+      begin
+        if not road_ctx_pkg.begin_request(:current_user) then
+          road_surface_api.unauthorized;
+          return;
+        end if;
+        if not road_surface_api.version_ok(:accept_version) then
+          return;
+        end if;
+        l_out := json_serialize(passkey_api.remove_passkey(to_number(:id default null on conversion error), json(:body_text), :idempotency_key) returning clob);
         road_surface_api.respond(200, l_out);
       exception
         when others then
           road_surface_api.fail(sqlcode, sqlerrm, dbms_utility.format_error_backtrace, 'passkeys.remove');
       end;~');
-  ords.define_parameter(p_module_name => 'hello_api.passkeys', p_pattern => ':id/', p_method => 'DELETE',
+  ords.define_parameter(p_module_name => 'hello_api.passkeys', p_pattern => ':id/remove/', p_method => 'POST',
     p_name => 'Accept-Version', p_bind_variable_name => 'accept_version', p_source_type => 'HEADER',
     p_param_type => 'STRING', p_access_method => 'IN');
-  ords.define_parameter(p_module_name => 'hello_api.passkeys', p_pattern => ':id/', p_method => 'DELETE',
+  ords.define_parameter(p_module_name => 'hello_api.passkeys', p_pattern => ':id/remove/', p_method => 'POST',
     p_name => 'Idempotency-Key', p_bind_variable_name => 'idempotency_key', p_source_type => 'HEADER',
     p_param_type => 'STRING', p_access_method => 'IN');
 

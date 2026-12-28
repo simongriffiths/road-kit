@@ -335,6 +335,22 @@ create or replace package body email_api_test as
     assert_eq('email off, nothing queued', null, queued('ZZ_EM_TWO'));
   end test_passkey_added;
 
+  procedure test_five_notices_a_day is
+    l_one number := principal_of('ZZ_EM_ONE');
+  begin
+    for i in 1 .. 7 loop
+      email_api.queue_passkey_added(l_one);
+    end loop;
+    assert_eq('five', '5', emails);
+    queue_link('one@road-kit.test');
+    assert_eq('a link is not a notice', '6', emails);
+    email_api.queue_passkey_added(principal_of('ZZ_EM_TWO'));
+    assert_eq('others are not affected', '7', emails);
+    update email_queue set created_at = systimestamp - interval '25' hour;
+    email_api.queue_passkey_added(l_one);
+    assert_eq('a day later', '8', emails);
+  end test_five_notices_a_day;
+
   procedure test_headers_cannot_be_added is
     l_line    varchar2(32767);
     l_message varchar2(32767);
@@ -445,6 +461,7 @@ create or replace package body email_api_test as
       when 'test_daily_limit'                then test_daily_limit;
       when 'test_links_leave_room_for_notices' then test_links_leave_room_for_notices;
       when 'test_passkey_added'              then test_passkey_added;
+      when 'test_five_notices_a_day'         then test_five_notices_a_day;
       when 'test_headers_cannot_be_added'    then test_headers_cannot_be_added;
       when 'test_unsubscribe_header'         then test_unsubscribe_header;
       when 'test_about_page'                 then test_about_page;
@@ -472,7 +489,7 @@ create or replace package body email_api_test as
     for t in (select column_value name from table(sys.odcivarchar2list(
                 'test_on_only_when_ready', 'test_same_answer_for_everyone', 'test_setup_email',
                 'test_retry_then_failed', 'test_daily_limit',
-                'test_links_leave_room_for_notices', 'test_passkey_added',
+                'test_links_leave_room_for_notices', 'test_passkey_added', 'test_five_notices_a_day',
                 'test_headers_cannot_be_added', 'test_unsubscribe_header', 'test_about_page', 'test_old_rows_go', 'test_test_addresses_get_nothing'))) loop
       run(t.name);
     end loop;

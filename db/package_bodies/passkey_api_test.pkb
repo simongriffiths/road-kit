@@ -2,6 +2,20 @@ create or replace package body passkey_api_test as
 
   c_domain constant varchar2(40) := 'passkey.test';
   c_origin constant varchar2(40) := 'https://passkey.test';
+  -- A made-up password, for people who exist only until the rollback.
+  c_password constant varchar2(40) := 'fixture-password-not-a-secret';
+
+  -- One real answer from a passkey, because PL/SQL cannot sign. The key pair was made for this test, and its
+  -- private key was not kept. The challenge is always the same, so fixed_challenge stores it when needed.
+  c_signed_challenge constant raw(32) := hextoraw('8F7682142FC96B550DAA89A8C6B66F1667B7DA39B113858D4946047A2EBA2985');
+  c_signed_client    constant varchar2(300) := 'eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiajNhQ0ZDX0phMVVOcW9tb3hyWnZGbWUzMmpteEU0V05TVVlFZWk2NktZVSIsIm9yaWdpbiI6Imh0dHBzOi8vcGFzc2tleS50ZXN0IiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ';
+  c_signed_data      constant varchar2(100) := '8ApdQpmsbhBjoEfNJqANG5bQMkL9Tm5hoWmwd9ZSpqUFAAAAAA';
+  c_signed_key       constant varchar2(200) := 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAET7o0PIya2z+KPvIjsk+vclciC4lgmiO+iI2WakRa0k/Ec9+bGlq/61LgVid1d7u+7D6T3XpDgReT0ebnZAGQFg==';
+  c_signature        constant raw(80) := hextoraw('3045022100896872A8B573B628CEC17BCCC4F931DBF861DF031A999F1A7976D2158AA72EB202200D6E3BC8BB56D3FE1D7B1EB4ED8B3AE73D63789226441A4B32DD4C18539B2829');
+  c_signer           constant varchar2(20) := 'c2lnbmVy';
+
+  g_salt   raw(16) := jwt_scaffold_crypto.random_salt;
+  g_hash   raw(32) := jwt_scaffold_crypto.pbkdf2_sha256(c_password, g_salt, 1000, 32);
   g_pass   number := 0;
   g_fail   number := 0;
   g_seq    number := 0;
@@ -71,7 +85,7 @@ create or replace package body passkey_api_test as
      where principal_id is null and action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit');
   end age_refusals;
 
-  -- ONE and TWO may manage their passkeys. PLAIN has no permission. AGENT belongs to ONE.
+  -- ONE and TWO have a password and may manage their passkeys. PLAIN has no permission. AGENT belongs to ONE.
   procedure fixtures is
     l_owner number;
     l_agent number;
@@ -79,6 +93,7 @@ create or replace package body passkey_api_test as
     select issuer into g_issuer from user_ords_jwt_profile;
     set_config('passkey.domain', c_domain);
     set_config('passkey.origins', 'https://other.test, ' || c_origin);
+    set_config('signin.password', 'on');
     -- Refusals that really happened, and those of the test before, must not count towards the limits.
     -- Only this session sees the change, and it is rolled back.
     age_refusals(interval '2' day);
@@ -90,6 +105,9 @@ create or replace package body passkey_api_test as
     insert into road_role_permissions (role_name, permission_name) values ('test.passkeys', 'road.passkey.self_serve');
     insert into road_principal_roles (principal_id, role_name)
     select principal_id, 'test.passkeys' from road_principals
+     where issuer = g_issuer and subject in ('ZZ_PK_ONE', 'ZZ_PK_TWO');
+    insert into jwt_scaffold_credentials (principal_id, salt, password_hash, iterations, algorithm)
+    select principal_id, g_salt, g_hash, 1000, 'PBKDF2-HMAC-SHA256' from road_principals
      where issuer = g_issuer and subject in ('ZZ_PK_ONE', 'ZZ_PK_TWO');
     l_owner := principal_of('ZZ_PK_ONE');
     l_agent := principal_of('ZZ_PK_AGENT');
@@ -191,15 +209,95 @@ create or replace package body passkey_api_test as
     return challenge_in(l_body);
   end link_challenge;
 
+  function by_password(p_password in varchar2 default c_password) return clob is
+    l_out json_object_t := json_object_t();
+  begin
+    l_out.put('password', p_password);
+    return l_out.to_clob;
+  end by_password;
+
+  -- p_body with p_confirmation added.
+  function confirmed_by(p_confirmation in clob, p_body in clob default '{}') return json is
+    l_body json_object_t := json_object_t.parse(p_body);
+  begin
+    l_body.put('confirmation', json_element_t.parse(p_confirmation));
+    return json(l_body.to_clob);
+  end confirmed_by;
+
   function add(p_body in clob, p_key in varchar2 default null) return json is
   begin
-    return passkey_api.add_passkey(json(p_body), nvl(p_key, new_text('k')));
+    return passkey_api.add_passkey(confirmed_by(by_password, p_body), nvl(p_key, new_text('k')));
   end add;
+
+  function remove(p_id in number) return json is
+  begin
+    return passkey_api.remove_passkey(p_id, confirmed_by(by_password), new_text('k'));
+  end remove;
+
+  -- The passkey that made c_signature, now belonging to p_subject. Returns its id.
+  function fixed_passkey(p_subject in varchar2, p_key in varchar2 default c_signed_key) return number is
+    l_owner number := principal_of(p_subject);
+    l_id    number;
+  begin
+    delete from passkey_credentials where credential_id = c_signer;
+    insert into passkey_credentials (principal_id, credential_id, public_key, name)
+    values (l_owner, c_signer, p_key, 'Signer') returning passkey_id into l_id;
+    return l_id;
+  end fixed_passkey;
+
+  procedure fixed_challenge(p_purpose in varchar2, p_subject in varchar2 default null, p_seconds in number default 300) is
+    l_owner number := case when p_subject is not null then principal_of(p_subject) end;
+  begin
+    delete from passkey_challenges where challenge = c_signed_challenge;
+    insert into passkey_challenges (challenge, purpose, principal_id, expires_at)
+    values (c_signed_challenge, p_purpose, l_owner, systimestamp + numtodsinterval(p_seconds, 'SECOND'));
+  end fixed_challenge;
+
+  function by_passkey(p_signature in raw default c_signature) return clob is
+    l_out json_object_t := json_object_t();
+  begin
+    l_out.put('credential_id', c_signer);
+    l_out.put('client_data_json', c_signed_client);
+    l_out.put('authenticator_data', c_signed_data);
+    l_out.put('signature', b64url(p_signature));
+    return l_out.to_clob;
+  end by_passkey;
 
   function rule(p_out in json) return varchar2 is
   begin
     return json_value(p_out, '$.rejections[0].rule_id');
   end rule;
+
+  -- Neither action happens with this body, both give the same answer, and the reason is recorded.
+  procedure refused_change(p_reason in varchar2, p_body in json, p_passkey_id in number) is
+    l_person number := road_ctx_pkg.principal_id;
+    l_out    json;
+    l_reason varchar2(200);
+    l_before number;
+    l_after  number;
+  begin
+    select count(*) into l_before from passkey_credentials where principal_id = l_person;
+    for i in 1 .. 2 loop
+      l_out := case i when 1 then passkey_api.add_passkey(p_body, new_text('k'))
+                      else passkey_api.remove_passkey(p_passkey_id, p_body, new_text('k')) end;
+      assert_eq(p_reason || ' ' || i, 'CONFIRMATION_REFUSED', rule(l_out));
+      assert_eq('text', 'We could not confirm that it is you. Try again.', json_value(l_out, '$.rejections[0].message'));
+      assert_eq('retryable', 'true', json_value(l_out, '$.rejections[0].retryable'));
+      select max(json_value(rejections, '$[0].rule_id')) keep (dense_rank last order by decision_id) into l_reason
+        from road_decisions where action_id = 'passkeys.confirm' and principal_id = l_person;
+      assert_eq('recorded reason', p_reason, l_reason);
+    end loop;
+    select count(*) into l_after from passkey_credentials where principal_id = l_person;
+    assert_eq('passkeys after ' || p_reason, l_before, l_after);
+  end refused_change;
+
+  function unused_links(p_subject in varchar2) return number is
+    l_owner number := principal_of(p_subject);
+    l_count number;
+  begin
+    select count(*) into l_count from signin_links where principal_id = l_owner and used_at is null;
+    return l_count;
+  end unused_links;
 
   function passkeys_of(p_subject in varchar2) return number is
     l_owner number := principal_of(p_subject);
@@ -223,6 +321,7 @@ create or replace package body passkey_api_test as
     refused_signin('PASSKEYS_OFF', response('AAAA', 'webauthn.get'));
     be('ZZ_PK_ONE');
     assert_raises('list', -20403, 'c := passkey_api.list_passkeys;');
+    assert_raises('confirm', -20403, 'c := passkey_api.confirm_options;');
   end test_off_without_a_domain;
 
   procedure test_link_adds_one_passkey is
@@ -409,10 +508,10 @@ create or replace package body passkey_api_test as
     assert_eq('not listed for another', null, json_value(passkey_api.list_passkeys, '$.passkeys[0].passkey_id'));
     assert_eq('added by another', 'PASSKEY_ALREADY_ADDED',
               rule(add(response(challenge_in(passkey_api.new_challenge), p_id => 'QUJD'))));
-    assert_eq('removed by another', 'PASSKEY_NOT_FOUND', rule(passkey_api.remove_passkey(l_id, new_text('k'))));
+    assert_eq('removed by another', 'PASSKEY_NOT_FOUND', rule(remove(l_id)));
     assert_eq('still there', '1', passkeys_of('ZZ_PK_ONE'));
     be('ZZ_PK_ONE');
-    assert_eq('removed', 'accepted', json_value(passkey_api.remove_passkey(l_id, new_text('k')), '$.decision'));
+    assert_eq('removed', 'accepted', json_value(remove(l_id), '$.decision'));
     assert_eq('gone', '0', passkeys_of('ZZ_PK_ONE'));
     select credentials_changed_at into l_when from road_principals where issuer = g_issuer and subject = 'ZZ_PK_ONE';
     assert_eq('credentials changed', 'Y', case when l_when is not null then 'Y' end);
@@ -425,12 +524,229 @@ create or replace package body passkey_api_test as
       assert_raises(s.subject || ' list', -20403, 'c := passkey_api.list_passkeys;');
       assert_raises(s.subject || ' challenge', -20403, 'c := passkey_api.new_challenge;');
       assert_raises(s.subject || ' add', -20403, 'x := passkey_api.add_passkey(json(''{}''), ''k'');');
-      assert_raises(s.subject || ' remove', -20403, 'x := passkey_api.remove_passkey(1, ''k'');');
+      assert_raises(s.subject || ' remove', -20403, 'x := passkey_api.remove_passkey(1, json(''{}''), ''k'');');
+      assert_raises(s.subject || ' confirm', -20403, 'c := passkey_api.confirm_options;');
     end loop;
     be('ZZ_PK_ONE');
     assert_raises('no Idempotency-Key', -20001, 'x := passkey_api.add_passkey(json(''{}''), null);');
-    assert_raises('empty body', -20001, 'x := passkey_api.add_passkey(json(''{}''), ''k'');');
+    assert_raises('no Idempotency-Key to remove', -20001, 'x := passkey_api.remove_passkey(1, json(''{}''), null);');
+    assert_raises('nothing but a confirmation', -20001,
+      'x := passkey_api.add_passkey(json(''{"confirmation":' || by_password || '}''), ''k'');');
   end test_permission_and_wrong_calls;
+
+  -- A token alone, which is a request with no confirmation, changes nothing.
+  procedure test_a_change_needs_confirmation is
+    l_mine number;
+  begin
+    be('ZZ_PK_ONE');
+    l_mine := json_value(add(response(challenge_in(passkey_api.new_challenge))), '$.result.passkey_id');
+    refused_change('NO_CONFIRMATION', json(response(challenge_in(passkey_api.new_challenge))), l_mine);
+    refused_change('NO_CONFIRMATION', json('{"confirmation":null}'), l_mine);
+    refused_change('NO_CONFIRMATION', confirmed_by('[{"password":"' || c_password || '"}]'), l_mine);
+    refused_change('BAD_REQUEST', json('[]'), l_mine);
+    refused_change('BAD_REQUEST', confirmed_by('{}'), l_mine);
+    refused_change('PASSWORD', confirmed_by(by_password('wrong')), l_mine);
+    refused_change('PASSWORD', confirmed_by('{"password":[]}'), l_mine);
+    refused_change('PASSWORD', confirmed_by(by_password(rpad('x', 300, 'x'))), l_mine);
+    refused_change('BAD_REQUEST', confirmed_by('{"password":"' || rpad(to_clob('x'), 20000, 'x') || rpad('x', 20000, 'x') || '"}'), l_mine);
+    assert_eq('the right password', 'accepted', json_value(remove(l_mine), '$.decision'));
+  end test_a_change_needs_confirmation;
+
+  procedure test_confirming_with_a_passkey is
+    l_signer number;
+    l_other  number;
+    l_body   json;
+  begin
+    l_signer := fixed_passkey('ZZ_PK_ONE');
+    be('ZZ_PK_ONE');
+    fixed_challenge('confirm', 'ZZ_PK_ONE');
+    l_body := passkey_api.add_passkey(
+      confirmed_by(by_passkey, response(challenge_in(passkey_api.new_challenge))), new_text('k'));
+    assert_eq('added', 'accepted', json_value(l_body, '$.decision'));
+    l_other := json_value(l_body, '$.result.passkey_id');
+
+    l_body := confirmed_by(by_passkey);
+    refused_change('CHALLENGE', l_body, l_other);   -- used
+    fixed_challenge('confirm', 'ZZ_PK_ONE', -1);
+    refused_change('CHALLENGE_EXPIRED', l_body, l_other);
+    fixed_challenge('create', 'ZZ_PK_ONE');
+    refused_change('PURPOSE', l_body, l_other);
+    fixed_challenge('signin');
+    refused_change('PURPOSE', l_body, l_other);
+    fixed_challenge('confirm', 'ZZ_PK_TWO');
+    refused_change('CHALLENGE_OWNER', l_body, l_other);
+    fixed_challenge('confirm', 'ZZ_PK_ONE');
+    refused_change('SIGNATURE', confirmed_by(by_passkey(hextoraw('3006020100020100'))), l_other);
+    refused_change('TYPE', confirmed_by(response(json_value(passkey_api.confirm_options, '$.passkey.challenge'), 'webauthn.create')), l_other);
+
+    -- A challenge to confirm does not sign anyone in or add a passkey.
+    road_ctx_pkg.end_request;
+    refused_signin('PURPOSE', by_passkey);
+    be('ZZ_PK_ONE');
+    assert_eq('cannot add', 'PASSKEY_REFUSED', rule(add(response(json_value(passkey_api.confirm_options, '$.passkey.challenge')))));
+
+    -- Another person's passkey does not confirm for ONE.
+    l_signer := fixed_passkey('ZZ_PK_TWO');
+    fixed_challenge('confirm', 'ZZ_PK_ONE');
+    refused_change('UNKNOWN_PASSKEY', l_body, l_other);
+
+    l_signer := fixed_passkey('ZZ_PK_ONE');
+    assert_eq('the refusals did not use the challenge', 'accepted',
+              json_value(passkey_api.remove_passkey(l_signer, l_body, new_text('k')), '$.decision'));
+  end test_confirming_with_a_passkey;
+
+  -- A challenge stays used when the action is refused after the confirmation was accepted.
+  procedure test_confirmation_is_used_once is
+    l_signer number := fixed_passkey('ZZ_PK_ONE');
+    l_out    json;
+  begin
+    be('ZZ_PK_ONE');
+    fixed_challenge('confirm', 'ZZ_PK_ONE');
+    l_out := passkey_api.add_passkey(confirmed_by(by_passkey, response(b64url(dbms_crypto.randombytes(32)))), new_text('k'));
+    assert_eq('the new passkey is refused', 'PASSKEY_REFUSED', rule(l_out));
+    refused_change('CHALLENGE', confirmed_by(by_passkey), l_signer);
+  end test_confirmation_is_used_once;
+
+  procedure test_what_can_confirm is
+    l_signer number;
+    l_view   clob;
+    procedure expect(p_label in varchar2, p_passkey in varchar2, p_password in varchar2) is
+    begin
+      l_view := passkey_api.confirm_options;
+      assert_eq(p_label || ', passkey', p_passkey, json_value(l_view, '$.passkey.credential_ids[0]'));
+      assert_eq(p_label || ', password', p_password, json_value(l_view, '$.password'));
+    end expect;
+  begin
+    be('ZZ_PK_ONE');
+    expect('no passkey', null, 'true');
+    assert_eq('null, not missing', 'Y', case when json_object_t.parse(l_view).get('passkey').is_null then 'Y' end);
+    l_signer := fixed_passkey('ZZ_PK_ONE');
+    expect('both', c_signer, 'true');
+    assert_eq('domain', c_domain, json_value(l_view, '$.passkey.domain'));
+    set_config('signin.password', 'off');
+    expect('passwords off', c_signer, 'false');
+    refused_change('PASSWORD', confirmed_by(by_password), l_signer);
+    set_config('signin.password', 'on');
+    delete from jwt_scaffold_credentials where principal_id = road_ctx_pkg.principal_id;
+    expect('no password of their own', c_signer, 'false');
+    refused_change('PASSWORD', confirmed_by(by_password), l_signer);
+    be('ZZ_PK_TWO');
+    expect('another person', null, 'true');
+  end test_what_can_confirm;
+
+  -- The count must survive the refusal, or a token would allow any number of guesses.
+  procedure test_wrong_passwords_lock is
+    l_signer number := fixed_passkey('ZZ_PK_ONE');
+    l_locked number;
+  begin
+    be('ZZ_PK_ONE');
+    for i in 1 .. 2 loop
+      refused_change('PASSWORD', confirmed_by(by_password('wrong')), l_signer);   -- two guesses each time
+    end loop;
+    assert_eq('the fifth', 'CONFIRMATION_REFUSED',
+              rule(passkey_api.remove_passkey(l_signer, confirmed_by(by_password('wrong')), new_text('k'))));
+    select count(*) into l_locked from jwt_scaffold_login_failures
+     where username = 'ZZ_PK_ONE' and locked_until > systimestamp;
+    assert_eq('locked', '1', l_locked);
+    refused_change('PASSWORD', confirmed_by(by_password), l_signer);   -- the right one
+    fixed_challenge('confirm', 'ZZ_PK_ONE');
+    assert_eq('a passkey still confirms', 'accepted',
+              json_value(passkey_api.remove_passkey(l_signer, confirmed_by(by_passkey), new_text('k')), '$.decision'));
+  end test_wrong_passwords_lock;
+
+  procedure test_repeated_requests is
+    l_key  varchar2(60) := new_text('k');
+    l_body clob;
+    l_id   number;
+  begin
+    be('ZZ_PK_ONE');
+    l_body := response(challenge_in(passkey_api.new_challenge));
+    assert_eq('refused', 'CONFIRMATION_REFUSED', rule(passkey_api.add_passkey(json(l_body), l_key)));
+    assert_eq('refused again', 'CONFIRMATION_REFUSED', rule(passkey_api.add_passkey(json(l_body), l_key)));
+    l_id := json_value(add(l_body, l_key), '$.result.passkey_id');
+    assert_eq('once accepted, the key gives that outcome', l_id,
+              json_value(passkey_api.add_passkey(json(l_body), l_key), '$.result.passkey_id'));
+    assert_eq('and adds nothing', '1', passkeys_of('ZZ_PK_ONE'));
+    be('ZZ_PK_TWO');
+    assert_eq('the key is not another person''s', 'CONFIRMATION_REFUSED', rule(passkey_api.add_passkey(json(l_body), l_key)));
+  end test_repeated_requests;
+
+  procedure test_ten_passkeys_at_most is
+    l_owner number := principal_of('ZZ_PK_ONE');
+    l_link  varchar2(43);
+    l_first number;
+  begin
+    for i in 1 .. 9 loop
+      insert into passkey_credentials (principal_id, credential_id, public_key, name)
+      values (l_owner, 'zz' || i, c_signed_key, 'Test');
+    end loop;
+    be('ZZ_PK_ONE');
+    l_first := json_value(add(response(challenge_in(passkey_api.new_challenge))), '$.result.passkey_id');
+    assert_eq('the tenth', '10', passkeys_of('ZZ_PK_ONE'));
+    assert_eq('the eleventh', 'PASSKEY_LIMIT', rule(add(response(challenge_in(passkey_api.new_challenge)))));
+    l_link := make_link('ZZ_PK_ONE');
+    assert_eq('a setup link still works', l_owner, passkey_api.use_link(response(link_challenge(l_link), p_link => l_link)));
+    assert_eq('eleven', '11', passkeys_of('ZZ_PK_ONE'));
+    for i in 1 .. 2 loop
+      delete from passkey_credentials where credential_id = 'zz' || i;
+    end loop;
+    assert_eq('room again', 'accepted', json_value(add(response(challenge_in(passkey_api.new_challenge))), '$.decision'));
+  end test_ten_passkeys_at_most;
+
+  procedure test_other_links_stop_working is
+    l_one   varchar2(43) := passkey_api.new_email_link(principal_of('ZZ_PK_ONE'));
+    l_two   varchar2(43) := passkey_api.new_email_link(principal_of('ZZ_PK_ONE'));
+    l_other varchar2(43) := passkey_api.new_email_link(principal_of('ZZ_PK_TWO'));
+    l_id    number;
+  begin
+    assert_eq('used', principal_of('ZZ_PK_ONE'), passkey_api.use_link(response(link_challenge(l_one), p_link => l_one)));
+    refused_link('LINK', response('AAAA', p_link => l_two));
+    refused_link('LINK_USED', response('AAAA', p_link => l_one));
+    assert_eq('another person''s link', '1', unused_links('ZZ_PK_TWO'));
+
+    l_two := passkey_api.new_email_link(principal_of('ZZ_PK_ONE'));
+    be('ZZ_PK_ONE');
+    select max(passkey_id) into l_id from passkey_credentials where principal_id = road_ctx_pkg.principal_id;
+    assert_eq('no such passkey', 'PASSKEY_NOT_FOUND', rule(remove(-1)));
+    assert_eq('nothing removed, link kept', '1', unused_links('ZZ_PK_ONE'));
+    assert_eq('removed', 'accepted', json_value(remove(l_id), '$.decision'));
+    assert_eq('links gone', '0', unused_links('ZZ_PK_ONE'));
+    assert_eq('another person''s link, still', '1', unused_links('ZZ_PK_TWO'));
+  end test_other_links_stop_working;
+
+  -- Signatures and keys that some libraries have accepted by mistake.
+  procedure test_unusual_signatures is
+    l_owner number := principal_of('ZZ_PK_ONE');
+    l_id    number := fixed_passkey('ZZ_PK_ONE');
+    l_key   raw(91) := utl_encode.base64_decode(utl_raw.cast_to_raw(c_signed_key));
+    l_start raw(27) := utl_raw.substr(l_key, 1, 27);
+
+    procedure refused(p_signature in raw) is
+    begin
+      fixed_challenge('signin');
+      refused_signin('SIGNATURE', by_passkey(p_signature));
+    end refused;
+
+    procedure use_key(p_key in raw) is
+    begin
+      l_id := fixed_passkey('ZZ_PK_ONE', translate(utl_raw.cast_to_varchar2(utl_encode.base64_encode(p_key)),
+                                                   'A' || chr(13) || chr(10), 'A'));
+    end use_key;
+  begin
+    fixed_challenge('signin');
+    assert_eq('the real one signs in', l_owner, passkey_api.sign_in(by_passkey));
+    refused(hextoraw('3006020100020100'));                                    -- r = 0, s = 0
+    refused(utl_raw.concat(c_signature, hextoraw('00')));                     -- extra bytes after it
+    refused(utl_raw.concat(c_signature, hextoraw('DEADBEEF')));
+    -- The same key with its last bit changed is not a point on the curve. Nor is a point of zeros.
+    use_key(utl_raw.concat(utl_raw.substr(l_key, 1, 90),
+                           utl_raw.bit_xor(utl_raw.substr(l_key, 91, 1), hextoraw('01'))));
+    refused(c_signature);
+    refused(hextoraw('3006020100020100'));
+    use_key(utl_raw.concat(l_start, utl_raw.copies(hextoraw('00'), 64)));
+    refused(c_signature);
+    refused(hextoraw('3006020100020100'));
+  end test_unusual_signatures;
 
   ------------------------------------------------------------------------------------------- running
 
@@ -450,6 +766,15 @@ create or replace package body passkey_api_test as
       when 'test_expired_challenges_go'      then test_expired_challenges_go;
       when 'test_own_passkeys_only'          then test_own_passkeys_only;
       when 'test_permission_and_wrong_calls' then test_permission_and_wrong_calls;
+      when 'test_a_change_needs_confirmation' then test_a_change_needs_confirmation;
+      when 'test_confirming_with_a_passkey'  then test_confirming_with_a_passkey;
+      when 'test_confirmation_is_used_once'  then test_confirmation_is_used_once;
+      when 'test_what_can_confirm'           then test_what_can_confirm;
+      when 'test_wrong_passwords_lock'       then test_wrong_passwords_lock;
+      when 'test_repeated_requests'          then test_repeated_requests;
+      when 'test_ten_passkeys_at_most'       then test_ten_passkeys_at_most;
+      when 'test_other_links_stop_working'   then test_other_links_stop_working;
+      when 'test_unusual_signatures'         then test_unusual_signatures;
     end case;
     rollback to savepoint passkey_test;
     road_ctx_pkg.end_request;
@@ -473,7 +798,10 @@ create or replace package body passkey_api_test as
                 'test_off_without_a_domain', 'test_link_adds_one_passkey', 'test_bad_links_are_refused',
                 'test_links_are_for_active_people', 'test_challenge_rules', 'test_response_checks',
                 'test_keys_and_signature', 'test_limit_on_recorded_refusals', 'test_expired_challenges_go',
-                'test_own_passkeys_only', 'test_permission_and_wrong_calls'))) loop
+                'test_own_passkeys_only', 'test_permission_and_wrong_calls', 'test_a_change_needs_confirmation',
+                'test_confirming_with_a_passkey', 'test_confirmation_is_used_once', 'test_what_can_confirm',
+                'test_wrong_passwords_lock', 'test_repeated_requests', 'test_ten_passkeys_at_most',
+                'test_other_links_stop_working', 'test_unusual_signatures'))) loop
       run(t.name);
     end loop;
     delete from road_decisions where decision_id in (select column_value from table(g_refusals));

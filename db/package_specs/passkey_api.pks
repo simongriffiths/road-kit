@@ -22,6 +22,7 @@ create or replace package passkey_api as
   c_signin       constant varchar2(30) := 'passkeys.signin';
   c_setup        constant varchar2(30) := 'passkeys.setup';
   c_limit        constant varchar2(30) := 'passkeys.limit';
+  c_confirm      constant varchar2(30) := 'passkeys.confirm';
   c_self_serve   constant varchar2(30) := 'road.passkey.self_serve';
 
   -- The passkey domain in lower case, or null when passkeys are off.
@@ -42,19 +43,30 @@ create or replace package passkey_api as
   -- {credential_id, client_data_json, authenticator_data, signature}
   function sign_in(p_body in clob) return number;
   -- {link, credential_id, client_data_json, authenticator_data, public_key, public_key_algorithm, name?}
-  -- Adds the passkey and uses up the link.
+  -- Adds the passkey, uses up the link and deletes the person's other unused links.
   function use_link(p_body in clob) return number;
 
   -- Signed in, with the permission road.passkey.self_serve. Only ever the caller's own passkeys.
+  --
+  -- A token alone cannot add or remove a passkey. The body of both has a confirmation, which is either
+  -- {credential_id, client_data_json, authenticator_data, signature}, made by one of the caller's
+  -- passkeys with a challenge from confirm_options, or {password}. Anything else is refused with the rule
+  -- CONFIRMATION_REFUSED, which does not say why. The reason is in road_decisions, under the action
+  -- passkeys.confirm.
   --
   -- GET /passkeys/
   function list_passkeys return clob;
   -- GET /passkeys/challenge/: {challenge, domain, user: {id, name, display_name}, exclude, expires_in}.
   function new_challenge return clob;
-  -- POST /passkeys/, the body of use_link without the link. Rules: PASSKEY_ALREADY_ADDED, PASSKEY_REFUSED.
+  -- GET /passkeys/confirm/: {passkey: {challenge, domain, credential_ids}, password, expires_in}. passkey
+  -- is null when the caller has none, and password is false when they cannot use one.
+  function confirm_options return clob;
+  -- POST /passkeys/, the body of use_link without the link, and a confirmation. Rules:
+  -- CONFIRMATION_REFUSED, PASSKEY_LIMIT, PASSKEY_ALREADY_ADDED, PASSKEY_REFUSED.
   function add_passkey(p_body in json, p_idempotency_key in varchar2) return json;
-  -- DELETE /passkeys/{id}/. Sets road_principals.credentials_changed_at. Rules: PASSKEY_NOT_FOUND.
-  function remove_passkey(p_passkey_id in number, p_idempotency_key in varchar2) return json;
+  -- POST /passkeys/{id}/remove/, {confirmation}. Sets road_principals.credentials_changed_at and deletes
+  -- the caller's unused setup links. Rules: CONFIRMATION_REFUSED, PASSKEY_NOT_FOUND.
+  function remove_passkey(p_passkey_id in number, p_body in json, p_idempotency_key in varchar2) return json;
 
   -- For bin/make-setup-link.sh only, which runs as the schema owner. Not permission-gated, so never
   -- call it from a handler. Stores a link for an active person and cancels their unused ones.

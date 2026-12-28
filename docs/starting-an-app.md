@@ -25,6 +25,20 @@ through, and `bin/set-principal-password.sh` was not run.
 Use lower-case letters, digits and underscores for the first two. A base path can be used by only one
 schema in a database, so choose one that no other schema uses.
 
+If real people will use the application, also choose a web address for it, such as
+`https://reading.example.com`, and put a proxy there that passes requests on to the database. All the
+applications on one database share the database's own address. A browser treats them as one site, so a
+page of one could read the sign-in token of another. Set the address in `config/local.env` before the
+first deploy, because a deploy does not change it later:
+
+```bash
+export PASSKEY_DOMAIN=reading.example.com
+export PASSKEY_ORIGINS=https://reading.example.com
+```
+
+Section 11.5.3 of `spec/authentication-spec-v1.md` has the rules for the proxy. An application that is
+only for development can use the database's address and leave these out.
+
 ## 2. Copy and rename
 
 Clone road-kit into a folder for your application:

@@ -67,8 +67,11 @@ export default [
         call: 'passkey_api.add_passkey(json(:body_text), :idempotency_key)' },
       { pattern: 'challenge/', method: 'GET', id: 'passkeys.challenge', kind: 'view',
         call: 'passkey_api.new_challenge' },
-      { pattern: ':id/', method: 'DELETE', id: 'passkeys.remove', kind: 'action', idempotency: true,
-        call: 'passkey_api.remove_passkey({n:id}, :idempotency_key)' },
+      { pattern: 'confirm/', method: 'GET', id: 'passkeys.confirm', kind: 'view',
+        call: 'passkey_api.confirm_options' },
+      // Not a DELETE, because it needs a body, and ORDS and proxies may drop the body of a DELETE.
+      { pattern: ':id/remove/', method: 'POST', id: 'passkeys.remove', kind: 'action', idempotency: true,
+        call: 'passkey_api.remove_passkey({n:id}, json(:body_text), :idempotency_key)' },
     ],
   },
 ];

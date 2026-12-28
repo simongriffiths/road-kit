@@ -1,6 +1,7 @@
 -- Emails waiting to be sent, and recently sent or failed (spec-patch-20 part 2). email_api adds rows
--- and its scheduler job sends them. A row never holds an address, a link or any text of the email: the
--- job makes those when it sends.
+-- and its scheduler job sends them. A row never holds a link or any text of the email: the job
+-- makes those when it sends. The address is not copied here, but last_error keeps what the mail server
+-- answered, which can name it.
 -- ORA-955-tolerant, matching its drop script.
 begin
   execute immediate q'[
@@ -28,7 +29,7 @@ end;
 /
 
 comment on table email_queue is
-  'One email to send to one person (spec-patch-20 part 2). email_api adds it and the scheduler job ROAD_SEND_EMAIL sends it. Rows are deleted 7 days after they were added. The email''s text, its link and the address are never stored here.';
+  'One email to send to one person (spec-patch-20 part 2). email_api adds it and the scheduler job ROAD_SEND_EMAIL sends it. Rows are deleted 7 days after they were added. The email''s text and its link are never stored here. The address is not copied here, but the mail server''s answer in last_error can name it.';
 comment on column email_queue.email_id is
   'Generated identifier.';
 comment on column email_queue.kind is
@@ -46,4 +47,4 @@ comment on column email_queue.created_at is
 comment on column email_queue.sent_at is
   'When the mail server accepted it. The daily limit counts these.';
 comment on column email_queue.last_error is
-  'Why the last attempt failed. Null once sent.';
+  'Why the last attempt failed, which can be the mail server''s own text and can name the address. Null once sent.';

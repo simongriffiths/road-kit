@@ -38,6 +38,14 @@ create or replace package jwt_scaffold_auth_api as
   procedure passkey_sign_in(p_body in clob, p_status out number, p_response out clob);
   procedure passkey_setup(p_body in clob, p_status out number, p_response out clob);
 
+  -- For passkey_api, which asks a signed-in person to confirm that it is them. Not for a handler.
+  --
+  -- True when the person has a password and password sign-in is on.
+  function can_use_password(p_principal_id in number) return boolean;
+  -- True when it is the person's password. A wrong one counts towards the sign-in lockout, in the
+  -- caller's transaction: do not roll back afterwards. Always false when password sign-in is off.
+  function password_ok(p_principal_id in number, p_password in varchar2) return boolean;
+
   -- How people can sign in, for the sign-in page: {password, passkey, passkey_domain}.
   function sign_in_methods return clob;
 end jwt_scaffold_auth_api;

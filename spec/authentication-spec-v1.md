@@ -1,5 +1,5 @@
 # Authentication
-**Version:** 1.2  
+**Version:** 1.4  
 **Status:** Draft
 
 ---
@@ -413,6 +413,8 @@ delete from jwt_scaffold_login_failures where username = 'ADMIN';
 commit;
 ```
 
+The password that confirms a passkey change (section 11.5.2) is counted in the same way, so wrong ones there and at sign-in add up.
+
 A caller that changes its source address gets a new count, so the lockout slows guessing but does not replace a strong password. A count that has not changed for an hour is deleted at the next sign-in attempt.
 
 Behind a proxy the lockout is weaker (section 11.5.3).
@@ -436,13 +438,27 @@ The public routes are in the scaffold's own ORDS module, so `external_oidc` remo
 `passkey_api` applies these rules:
 
 - Only ES256 keys on the P-256 curve are accepted.
-- A challenge lasts 300 seconds and works once. There is no limit on how many challenges a caller can ask for.
+- A challenge lasts 300 seconds. It is deleted when it is accepted, so it cannot be accepted twice. A refused attempt leaves it usable until it expires. There is no limit on how many challenges a caller can ask for.
+- A challenge has one purpose: to sign in, to add a passkey, or to confirm who is signed in. It is refused for any other. Only the person it was made for can use a challenge to add or to confirm.
 - The browser's answer must come from an address in `passkey.origins` and be for the domain in `passkey.domain`. The device must have verified the person, for example with a fingerprint or a PIN.
 - Asking for a setup challenge does not use up the setup link. Adding the passkey does.
 - A setup link works only for an `ACTIVE` principal that is not an agent.
-- A person may remove any of their passkeys, the last one included. Removing one sets `road_principals.credentials_changed_at`. Nothing reads that column yet, so tokens issued earlier keep working until they expire.
+- Using a setup link deletes the person's other unused links.
+- A person may remove any of their passkeys, the last one included. Removing one deletes their unused setup links and sets `road_principals.credentials_changed_at`. Nothing reads that column yet, so a token issued before the removal still works until it expires. It cannot add or remove a passkey, because that needs a confirmation.
+- A signed-in person can have at most 10 passkeys. A setup link still works for someone who has 10, because they may have lost them all.
 
 A signed-in person manages their own passkeys under `/api/v1/passkeys/`, with the permission `road.passkey.self_serve`. Never grant that permission to an agent role.
+
+**Confirming a change.** A token alone cannot add or remove a passkey, because someone could have taken the token. The request that makes the change also has a `confirmation`, which is one of these:
+
+- An answer from one of the person's passkeys to a challenge from `GET /passkeys/confirm/`: `{credential_id, client_data_json, authenticator_data, signature}`.
+- Their password: `{password}`. This works only while `signin.password` is not `off`, and wrong ones count towards the lockout (section 11.5.1).
+
+A person who has both can use either, so someone who has lost a device can remove its passkey with their password. When passwords are off, or the person has none, they need a new setup link. It gives them a new passkey, which can then confirm the removal. Adding a passkey with a setup link needs no confirmation, because the link shows who they are.
+
+A missing or wrong confirmation is refused with the rule `CONFIRMATION_REFUSED` and the same text whatever was wrong. The reason is in `road_decisions`, under the action `passkeys.confirm`. A confirmation that was accepted is used up, even if the change is then refused for another reason. Sending an accepted change again with the same Idempotency-Key returns the first answer and changes nothing.
+
+Removing is `POST /passkeys/{id}/remove/` and not a `DELETE`, because it needs a body, and ORDS and proxies may drop the body of a `DELETE`.
 
 In the app, the sign-in page offers the ways of signing in that `/jwt-auth/methods` lists. A setup link opens `/setup`. When email is on, a person asks for a link at `/setup/email`. People manage their passkeys on the My passkeys page (`/passkeys`), in the account menu.
 
@@ -465,16 +481,19 @@ bin/make-setup-link.sh --env dev --subject person@example.com
 
 The second command prints a link that lasts 1 hour and works once. It opens the page in `email.setup_url`, or the app's setup page on the first address in `passkey.origins`. Whoever has the link can sign in as that person, so give it only to them. Making a new link cancels the person's unused ones. Use the same command when someone has lost their device; they then remove the old passkey in the app.
 
+`bin/set-person-email.sh` changes a person's address and deletes their unused setup links, which may have gone to the old address. Their passkeys and sessions stay.
+
 **Email.** `email_api` emails a setup link to a person who asks for one, and tells a person when a passkey is added to their account. A request only adds a row to `email_queue`. The scheduler job `ROAD_SEND_EMAIL` runs every 15 seconds and sends it.
 
-- Asking for a link gets the same answer whether or not the address is known. An email is sent only when exactly one active person has that address, ignoring case. Agents do not count. One person can be sent 3 links an hour and 5 in 24 hours.
+- Asking for a link gets the same answer whether or not the address is known. An email is sent only when exactly one active person has that address, ignoring case. Agents do not count. One person can be sent 3 links an hour and 5 in 24 hours. While one request for a person is being handled, another for the same person queues nothing. It does not wait, because the wait would show that the address is known.
+- One person gets at most 5 notices about added passkeys in 24 hours. Passkeys added after that cause no email, so that one person cannot use up `email.daily_limit`.
 - The job makes the link as it sends the email and stores only its hash. If sending fails, the link is taken back, and the next attempt makes a new one. There are 4 attempts, with waits of 1, 5 and 30 minutes. A link that has not been sent 1 hour after it was asked for is given up, because by then the person has stopped waiting or asked again. A notice is given up after 24 hours. `last_error` says why.
 - Setup links may use 80% of `email.daily_limit`. The rest is kept for the notices about added passkeys, and a link that waits does not hold up a notice behind it.
-- **What remains possible:** someone who knows many people's addresses can ask for a link for each of them, and use up the links' share. With the default limit of 50 the share is 40 links, which is 8 people at 5 links each. Until older emails pass 24 hours, nobody else can get a link by email, and an administrator has to make one with `bin/make-setup-link.sh`. Notices are still sent. Someone who knows one person's address can also ask 5 times for that person, who then gets 5 emails and cannot ask for another until the oldest request is 24 hours old. There is no limit by IP address, because the app would have to store addresses, and behind Oracle's load balancer they may not be reliable.
+- **What remains possible:** someone who knows many people's addresses can ask for a link for each of them, and use up the links' share. With the default limit of 50 the share is 40 links, which is 8 people at 5 links each. Until older emails pass 24 hours, nobody else can get a link by email, and an administrator has to make one with `bin/make-setup-link.sh`. Notices are still sent, up to the limits above and `email.daily_limit`. Someone who knows one person's address can also ask 5 times for that person, who then gets 5 emails and cannot ask for another until the oldest request is 24 hours old. There is no limit by IP address, because the app would have to store addresses, and behind Oracle's load balancer they may not be reliable.
 - An address should belong to one active person. Only `bin/add-person.sh` and `bin/set-person-email.sh` check this. No database constraint enforces it, and people who share an address get no email.
 - Anyone who can read a person's mailbox can ask for a link and sign in as that person. With email on, an account is only as safe as the mailbox.
-- An emailed link does not cancel the person's other links, because anyone can ask for one.
-- Rows are deleted after 7 days. They never hold an address, a link or any text of the email.
+- Sending a link does not cancel the person's other links, because anyone can ask for one. Using one does.
+- Rows are deleted after 7 days. They never hold a link or any text of the email. The address is not copied into them, but `last_error` can hold the mail server's own text, which may name it.
 - Every email has a `List-Unsubscribe` header with the address of `/jwt-auth/emails`. Without an `https` address there, OCI Email Delivery adds its own one-click unsubscribe link, and anyone who presses it gets no more email from the whole tenancy, setup links included. There is no mailing list, so the page only explains the emails. The address names no person, and there is no `List-Unsubscribe-Post` header.
 - No email goes to a domain reserved for tests, such as `.test` or `example.com`. Test people have such addresses.
 
@@ -505,20 +524,24 @@ select email_id, kind, principal_id, state, attempts, next_attempt_at, sent_at, 
   from email_queue order by email_id desc;
 ```
 
-Every refused passkey sign-in gets the same 401. To see the reasons:
+Every refused passkey sign-in gets the same 401. To see the reasons, and those for refused confirmations:
 
 ```sql
 select decided_at, action_id, json_value(rejections, '$[0].rule_id') as reason, record_ids
   from road_decisions
- where action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit')
+ where action_id in ('passkeys.signin', 'passkeys.setup', 'passkeys.limit', 'passkeys.confirm')
  order by decision_id desc;
 ```
 
-Anyone can cause these rows, and `road_decisions` is never cleared, so at most 20 refusals an hour and 100 in 24 hours are recorded, for all callers together. Calls at the same moment can go a few rows over. Above the limit, calls are refused with the same answer and add no row, except one row an hour with the action `passkeys.limit`. While someone is causing many refusals, the reason for another person's refusal may therefore be missing. Refusals for a person who is signed in are always recorded.
+Anyone can cause the first three kinds of row, and `road_decisions` is never cleared, so at most 20 refusals an hour and 100 in 24 hours are recorded, for all callers together. Calls at the same moment can go a few rows over. Above the limit, calls are refused with the same answer and add no row, except one row an hour with the action `passkeys.limit`. While someone is causing many refusals, the reason for another person's refusal may therefore be missing. Refusals for a person who is signed in are always recorded.
 
 ### 11.5.3 Apps Behind a Proxy
 
-An app can have a web address of its own, with a proxy that passes requests on to ORDS. road-kit has a sample proxy in `cloudflare/test/worker.js`. These rules apply to any such proxy:
+An app with real users has a web address of its own, such as `https://app.example.com`, with a proxy that passes requests on to ORDS. Every app on one database has the same ORDS address, and a browser treats all the pages at one address as one site. A page of any of those apps can then read another app's token from the browser's storage and ask for its passkeys. With its own address, the app is a site of its own. Set the address in `PASSKEY_DOMAIN` and `PASSKEY_ORIGINS` before the first deploy. An app that is only for development can use the ORDS address.
+
+`PASSKEY_DOMAIN` is the app's full host name, `app.example.com`. With only `example.com`, other sites under that domain could ask for the app's passkeys.
+
+road-kit has a sample proxy in `cloudflare/test/worker.js`. These rules apply to any such proxy:
 
 - **Origin.** ORDS refuses a request whose `Origin` header is not in `ORIGINS_ALLOWED`. Either add the app's address there, or have the proxy replace its own address in `Origin` with the ORDS address. The proxy must pass any other origin on unchanged, so that ORDS refuses it.
 - **Headers.** Pass on only the headers the app needs: `accept`, `accept-language`, `accept-version`, `authorization`, `content-type`, `idempotency-key` and `user-agent`, with `origin` as above.
@@ -625,3 +648,4 @@ A ROAD authentication provider is conformant only if:
 | 1.1 | 2026-11-15 | Section 11.6: agents and API keys (spec-patch-15) |
 | 1.2 | 2026-12-26 | Provenance rewritten. 403 for a missing permission (section 4.3). Section 5 matches the built client. Sections 8.1, 8.2 and 11.5.3 added. Rules for scaffold passwords, passkeys, email and agents added |
 | 1.3 | 2026-12-27 | Section 11.6: agents that work on their owner's records |
+| 1.4 | 2026-12-28 | Section 11.5.2: confirming before a passkey is added or removed, at most 10 passkeys, when setup links stop working, a limit on notices. Section 11.5.3: an app with real users has its own web address |
