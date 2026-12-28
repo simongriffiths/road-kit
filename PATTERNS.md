@@ -280,12 +280,12 @@ status becomes `superseded` and the entry names the replacement.
 
 ## Deployment and tooling
 
-### SQL runner with INTENT blocks and history
+### SQL runner with checks and history
 - **Slug:** run-sql-with-history
-- **Summary:** All database work goes through `run-sql.sh`. Each script states its intent in a header, and every run is recorded in a SQLite history that can be searched by task, object name or Oracle error before trying something again.
+- **Summary:** All database work goes through `run-sql.sh`. The runner checks which database it reached and fails a run that leaves an invalid object. Every run is recorded in a SQLite history that can be searched by task, object name or Oracle error before trying something again.
 - **Location:** `bin/run-sql.sh`, `bin/db-history-common.sh`, `bin/db-history-similar.sh`, `bin/db-history-failures.sh`, `skills/sql-runner/SKILL.md`, `skills/sql-runner/scripts/install-sql-runner.sh`
 - **Status:** in-use
-- **Notes:** This is an installed copy. The canonical entries are in sql-runner's catalogue: `sqlcl-audited-run`, `sql-intent-block`, `sqlite-run-history`, `run-history-search` and `sql-runner-installer`. Make changes in sql-runner and reinstall, because reinstalling overwrites local edits.
+- **Notes:** This is an installed copy. The canonical entries are in sql-runner's catalogue: `sqlcl-audited-run`, `sql-driver-step-lines`, `sqlite-run-history`, `run-history-search` and `sql-runner-installer`. Make changes in sql-runner and reinstall, because reinstalling overwrites local edits.
 
 ### Ordered deploy stages with rerunnable scripts
 - **Slug:** ordered-deploy-stages

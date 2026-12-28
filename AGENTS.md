@@ -27,7 +27,11 @@ For a script that changes the database:
 1. Search the history for earlier runs: `bin/db-history-similar.sh "<task>"`,
    `bin/db-history-script.sh <object or script>` and `bin/db-history-failures.sh <error or term>`. A new
    clone has no history until its first run.
-2. Start the script with an INTENT block. The files in `deploy/create/` show the format.
+2. Use the runner's checks. Start a script that must run on one database with
+   `@bin/sql/check_target <USER> <DATABASE>`. End a script that creates objects with
+   `@bin/sql/check_object <TYPE> <NAME>` for each one it must leave valid. In a driver, put
+   `@bin/sql/log BEGIN <file>` and `@bin/sql/log END <file>` around each call. A one-line comment at
+   the top says what the script is for. The runner ignores INTENT blocks, so new scripts do not need one.
 3. Run it, then read the result and the log.
 4. If an earlier attempt failed, say what is different this time before you try again.
 
@@ -61,8 +65,8 @@ application, and their order.
 
 - Never commit `config/local.env`, `config/connections.conf`, a wallet, a password or an API key.
 - When a rule changes, change its spec in the same commit.
-- When a reusable pattern is added, moved or changed, update `PATTERNS.md` in the same commit. Never
-  rename or delete a slug. Mark a replaced pattern `superseded` and name the replacement.
+- `PATTERNS.md` does not have to be updated with each change. When you do edit it, never rename or
+  delete a slug. Mark a replaced pattern `superseded` and name the replacement.
 
 <!-- road-atlas -->
 ## Maintainer's notes

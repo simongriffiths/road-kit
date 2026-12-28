@@ -550,14 +550,7 @@ apart from road-kit's. Create `deploy/create/97_app.sql`:
 whenever oserror exit failure rollback
 whenever sqlerror exit failure rollback
 
--- INTENT:
--- Purpose: Deploy the reading list: its table, package, permissions, API and contract.
--- Approach: Table, package, permissions, ORDS module, then the contract.
--- Reason: The application's objects are kept apart from the framework's 00_full.sql.
--- Expected objects: BOOKS, BOOK_API, three permissions, ORDS module reading.books.
--- Risk: Low. The table is left as it is if it exists.
--- Prior history checked: none, first version.
--- END INTENT
+-- Deploys the reading list: its table, package, permissions, API and contract.
 
 @bin/sql/log BEGIN db/tables/books.create.sql
 @db/tables/books.create.sql
