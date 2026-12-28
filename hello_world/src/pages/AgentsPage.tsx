@@ -152,11 +152,17 @@ export function AgentsPage() {
       {agents?.map((a) => (
         <section aria-label={a.display_name} className={`flex flex-col gap-4 p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5 ${panel}`} data-testid={`agent-${a.agent_id}`} id={`agent-${a.agent_id}`} key={a.agent_id} tabIndex={-1}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="m-0 text-base font-semibold [overflow-wrap:anywhere]">{a.display_name}</h2>
-            <StatusBadge kind={a.status === 'ACTIVE' ? 'success' : 'neutral'}>{a.status.toLowerCase()}</StatusBadge>
-            <span className="min-w-0 flex-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{a.subject}{a.owner ? `, owned by ${a.owner}` : ', shared'}</span>
-            {all ? null : <Link aria-label={`See activity of ${a.display_name}`} className="text-[13px] font-medium" state={{ principalId: a.agent_id }} to="/activity">See activity</Link>}
-            {a.status === 'ACTIVE' ? <Button onClick={() => handleRetire(a)} size="sm" variant="outline">Retire</Button> : null}
+            <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto">
+              <h2 className="m-0 min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{a.display_name}</h2>
+              <StatusBadge kind={a.status === 'ACTIVE' ? 'success' : 'neutral'}>{a.status.toLowerCase()}</StatusBadge>
+            </div>
+            <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:w-auto sm:flex-1 sm:basis-80 sm:flex-nowrap">
+              <span className="min-w-0 basis-full text-xs text-muted-foreground [overflow-wrap:anywhere] sm:flex-1 sm:basis-0">{a.subject}{a.owner ? `, owned by ${a.owner}` : ', shared'}</span>
+              <div className="flex shrink-0 items-center gap-3 empty:hidden">
+                {all ? null : <Link aria-label={`See activity of ${a.display_name}`} className="text-[13px] font-medium" state={{ principalId: a.agent_id }} to="/activity">See activity</Link>}
+                {a.status === 'ACTIVE' ? <Button onClick={() => handleRetire(a)} size="sm" variant="outline">Retire</Button> : null}
+              </div>
+            </div>
           </div>
           {(a.keys ?? []).length > 0 ? (
             <ul className="m-0 list-none overflow-hidden rounded-lg border border-divider p-0">
