@@ -71,6 +71,7 @@ application, with a small reading list as the example.
 | `deploy/` | Ordered deploy and drop scripts |
 | `bin/` | Scripts to run SQL, deploy, test and manage people |
 | `admin/` | Scripts that an administrator runs once to create the schema |
+| `plugins/road/` | A Claude Code plugin: known problems with Oracle, ORDS and React, by topic |
 | `skills/`, `tools/` | Skills for coding agents, and the `road-cli` command-line client |
 | `test/` | Test suites, apart from the browser tests |
 | `spec/` | The rules of the framework |
@@ -82,7 +83,7 @@ application, with a small reading list as the example.
   declared
 - [UI theme and app shell](spec/ui-theme-and-shell-v1.md): how to give an application its own look
 - [Build lessons](spec/road-stack-build-lessons.md): problems met with Oracle, ORDS, SQLcl and React, and
-  what to do about each
+  what to do about each. They are skills in the `road` plugin, and the page says how to install it
 - [Pattern catalogue](PATTERNS.md): the reusable parts, and where each one is in the code
 
 ## Status

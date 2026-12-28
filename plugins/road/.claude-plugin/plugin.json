@@ -1,0 +1,9 @@
+{
+  "name": "road",
+  "description": "Known problems, and what to do about them, when building applications with Oracle Database, ORDS, PL/SQL and React on road-kit.",
+  "author": {
+    "name": "Simon Griffiths"
+  },
+  "homepage": "https://github.com/simongriffiths/road-kit",
+  "license": "Apache-2.0"
+}

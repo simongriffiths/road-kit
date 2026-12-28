@@ -74,6 +74,33 @@ Commit the rename before you go on, because git does not delete files that have 
 git commit -qam "Rename road-kit to reading_list"
 ```
 
+Remove road-kit's specs and its plugin. They describe road-kit, and a copy goes out of date. The two
+`.schema.json` files stay in `spec/`, because the contract checks load them:
+
+```bash
+git rm -rq 'spec/*.md' plugins .claude-plugin
+```
+
+Find the road-kit commit your copy came from:
+
+```bash
+git rev-parse --short road-kit/main
+```
+
+Record it in `AGENTS.md`, and replace the lines there that point to files in `spec/`. For example, with
+your own commit in place of `1a2b3c4`:
+
+```markdown
+This application was built from road-kit commit `1a2b3c4`. road-kit's specs are not copied here. Read them
+at https://github.com/simongriffiths/road-kit/tree/main/spec, starting with `framework-spec-index-v1.md`.
+For the version this application was built on, run `git show 1a2b3c4:spec/<file>`. A comment that cites a
+spec not in this repository means road-kit's file.
+```
+
+```bash
+git commit -qam "Read road-kit's specs in road-kit"
+```
+
 ## 3. Remove the todo application
 
 Delete its database objects, API module and deploy scripts:
@@ -165,7 +192,7 @@ This example changes the main colour in both themes:
 }
 ```
 
-The interface build checks the contrast of your colours. `spec/ui-theme-and-shell-v1.md` section 3 lists
+The interface build checks the contrast of your colours. road-kit's `spec/ui-theme-and-shell-v1.md` section 3 lists
 what you can change.
 
 ## 5. Add a table, an action and a view
@@ -819,7 +846,7 @@ title again. The page shows the database's reason for refusing it.
   `demo_todo_api_test` and `test/endpoint/todos.endpoint.sh` are examples to copy.
 - **Changes to a record.** An action that changes an existing record also needs a read token, which stops
   one person overwriting another's change. `decide` in road-kit's `demo_todo_api` shows how, and
-  `spec/governed-surface-contract-v1.md` section 7 explains it.
+  road-kit's `spec/governed-surface-contract-v1.md` section 7 explains it.
 - **Agents.** They are off until you give them a role. road-kit's `deploy/create/97_demo.sql` shows the role
   and permissions. The agent tests, the skill and `tools/road-cli/commands.js` are written for todos, so
   copy them from road-kit and change them.
@@ -828,7 +855,7 @@ title again. The page shows the database's reason for refusing it.
   the names of the actions and records.
 - **Your own documentation.** Replace `README.md`, `docs/`, `PATTERNS.md` and `contract/checklist.md`, which
   describe road-kit. Update `AGENTS.md`, and remove its last section.
-- **Sign-in.** The password sign-in is for development. Read `spec/authentication-spec-v1.md` before other
+- **Sign-in.** The password sign-in is for development. Read road-kit's `spec/authentication-spec-v1.md` before other
   people use the application.
 
 To see a file you removed, ask git for road-kit's copy:

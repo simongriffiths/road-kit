@@ -8,6 +8,9 @@ it up in an empty schema.
 
 - Read the spec for the part you are changing. `spec/framework-spec-index-v1.md` lists them all, with a
   reading order. The specs are the current rules.
+- Known problems with Oracle, ORDS, SQLcl and React are kept as skills in `plugins/road/skills/`, one for
+  each topic. Read the ones your work touches. `spec/road-stack-build-lessons.md` lists them, and says
+  how to add one.
 - Look in `PATTERNS.md` for an existing pattern before you build a capability. Reuse it where it fits.
 - Follow `spec/coding-standards-v1.md` for SQL and PL/SQL, and
   `spec/react-project-structure-conventions-v1.md` for the React application.

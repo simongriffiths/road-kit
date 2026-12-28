@@ -1,0 +1,14 @@
+{
+  "name": "road-kit",
+  "owner": {
+    "name": "Simon Griffiths"
+  },
+  "description": "Plugins for building applications on road-kit.",
+  "plugins": [
+    {
+      "name": "road",
+      "source": "./plugins/road",
+      "description": "Topic skills for Oracle Database, ORDS, PL/SQL and React."
+    }
+  ]
+}

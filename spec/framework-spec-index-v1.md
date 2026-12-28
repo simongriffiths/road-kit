@@ -74,7 +74,7 @@ Key architectural decisions:
 | ADR 01: Front-End UI Stack | `adr-01-front-end-ui-stack.md` | Why road-kit uses shadcn/ui and Tailwind CSS |
 | ADR 02: Default Look and Components | `adr-02-default-look-and-components.md` | Why road-kit ships a default look, and which libraries it uses |
 | Identity Model: Known Gaps | `identity-model-gaps.md` | What an application must add for social sign-in or several tenants |
-| Build Lessons | `road-stack-build-lessons.md` | Problems met with Oracle, ORDS, SQLcl, npm and React, and what to do about each |
+| Build Lessons | `road-stack-build-lessons.md` | List of the skills in the `road` plugin: problems met with Oracle, ORDS, SQLcl, npm and React, and what to do about each |
 
 Code comments and some documents mention "spec-patch NN". These are road-kit's design notes, which are kept privately. The specs listed here hold the current rules.
 
