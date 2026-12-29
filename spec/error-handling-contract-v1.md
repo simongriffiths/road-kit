@@ -1,6 +1,9 @@
 # Error Handling Contract
-**Version:** 2.1  
+**Version:** 2.2  
 **Status:** Approved
+
+**Changed in 2.2** (29 December 2026): section 5.3 adds audit rows that could not be written to what
+is logged.
 
 **Changed in 2.1** (26 December 2026): section 6 describes the client as built, without a global
 notification system. Section 4.1 states which handlers map `-8601`. Sections 3.2, 4.4 and 4.5 add
@@ -318,6 +321,10 @@ Unknown errors (5xx) always log:
 - `dbms_utility.format_error_backtrace`
 - Handler context string (module + handler name)
 - Session user
+
+`road_audit_api.log_admin_action` logs the same details when it cannot write its audit row. The
+context string names the principal, the record, the outcome and the endpoint. The error is not raised,
+so the caller's operation continues and no 500 is returned.
 
 Known errors (4xx) are not logged to `error_log`. They are expected conditions.
 

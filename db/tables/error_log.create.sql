@@ -20,7 +20,7 @@ end;
 /
 
 comment on table error_log is
-  'One unexpected error, logged by error_api.handle_unknown before it answers the client with a generic 500 (error-handling-contract-v1 section 5). Known 4xx errors and business rejections are not logged here. Rows are written in an autonomous transaction, so they survive the rollback of the failed request.';
+  'One unexpected error, logged by error_api.handle_unknown before it answers the client with a generic 500 (error-handling-contract-v1 section 5). An audit row that road_audit_api.log_admin_action could not write is logged here too, with no 500. Known 4xx errors and business rejections are not logged here. Rows are written in an autonomous transaction, so they survive the rollback of the failed request.';
 comment on column error_log.id is
   'Generated identifier of the log entry.';
 comment on column error_log.error_time is

@@ -114,6 +114,45 @@ create or replace package body road_audit_api_test as
     assert_true('unknown guid treated as stale', not l_fresh);
   end test_check_fresh_false_for_unknown_guid;
 
+  procedure test_log_admin_action_writes_row is
+    c_endpoint constant varchar2(60) := 'road_audit_api_test.log_admin_action';
+    l_count    number;
+  begin
+    road_audit_api.log_admin_action(c_endpoint, 'TEST_ENTITY', '1001', 'OK');
+
+    select count(*) into l_count
+      from road_api_log
+     where endpoint = c_endpoint
+       and caller_type = 'PRINCIPAL'
+       and entity_type = 'TEST_ENTITY'
+       and entity_id = '1001'
+       and outcome = 'OK';
+
+    delete from road_api_log where endpoint = c_endpoint;
+    commit;
+    assert_eq('row count', '1', to_char(l_count));
+  end test_log_admin_action_writes_row;
+
+  -- An endpoint one character too long for road_api_log makes the audit insert fail (ORA-12899).
+  procedure test_log_admin_action_logs_its_failure is
+    c_endpoint constant varchar2(201 char) := rpad('road_audit_api_test.too_long', 201, 'x');
+    c_context  constant varchar2(200) :=
+      'road_audit_api.log_admin_action:%entity=TEST_ENTITY:1001 outcome=OK%road_audit_api_test.too_long%';
+    l_count    number;
+  begin
+    road_audit_api.log_admin_action(c_endpoint, 'TEST_ENTITY', '1001', 'OK');
+
+    select count(*) into l_count
+      from error_log
+     where context like c_context
+       and sqlcode = -12899
+       and backtrace is not null;
+
+    delete from error_log where context like c_context;
+    commit;
+    assert_eq('error_log row count', '1', to_char(l_count));
+  end test_log_admin_action_logs_its_failure;
+
   procedure run_all is
     l_pass number := 0;
     l_fail number := 0;
@@ -139,6 +178,8 @@ create or replace package body road_audit_api_test as
         when 'fresh_when_unchanged' then test_check_fresh_true_when_unchanged;
         when 'stale_when_changed'   then test_check_fresh_false_when_stale;
         when 'unknown_guid'         then test_check_fresh_false_for_unknown_guid;
+        when 'admin_writes_row'     then test_log_admin_action_writes_row;
+        when 'admin_logs_failure'   then test_log_admin_action_logs_its_failure;
       end case;
       rollback_if_possible;
       dbms_output.put_line('PASS ' || p_name);
@@ -154,6 +195,8 @@ create or replace package body road_audit_api_test as
     run('test_check_fresh_true_when_unchanged', 'fresh_when_unchanged');
     run('test_check_fresh_false_when_stale', 'stale_when_changed');
     run('test_check_fresh_false_for_unknown_guid', 'unknown_guid');
+    run('test_log_admin_action_writes_row', 'admin_writes_row');
+    run('test_log_admin_action_logs_its_failure', 'admin_logs_failure');
 
     dbms_output.put_line('road_audit_api_test: ' || l_pass || ' passed, ' || l_fail || ' failed');
   end run_all;

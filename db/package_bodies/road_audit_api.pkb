@@ -70,6 +70,9 @@ create or replace package body road_audit_api as
     p_outcome     in varchar2 default null
   ) is
     pragma autonomous_transaction;
+    -- error_api returns these for an HTTP response. There is none here, so they are not used.
+    l_status_code number;
+    l_response    clob;
   begin
     insert into road_api_log (
       caller_type, caller_ref, app_schema, endpoint, entity_type, entity_id, outcome
@@ -86,9 +89,22 @@ create or replace package body road_audit_api as
   exception
     when others then
       rollback;
-      -- Audit must never be the reason an operation fails, but a silent audit gap is its own
-      -- problem -- so the failure is raised into the error log rather than swallowed entirely.
-      null;
+      -- Audit must never be the reason an operation fails, so the error is not raised. It is
+      -- written to error_log, with enough detail to show which record is missing. The lengths are
+      -- cut so that an overlong value cannot make the error_log insert fail as well.
+      error_api.handle_unknown(
+        p_sqlerrm     => sqlerrm,
+        p_backtrace   => dbms_utility.format_error_backtrace,
+        p_context     => 'road_audit_api.log_admin_action: principal='
+                         || to_char(road_ctx_pkg.principal_id)
+                         || ' entity='   || substr(p_entity_type, 1, 60)
+                         || ':'          || substr(p_entity_id, 1, 60)
+                         || ' outcome='  || substr(p_outcome, 1, 20)
+                         || ' endpoint=' || substr(p_endpoint, 1, 200),
+        p_status_code => l_status_code,
+        p_response    => l_response,
+        p_sqlcode     => sqlcode
+      );
   end log_admin_action;
 
 end road_audit_api;

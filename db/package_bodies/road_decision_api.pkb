@@ -132,9 +132,9 @@ create or replace package body road_decision_api as
   -- Autonomous: the record of a rejection must survive the rollback of the rejected change
   -- (GSC definition section 6.7.4).
   --
-  -- Unlike road_audit_api.log_admin_action this does NOT swallow its own failure. The record is
-  -- part of the decision; if it cannot be written, no decision is returned, and the handler's
-  -- error_api.handle_unknown answers 500.
+  -- road_audit_api.log_admin_action logs its own failure and carries on. This raises it: the
+  -- record is part of the decision. If it cannot be written, no decision is returned, and the
+  -- handler's error_api.handle_unknown answers 500.
   function write_rejection(
     p_action_id        in varchar2,
     p_contract_version in varchar2,

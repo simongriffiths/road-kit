@@ -27,6 +27,9 @@ create or replace package road_audit_api as
   --
   -- Autonomous, so the audit row survives a failed or rolled-back operation. An action that was
   -- attempted and failed is exactly the one worth having a record of.
+  --
+  -- Never raises. If the audit row cannot be written, the error goes to error_log and the caller
+  -- carries on.
   procedure log_admin_action(
     p_endpoint    in varchar2,
     p_entity_type in varchar2 default null,
